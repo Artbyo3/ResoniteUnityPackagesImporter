@@ -283,20 +283,9 @@ public static partial class VrcFuryInitialAppearance
                                 if (resolvePath(feature.Owner, path, 4) == 0)
                                     Error("CLIP_PATH", "Deferred animation binding '" + path + "' has no exact owned Transform target.", feature.Source);
                         if (!clip.CanApply) continue;
-                        foreach (var curve in clip.Curves)
-                        {
-                            long target = resolvePath(feature.Owner, curve.Path, curve.ClassId);
-                            if (target == 0) { Error("CLIP_PATH", "Animation binding '" + curve.Path + "' has no exact owned target.", feature.Source); continue; }
-                            if (curve.ClassId == 1 && curve.Attribute == "m_IsActive") Add(new(InitialAppearanceEffect.Active, target, "m_IsActive", Active: curve.Value != 0));
-                            else if (curve.ClassId == 137 && curve.Attribute.StartsWith("blendShape.", StringComparison.Ordinal))
-                            {
-                                string name = curve.Attribute.Substring("blendShape.".Length);
-                                var renderers = context.Renderers.Where(item => item.Value.GameObjectId == target && documents.TryGetValue(item.Key, out var document) && document.ClassId == 137).ToArray();
-                                if (renderers.Length != 1 || !renderers[0].Value.Shapes.ContainsKey(name)) { Error("CLIP_SHAPE", "Animation binding has missing/ambiguous Renderer or exact blendshape '" + name + "'.", feature.Source); continue; }
-                                Add(new(InitialAppearanceEffect.Shape, renderers[0].Key, name, Weight: curve.Value));
-                            }
-                            else Error("CLIP_BINDING", "Clip resolver returned an unsupported binding.", feature.Source);
-                        }
+                        AvatarAnimationScope.AddClipWrites(clip, feature.Owner, resolvePath, context.Renderers,
+                            identity => documents.TryGetValue(identity, out var document) && document.ClassId == 137,
+                            Add, (code, message) => Error(code, message, feature.Source));
                     }
                 }
                 foreach (var pair in featureWrites)

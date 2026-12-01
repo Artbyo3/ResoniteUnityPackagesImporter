@@ -22,6 +22,7 @@ public sealed class VrcAnimationLayerReference
 {
     public int LayerType { get; init; }
     public bool Enabled { get; init; }
+    public bool IsDefault { get; init; }
     public UnityAssetReference AnimatorController { get; init; }
 }
 
@@ -38,9 +39,14 @@ public sealed class VrcAvatarDefinition
     public AvatarVisemeSettings Visemes { get; init; }
     public AvatarEyeLookSettings EyeLook { get; init; }
     public IReadOnlyList<VrcAnimationLayerReference> BaseAnimationLayers { get; init; } = Array.Empty<VrcAnimationLayerReference>();
+    public bool CustomizeAnimationLayers { get; init; }
 
     public UnityAssetReference FxController =>
         BaseAnimationLayers.FirstOrDefault(layer => layer.LayerType == 5)?.AnimatorController;
+
+    public UnityAssetReference CustomFxController => CustomizeAnimationLayers
+        ? BaseAnimationLayers.FirstOrDefault(layer => layer.LayerType == 5 && !layer.IsDefault)?.AnimatorController
+        : null;
 }
 
 
@@ -348,7 +354,8 @@ public static class AvatarPackageIndex
                     ExpressionParameters = parameters,
                     Visemes = AvatarVisemeSettings.Parse(string.Join("\n", document.Lines)),
                     EyeLook = AvatarEyeLookSettings.Parse(string.Join("\n", document.Lines)),
-                    BaseAnimationLayers = ReadAnimationLayers(document.Lines)
+                    BaseAnimationLayers = ReadAnimationLayers(document.Lines),
+                    CustomizeAnimationLayers = ReadInt(document.Lines, "customizeAnimationLayers") == 1
                 });
             }
 
@@ -578,6 +585,7 @@ public static class AvatarPackageIndex
         var result = new List<VrcAnimationLayerReference>();
         int? type = null;
         bool enabled = false;
+        bool isDefault = false;
         UnityAssetReference controller = null;
 
         void Flush()
@@ -587,10 +595,12 @@ public static class AvatarPackageIndex
             {
                 LayerType = type.Value,
                 Enabled = enabled,
+                IsDefault = isDefault,
                 AnimatorController = controller
             });
             type = null;
             enabled = false;
+            isDefault = false;
             controller = null;
         }
 
@@ -615,6 +625,8 @@ public static class AvatarPackageIndex
                 enabled = ParseInt(trimmed.Substring("isEnabled:".Length)) != 0;
             else if (trimmed.StartsWith("type:", StringComparison.Ordinal))
                 type = ParseInt(trimmed.Substring("type:".Length));
+            else if (trimmed.StartsWith("isDefault:", StringComparison.Ordinal))
+                isDefault = ParseInt(trimmed.Substring("isDefault:".Length)) != 0;
             else if (trimmed.StartsWith("animatorController:", StringComparison.Ordinal))
                 controller = ReadReferenceAt(lines, i);
         }

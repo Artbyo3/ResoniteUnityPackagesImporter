@@ -105,6 +105,51 @@ internal sealed class PreparedImportItem
         foreach (var prepared in preparedHumanoids) prepared.CompleteAvatar(avatarRoot);
     }
 
+    private async Task<Func<VrcMenuControl, Slot, bool>> BuildFxTogglesAsync(VrcAvatarDefinition avatar, Slot root,
+        string composedYaml, IReadOnlyDictionary<long, InitialAppearanceRenderer> authoredRenderers,
+        Dictionary<string, VrcParameter> parameters)
+    {
+        static bool Unbound(VrcMenuControl control, Slot slot) => false;
+        string sourceId = avatar.GameObjectFileId.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var controller = avatar.CustomFxController;
+        if (controller == null || !controller.HasGuid || string.IsNullOrWhiteSpace(composedYaml) || parameters == null || parameters.Count == 0)
+            return Unbound;
+        if (!Project.AssetIDDict.TryGetValue(controller.Guid, out string controllerPath) ||
+            !string.Equals(Path.GetExtension(controllerPath), ".controller", StringComparison.OrdinalIgnoreCase) || !File.Exists(controllerPath))
+        {
+            ConversionPlan.AddDiagnostic(AvatarOperationSeverity.Warning, "The descriptor FX controller is not in this package; expression toggles stay disabled.",
+                sourceId, "FX_CONTROLLER_MISSING");
+            return Unbound;
+        }
+        var token = Project.Session?.Token ?? default;
+        var context = new InitialAppearanceContext
+        {
+            AvatarRootId = avatar.GameObjectFileId,
+            AuthoredHierarchy = AuthoredAppearanceSnapshot.For(source)?.Hierarchy,
+            Renderers = authoredRenderers,
+            AllowMixedFrameworks = true
+        };
+        await default(ToBackground);
+        string controllerYaml = await File.ReadAllTextAsync(controllerPath, token);
+        var scopeDiagnostics = new List<InitialAppearanceDiagnostic>();
+        var scope = VrcFuryInitialAppearance.ReadAnimationScope(composedYaml, context,
+            (code, message, id, severity) => scopeDiagnostics.Add(new(severity, "FX_SCOPE_" + code, message, id)), token);
+        VrcFxPlan plan = scope == null ? new VrcFxPlan() : VrcFxLayerCompiler.Compile(controllerYaml, scope, parameters,
+            (guid, fileId) => UnityStaticAnimationClip.Resolve(Project.AssetIDDict, guid, fileId, token), token);
+        await default(ToWorld);
+        token.ThrowIfCancellationRequested();
+        foreach (var diagnostic in scopeDiagnostics.Concat(plan.Diagnostics))
+            ConversionPlan.AddDiagnostic(diagnostic.Severity == InitialAppearanceSeverity.Info ? AvatarOperationSeverity.Info : AvatarOperationSeverity.Warning,
+                diagnostic.Message, diagnostic.SourceId.ToString(System.Globalization.CultureInfo.InvariantCulture), diagnostic.Code);
+        if (!plan.CanBuild || scopeDiagnostics.Any(item => item.Severity == InitialAppearanceSeverity.Error)) return Unbound;
+        var bind = await VrcFxRuntime.BuildAsync(plan, root, existingIUnityObjects, token, AuthoredAppearanceSnapshot.For(source));
+        ConversionPlan.AddDiagnostic(AvatarOperationSeverity.Info,
+            "Built native FX toggles for " + plan.CompiledLayers.Count + " layers: " + string.Join(", ", plan.CompiledLayers) + ".",
+            sourceId, "FX_TOGGLES_BUILT");
+        UnityPackageImporter.Msg("Built native FX toggles for " + plan.CompiledLayers.Count + " layers on '" + root.Name + "'.");
+        return bind;
+    }
+
     internal async Task BuildExpressionsAsync()
     {
         if (expressionsBuilt) return;
@@ -125,6 +170,18 @@ internal sealed class PreparedImportItem
                 UnityPackageImporter.Warn("Skipping an unresolved avatar expression root in " + ID.Value);
                 continue;
             }
+            string composedYaml = source switch
+            {
+                UnityPrefabImportTask prefab => prefab.ComposedYaml,
+                UnitySceneImportTask scene => scene.ComposedYaml,
+                _ => null
+            };
+            var authoredRenderers = source switch
+            {
+                UnityPrefabImportTask prefab => prefab.AuthoredAppearanceRenderers,
+                UnitySceneImportTask scene => scene.AuthoredAppearanceRenderers,
+                _ => new Dictionary<long, InitialAppearanceRenderer>()
+            };
             VrcMenu menu = null;
             Dictionary<string, VrcParameter> parsedParameters = null;
             try
@@ -133,12 +190,12 @@ internal sealed class PreparedImportItem
                     avatar.ExpressionsMenu?.Guid, avatar.ExpressionParameters?.Guid, Project.AssetIDDict);
                 if (menu != null && menu.Controls.Count > 0)
                 {
-                    bool complete = await ContextMenuBuilder.BuildExpressionsMenuAsync(root, menu,
-                        new Dictionary<VrcMenuControl, IField<bool>>(), Project);
+                    var bind = await BuildFxTogglesAsync(avatar, root, composedYaml, authoredRenderers, parsedParameters);
+                    bool complete = await ContextMenuBuilder.BuildExpressionsMenuAsync(root, menu, bind, Project);
                     OptionalControlsFailed |= !complete;
                     if (!complete)
                         ConversionPlan.AddDiagnostic(AvatarOperationSeverity.Warning,
-                            "Base expression controls have no compiled Animator bindings and remain disabled. No clothing-name guesses were applied.",
+                            "Some expression controls have no compiled FX layer and remain disabled. No clothing-name guesses were applied.",
                             avatar.GameObjectFileId.ToString(System.Globalization.CultureInfo.InvariantCulture), "EXPRESSION_RUNTIME_UNSUPPORTED");
                 }
             }
@@ -152,18 +209,6 @@ internal sealed class PreparedImportItem
                 UnityPackageImporter.Warn("Failed to reconstruct expressions menu: " + ex);
             }
 
-            string composedYaml = source switch
-            {
-                UnityPrefabImportTask prefab => prefab.ComposedYaml,
-                UnitySceneImportTask scene => scene.ComposedYaml,
-                _ => null
-            };
-            var authoredRenderers = source switch
-            {
-                UnityPrefabImportTask prefab => prefab.AuthoredAppearanceRenderers,
-                UnitySceneImportTask scene => scene.AuthoredAppearanceRenderers,
-                _ => new Dictionary<long, InitialAppearanceRenderer>()
-            };
             if (string.IsNullOrWhiteSpace(composedYaml)) continue;
             await default(ToWorld);
             var token = Project.Session?.Token ?? default;

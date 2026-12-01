@@ -20,16 +20,20 @@ not for StationDisabled, OutfitRequiresInstallAction, AlreadyCreated, or
 RequiresInstallation (#63 step 1); behavior, constraint and PB Blocker
 components chosen by script identity only (#50, #97); malformed PhysBone and
 constraint numbers rejected with a diagnostic (#52); MA wardrobe reports
-VRCFury reference diagnostics (#53); unknown test-runner arguments exit 2 (#51).
+VRCFury reference diagnostics (#53); unknown test-runner arguments exit 2 (#51);
+VRChat FX toggle layers compile into native Expressions Menu toggles; stepped
+constant clip keys are accepted; PhysBones map to DynamicBoneChain semantics
+(see ledger, 2026-12-01).
 
 ## Next actionable dependency
 
-- Owner live test of installed `8D3F4617` on Resonite 2026.11.30.1384 with
-  ResoniteModLoader 5.0.4 / Harmony 3.0.0: first confirm the log shows the mod
-  loaded and both `UniversalImporter.Import` prefixes patched without a
-  Harmony exception, then run the consolidated checklist. The last native gate
-  on `5DE646C0` showed 24 errors from two transform-only idle clips entering the
-  static appearance compiler; see [action diagnostics](IMPORT_ACTION_DIAGNOSTICS.md).
+- Owner install and live test of the FX toggle and PhysBone batch (Release DLL
+  `9BF7F9D4`, not installed). Live 2026-12-01 on `8D3F4617` (Yumeka 1.0.4):
+  the .NET 11 hook imported the package; materials passed a first look; all
+  menu toggles were disabled; PhysBone motion was wrong. Check next: each Yumeka
+  toggle (Costume int selector, HeartEye/KirakiraEye exclusivity), initial
+  outfit from parameter defaults, and chain feel (damping ratio and gravity
+  anchors are approximations to tune).
 - .NET 11 (`chore/dotnet11`, merged here): all projects target net11.0 (SDK
   11.0.100). `ImportTask` is runtime-async and unpatchable by Harmony 3 rc.8, so
   the hook moved to both non-async `Import` overloads; see
@@ -40,18 +44,19 @@ VRCFury reference diagnostics (#53); unknown test-runner arguments exit 2 (#51).
   overrides. Needs engine-side rebinding and a reproducing package; see ledger.
 - Runtime wing/tail playback is unimplemented and stays a visible limitation.
 
-## Latest automated validation (2026-12-01, Harmony 3 hook merged)
+## Latest automated validation (2026-12-01, FX toggles and PhysBone mapping)
 
-- Build (against rml_libs Harmony 3.0.0): 0 errors, 79 warnings (baseline).
-  Release DLL SHA-256 `8D3F46173B4B6504114C7C3EA16B8F8303515E96EC0BA1216FBD63E317E3C373`.
-- Test: 1486/1486. UI bundle audit: 3/3 PASS. Python: 28/28.
+- Build: 0 errors, 79 warnings (baseline). Release DLL SHA-256
+  `9BF7F9D41B90B9B86D2E54DCD113B0FA2704EA10822F96009A49B4CB9A3CD02F`.
+- Test: 1497/1497. UI bundle audit: 3/3 PASS. Python: 28/28. Component coverage
+  audit runs.
 - Docs-site: 94/95; the failure is pre-existing since the 89B37964 install record:
   `test_local_stage` requires this file to keep the older install hash that the
   docs-site local snapshot still shows.
-- `chore/dotnet11` alone on master: Build 0 errors, 76 warnings; Test 814/814;
-  UI bundle audit 3/3; Python and docs-site OK.
+- Exploratory (scratch probe, synthetic path resolution): Yumeka FX compiles 21
+  layers, binds 22/23 menu controls; Yumeka PhysBones plan 56 chains.
 - Not run (engine-bound): ModelUnits, Textures, `--serialized-skin`,
-  `--engine-api`/`--dump-type`, RunStationDemo.py, in-game checks.
+  `--engine-api`/`--dump-type`, RunStationDemo.py, Install-Mod.ps1, in-game checks.
 
 ## Installed versus live-verified
 

@@ -882,6 +882,18 @@ MonoBehaviour:
     string normalized = AvatarPackageIndex.NormalizeDocumentHeaders("--- !u!1 &9 stripped\r\nGameObject:\r\n  m_Name: Test\r\n");
     Check(normalized == "--- !u!1 &9\r\nGameObject:\r\n  m_Name: Test\r\n", "Stripped normalization must preserve YAML line boundaries");
 });
+Test("Custom FX controller requires customized layers and a non-default FX entry", () =>
+{
+    string Descriptor(int customize, int isDefault) =>
+        "--- !u!1 &1\nGameObject:\n  m_Name: Avatar\n  m_Component:\n  - component: {fileID: 100}\n" +
+        "--- !u!114 &100\nMonoBehaviour:\n  m_GameObject: {fileID: 1}\n  m_Script: {fileID: 542108242, guid: 67cc4cb7839cd3741b63733d5adf0442, type: 3}\n" +
+        "  customizeAnimationLayers: " + customize + "\n  baseAnimationLayers:\n  - isEnabled: 0\n    type: 5\n" +
+        "    animatorController: {fileID: 9100000, guid: cccccccccccccccccccccccccccccccc, type: 2}\n    mask: {fileID: 0}\n    isDefault: " + isDefault + "\n";
+    Check(AvatarPackageIndex.ParseText(Descriptor(1, 0), "a.prefab").Avatars.Single().CustomFxController?.Guid == "cccccccccccccccccccccccccccccccc",
+        "Customized non-default FX controller was not selected.");
+    Check(AvatarPackageIndex.ParseText(Descriptor(1, 1), "a.prefab").Avatars.Single().CustomFxController == null, "A default FX layer controller was used.");
+    Check(AvatarPackageIndex.ParseText(Descriptor(0, 0), "a.prefab").Avatars.Single().CustomFxController == null, "FX controller used without customized layers.");
+});
 
 Test("Detect supported Modular Avatar component metadata", () =>
 {
@@ -1533,6 +1545,7 @@ BlendshapeInitialAppearanceTests.Register(Test, Check);
 VrcFuryArmatureSemanticsTests.Register(Test, Check);
 ModularAvatarInitialAppearanceTests.Register(Test, Check);
 ModularAvatarWardrobeTests.Register(Test, Check);
+VrcFxLayerCompilerTests.Register(Test, Check);
 AvatarWardrobeCompositionTests.Register(Test, Check);
 AvatarPhysBoneTests.Register(Test, Check);
 AvatarEyeLookTests.Register(Test, Check);

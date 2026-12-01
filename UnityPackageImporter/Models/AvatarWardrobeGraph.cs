@@ -27,6 +27,8 @@ internal sealed class AvatarWardrobeGraph
     internal AvatarParameterCatalog Parameters { get; }
     internal IReadOnlyDictionary<string, AvatarParameterId>? IndependentControls { get; init; }
     internal IReadOnlyDictionary<AvatarPropertyKey, InitialAppearanceWrite> Baselines { get; }
+    internal IReadOnlyList<AvatarPropertyKey> Order => order;
+    internal IReadOnlyList<AvatarWardrobeRule> RulesFor(AvatarPropertyKey key) => rules[key];
 
     internal AvatarWardrobeGraph(AvatarParameterCatalog parameters, IEnumerable<InitialAppearanceWrite> baselines,
         IEnumerable<AvatarWardrobeRule> sourceRules, CancellationToken token = default)

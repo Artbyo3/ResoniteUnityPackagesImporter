@@ -98,6 +98,8 @@
     <Compile Include="../UnityPackageImporter/Models/UnityStaticAnimationClip.cs" Link="UnityStaticAnimationClip.cs" />
     <Compile Include="../UnityPackageImporter/Models/VrcFuryManagedReferenceGraph.cs" Link="VrcFuryManagedReferenceGraph.cs" />
     <Compile Include="../UnityPackageImporter/Models/VrcFuryInitialAppearance.cs" Link="VrcFuryInitialAppearance.cs" />
+    <Compile Include="../UnityPackageImporter/Models/AvatarAnimationScope.cs" Link="AvatarAnimationScope.cs" />
+    <Compile Include="../UnityPackageImporter/Models/VrcFxLayerCompiler.cs" Link="VrcFxLayerCompiler.cs" />
     <Compile Include="../UnityPackageImporter/Models/AuthoredAppearanceHierarchy.cs" Link="AuthoredAppearanceHierarchy.cs" />
     <Compile Include="../UnityPackageImporter/Models/AuthoredAppearanceGraphCapture.cs" Link="AuthoredAppearanceGraphCapture.cs" />
     <Compile Include="../UnityPackageImporter/Models/AvatarWardrobePlan.cs" Link="AvatarWardrobePlan.cs" />

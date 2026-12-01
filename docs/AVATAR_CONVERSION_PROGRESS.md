@@ -4,7 +4,63 @@ Local work on 2026-10-24, based on master a93144b. This ledger is not a release
 announcement or a claim of complete avatar compatibility. No changes in this
 ledger have been confirmed by a live Resonite import.
 
-## Source identity and malformed-value audit fixes (2026-12-01)
+## FX toggles and PhysBone mapping after the Yumeka live test (2026-12-01)
+
+Owner live test of `8D3F4617` with Yumeka 1.0.4: textures and materials pass a
+first look; every Expressions Menu toggle was disabled; PhysBone motion felt
+wrong. Both had concrete root causes.
+
+Toggles: `PreparedImportItem` built the VRChat menu with an always-empty binding
+map, because nothing compiled the descriptor's FX Animator controller. The new
+engine-free `VrcFxLayerCompiler` reads the FX controller VRChat actually uses
+(`customizeAnimationLayers: 1` and the FX entry with `isDefault: 0`). It compiles
+two layer shapes exactly: a two-state toggle whose transitions are complements on
+one expression parameter (bool If/IfNot, int Equals/NotEqual), and an Any State
+selector with one exact int value per state. States must use Write Defaults on,
+no behaviours, no sub-machines and constant clips. Rules use the existing
+wardrobe graph: each animated state writes its clip values while its condition
+holds, the last active layer wins a shared property, and otherwise the authored
+baseline applies. That inactive empty states write nothing is a modeling choice
+taken from the source (HeartEye/KirakiraEye and DeadEye/WhiteEye zero each
+other's shapes); confirm against VRChat behavior in the live test. Layers driven
+by VRChat runtime inputs (gestures, visemes), motion-time sliders (radial
+puppets) and other shapes are reported and skipped. `VrcFxRuntime` builds one
+`ValueField` per controlled expression parameter at its expression default, a
+`ValueEqualityDriver` per rule condition and a `BooleanValueDriver` chain per
+property (each later rule drives the earlier rule's output through `FalseValue`).
+Bool menu toggles use `ButtonToggle`; int toggles use `ButtonValueCycle<int>`
+with values `[v, 0]`, which the decompiled engine code shows behaves like
+VRChat's int toggle. Both component contracts were read from the 2026.11.30
+FrooxEngine metadata and decompiled source, not run.
+
+A second root cause blocked every object toggle: Unity stores `m_IsActive` keys as
+stepped curves (`inSlope/outSlope: Infinity`, tangent mode 103), and the static
+clip parser rejected any nonzero or infinite tangent. A single key, or equal keys
+with flat or stepped tangents, is constant; finite nonzero tangents between keys
+and NaN still reject. This also affects VRCFury toggles that switch objects.
+
+Exploratory replay on the real Yumeka controller, parameters and clips (scratch
+probe with synthetic path resolution and baselines, not native renderers): 21 FX
+layers compile into 46 rules over 40 properties; 22 of 23 menu controls bind;
+Breasts_Size (radial) stays disabled; gesture and lipsync layers are skipped.
+
+PhysBones: `AvatarPhysBoneRuntime` wrote PhysBone 0-1 values directly into
+`DynamicBoneChain`, whose decompiled 2026.11.30 simulation uses Elasticity as
+spring acceleration (default 100), Damping as velocity damping (default 5),
+Inertia as the share of root motion children copy, Stiffness as a maximum
+deviation of `2*L*(1-Stiffness)` from rest, and Gravity in m/s^2. The old mapping
+gave Elasticity 0.1-0.7, Damping below 1, inverted Immobile (Inertia = 1 -
+immobile) and ignored angle limits. `PhysBoneTuning` now maps pull to Elasticity
+`500*pull` (pull 0.2 = Resonite default 100), spring to a damping ratio from 0.9
+(spring 0) to 0.1 (spring 1), Immobile to Inertia directly, an angle limit to
+Stiffness `1 - sin(maxAngle/2)` (exact for a cone), and Gravity to
+`gravity*(1-falloff)*Elasticity*averageBoneLength` (about one radian of sag at
+gravity 1). The damping-ratio and gravity anchors are calibrated approximations
+for live tuning. Hinge/polar limits become cones and per-bone curves are not
+applied; both are reported per chain. On Yumeka's 56 chains: 35 have curves, 23
+use hinge/polar limits.
+
+
 
 Closes the 2026-11-20 audit findings #50, #51, #52, #53 and #97 in the planners.
 VRChat constraint types are now chosen from the constraint assembly script

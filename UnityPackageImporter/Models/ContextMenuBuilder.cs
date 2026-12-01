@@ -13,7 +13,7 @@ public static class ContextMenuBuilder
     public static async Task<bool> BuildExpressionsMenuAsync(
         Slot avatarRoot,
         VrcMenu rootMenu,
-        IReadOnlyDictionary<VrcMenuControl, IField<bool>> bindings,
+        Func<VrcMenuControl, Slot, bool> bind,
         UnityProjectImporter importer)
     {
         if (avatarRoot == null || rootMenu == null || rootMenu.Controls.Count == 0) return true;
@@ -42,7 +42,7 @@ public static class ContextMenuBuilder
         rootSubmenu.ItemsRoot.Target = rootItemsSlot;
 
 
-        bool complete = await BuildMenuLevelAsync(rootMenu, rootItemsSlot, bindings, importer);
+        bool complete = await BuildMenuLevelAsync(rootMenu, rootItemsSlot, bind, importer);
 
         UnityPackageImporter.Msg($"Built Expressions Menu on '{avatarRoot.Name}'; all controls bound: {complete}");
         return complete;
@@ -51,7 +51,7 @@ public static class ContextMenuBuilder
     private static async Task<bool> BuildMenuLevelAsync(
         VrcMenu menu,
         Slot parentItemsSlot,
-        IReadOnlyDictionary<VrcMenuControl, IField<bool>> bindings,
+        Func<VrcMenuControl, Slot, bool> bind,
         UnityProjectImporter importer)
     {
         bool complete = true;
@@ -74,7 +74,7 @@ public static class ContextMenuBuilder
                 var subItemsSlot = subSlot.AddSlot("Items");
                 submenuComp.ItemsRoot.Target = subItemsSlot;
 
-                complete &= await BuildMenuLevelAsync(control.SubMenu, subItemsSlot, bindings, importer);
+                complete &= await BuildMenuLevelAsync(control.SubMenu, subItemsSlot, bind, importer);
             }
             else
             {
@@ -89,16 +89,12 @@ public static class ContextMenuBuilder
                     await AttachMenuIconAsync(itemSlot, itemSource, control.IconGuid, importer);
                 }
 
-                if (control.IsToggle && bindings.TryGetValue(control, out var parameter))
-                {
-                    itemSlot.AttachComponent<ButtonToggle>().TargetValue.Target = parameter;
-                }
-                else
+                if (!(control.IsToggle && bind(control, itemSlot)))
                 {
                     itemSource.ButtonEnabled.Value = false;
                     complete = false;
                     UnityPackageImporter.Warn("Expression control '" + control.Name +
-                        "' is unavailable: no exact supported runtime binding. Clothing names are not used to guess Animator behavior.");
+                        "' is unavailable: no compiled FX layer drives its parameter. Clothing names are not used to guess Animator behavior.");
                 }
             }
         }
