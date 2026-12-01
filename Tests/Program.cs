@@ -291,6 +291,13 @@ Test("Keep GUID conflicts deterministic across Unity packages", () => InTemp(roo
     Check(reverse.Conflicts.Count == 1, "Conflicting package assets were not reported on reverse.");
 }));
 
+Test("Unity package routing splits mixed drops by extension case-insensitively", () =>
+{
+    var (packages, others) = UnityPackageFiles.Split(new[] { "a.unitypackage", "b.FBX", "C.UnityPackage", "notes.unitypackage.txt", "dir.unitypackage/model.glb" });
+    Check(packages.SequenceEqual(new[] { "a.unitypackage", "C.UnityPackage" }), string.Join(",", packages));
+    Check(others.SequenceEqual(new[] { "b.FBX", "notes.unitypackage.txt", "dir.unitypackage/model.glb" }), string.Join(",", others));
+    Check(UnityPackageFiles.IsPackage("x.UNITYPACKAGE") && !UnityPackageFiles.IsPackage("unitypackage"), "Single-path routing disagrees with batch routing.");
+});
 Test("Prefab bounds override creates null nested objects and dictionary entries", () =>
 {
     var target = new OverrideFixture();

@@ -15,7 +15,6 @@ public class UnityPackageImporter : ResoniteMod
     public override string Version => ModMetadata.Version;
     public override string Link => ModMetadata.Repository;
 
-    internal const string UNITY_PACKAGE_EXTENSION = ".unitypackage";
     internal const string UNITY_META_EXTENSION = ".meta";
 
     internal static ModConfiguration Config;
@@ -45,7 +44,7 @@ public class UnityPackageImporter : ResoniteMod
     {
         ReportModVersion = Version;
         ModelScaleHelper.WarnHandler = Warn;
-        new Harmony(ModMetadata.Id).PatchAll();
+        new Harmony(ModMetadata.Id).PatchAll(typeof(UnityPackageImporter).Assembly);
         Config = GetConfiguration();
         Directory.CreateDirectory(cachePath);
         Engine.Current.RunPostInit(() =>

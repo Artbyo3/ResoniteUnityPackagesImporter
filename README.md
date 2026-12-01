@@ -30,7 +30,7 @@ Full documentation, installation guides, and feature compatibility details are a
 
 ### Prerequisites
 - [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0)
-- Resonite installed with [ResoniteModLoader](https://github.com/resonite-modding-group/ResoniteModLoader)
+- Resonite installed with [ResoniteModLoader](https://github.com/resonite-modding-group/ResoniteModLoader) 5.0.4 or newer (the .NET 11 build with Harmony 3)
 
 ### Commands
 ```powershell

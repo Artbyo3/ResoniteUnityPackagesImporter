@@ -1,71 +1,51 @@
-using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Threading.Tasks;
 using Elements.Assets;
 using Elements.Core;
 using FrooxEngine;
 using HarmonyLib;
 using UnityPackageImporter.Models;
-using static global::UnityPackageImporter.UnityPackageImporter;
 
 namespace UnityPackageImporter;
 
-[HarmonyPatch(typeof(UniversalImporter),
-    "ImportTask",
-    typeof(AssetClass),
-    typeof(IEnumerable<string>),
-    typeof(World),
-    typeof(float3),
-    typeof(floatQ),
-    typeof(float3),
-    typeof(bool))]
-internal static class UniversalImporterPatch
+[HarmonyPatch(typeof(UniversalImporter), nameof(UniversalImporter.Import),
+    typeof(AssetClass), typeof(IEnumerable<string>), typeof(World), typeof(float3), typeof(floatQ), typeof(bool))]
+internal static class UniversalImporterBatchPatch
 {
-    public static bool Prefix(ref IEnumerable<string> files, World world, [HarmonyArgument(3)] float3 position,
-        [HarmonyArgument(4)] floatQ rotation, ref Task __result, out Task __state)
+    public static bool Prefix(ref IEnumerable<string> files, World world, float3 position, floatQ rotation)
     {
-        __state = null;
-        var hasUnityPackage = new List<string>();
-        var notUnityPackage = new List<string>();
-
-        UnityPackageImporter.Msg("Run UnityPackageImporter patch.");
-        foreach (var file in files)
-        {
-            if (string.Equals(Path.GetExtension(file), UNITY_PACKAGE_EXTENSION, StringComparison.OrdinalIgnoreCase))
-                hasUnityPackage.Add(file);
-            else
-                notUnityPackage.Add(file);
-        }
-
-        if (hasUnityPackage.Count > 0)
-        {
-            UnityPackageImporter.Msg("Start import of unity packages.");
-            var slot = world.AddSlot("Unity Package Import");
-            // Identity session transform preserves authored scene coordinates and units.
-            slot.PersistentSelf = false;
-            var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            slot.StartGlobalTask(async () =>
-            {
-                try { await PackageImportCoordinator.ImportAsync(hasUnityPackage, slot, world, position, rotation); completion.TrySetResult(); }
-                catch (System.Exception ex) { UnityPackageImporter.Error("Unity package import failed: " + ex); completion.TrySetException(ex); }
-            });
-            __state = completion.Task;
-        }
-
-        // Leave non-package files to the native importer and combine both tasks
-        // in Postfix so mixed drops complete only after both import paths finish.
-
-        files = notUnityPackage;
-        if (notUnityPackage.Count == 0)
-        {
-            __result = __state ?? Task.CompletedTask;
-            return false; // We have only unity packages, so don't run the rest and make some random model import dialogue
-        }
-        return true;
+        var (packages, others) = UnityPackageFiles.Split(files);
+        if (packages.Count > 0) UnityPackageImportLauncher.Start(packages, world, position, rotation);
+        files = others;
+        return others.Count > 0;
     }
-    public static void Postfix(ref Task __result, Task __state)
+}
+
+[HarmonyPatch(typeof(UniversalImporter), nameof(UniversalImporter.Import),
+    typeof(string), typeof(World), typeof(float3), typeof(floatQ), typeof(bool), typeof(bool))]
+internal static class UniversalImporterSinglePatch
+{
+    public static bool Prefix(string path, World world, float3 position, floatQ rotation, ref Task __result)
     {
-        if (__state != null && __result != __state) __result = Task.WhenAll(__result ?? Task.CompletedTask, __state);
+        if (!UnityPackageFiles.IsPackage(path)) return true;
+        __result = UnityPackageImportLauncher.Start(new List<string> { path }, world, position, rotation);
+        return false;
+    }
+}
+
+internal static class UnityPackageImportLauncher
+{
+    public static Task Start(List<string> packages, World world, float3 position, floatQ rotation)
+    {
+        UnityPackageImporter.Msg("Start import of unity packages.");
+        var slot = world.AddSlot("Unity Package Import");
+        slot.PersistentSelf = false;
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        slot.StartGlobalTask(async () =>
+        {
+            try { await PackageImportCoordinator.ImportAsync(packages, slot, world, position, rotation); completion.TrySetResult(); }
+            catch (System.Exception ex) { UnityPackageImporter.Error("Unity package import failed: " + ex); completion.TrySetException(ex); }
+        });
+        return completion.Task;
     }
 }
