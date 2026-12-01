@@ -27,8 +27,9 @@ constant clip keys are accepted; PhysBones map to DynamicBoneChain semantics
 
 ## Next actionable dependency
 
-- Owner install and live test of the FX toggle and PhysBone batch (Release DLL
-  `9BF7F9D4`, not installed). Live 2026-12-01 on `8D3F4617` (Yumeka 1.0.4):
+- Owner live test of the FX toggle and PhysBone batch, installed 2026-12-01 at
+  the owner's earlier install request as `9BF7F9D4` (previous `8D3F4617` kept
+  with a `.8D3F4617.bak` suffix); fully restart Resonite first. Live 2026-12-01 on `8D3F4617` (Yumeka 1.0.4):
   the .NET 11 hook imported the package; materials passed a first look; all
   menu toggles were disabled; PhysBone motion was wrong. Check next: each Yumeka
   toggle (Costume int selector, HeartEye/KirakiraEye exclusivity), initial
@@ -47,7 +48,8 @@ constant clip keys are accepted; PhysBones map to DynamicBoneChain semantics
 ## Latest automated validation (2026-12-01, FX toggles and PhysBone mapping)
 
 - Build: 0 errors, 79 warnings (baseline). Release DLL SHA-256
-  `9BF7F9D41B90B9B86D2E54DCD113B0FA2704EA10822F96009A49B4CB9A3CD02F`.
+  `9BF7F9D41B90B9B86D2E54DCD113B0FA2704EA10822F96009A49B4CB9A3CD02F`; installed
+  with `scripts/Install-Mod.ps1`, which verified the copied hash.
 - Test: 1497/1497. UI bundle audit: 3/3 PASS. Python: 28/28. Component coverage
   audit runs.
 - Docs-site: 94/95; the failure is pre-existing since the 89B37964 install record:
