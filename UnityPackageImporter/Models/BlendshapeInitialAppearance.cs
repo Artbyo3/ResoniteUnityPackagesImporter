@@ -92,7 +92,10 @@ internal static class BlendshapeInitialAppearance
             if (!ma && !fury) continue;
             long ownerId = Id(body, "m_GameObject");
             if (!BelongsToCurrentAvatar(ownerId)) continue;
-            var features = fury ? ReachableFeatures(body, message => Diagnostic(document.Key, message, "BLENDSHAPE_MANAGED_REFERENCES_INVALID")).Where(feature => Text(Map(feature, "type"), "class") == "BlendShapeLink" &&
+            var graph = fury ? VrcFuryManagedReferenceGraph.Read(body, cancellationToken) : null;
+            foreach (var (_, message) in graph?.Diagnostics ?? Array.Empty<(string, string)>())
+                Diagnostic(document.Key, message, "BLENDSHAPE_MANAGED_REFERENCES_INVALID");
+            var features = graph != null ? graph.ReachableFeatures.Where(feature => Text(Map(feature, "type"), "class") == "BlendShapeLink" &&
                 Text(Map(feature, "type"), "ns") == "VF.Model.Feature").ToArray() : Array.Empty<YamlMappingNode>();
             if (!ma && features.Length == 0) continue;
             long componentId = document.Key;
@@ -394,41 +397,6 @@ internal static class BlendshapeInitialAppearance
         var stream = new YamlStream();
         stream.Load(new StringReader(Regex.Replace(AvatarPackageIndex.NormalizeDocumentHeaders(yaml), @"(?m)^(---[ \t]+)!u!(\d+)", "$1!<tag:unity3d.com,2011:$2>")));
         return stream.Documents.ToDictionary(document => long.Parse(document.RootNode.Anchor.Value, CultureInfo.InvariantCulture), document => (YamlMappingNode)document.RootNode);
-    }
-
-    private static IEnumerable<YamlMappingNode> ReachableFeatures(YamlMappingNode body, Action<string> invalid)
-    {
-        var table = new Dictionary<long, YamlMappingNode>();
-        bool malformed = false;
-        foreach (var node in Sequence(Map(body, "references"), "RefIds"))
-        {
-            if (node is not YamlMappingNode entry || !long.TryParse(Text(entry, "rid"), NumberStyles.Integer, CultureInfo.InvariantCulture, out long rid) ||
-                rid is 0 or -1 or -2 || !table.TryAdd(rid, entry))
-            {
-                invalid("Managed-reference IDs must be valid, non-null, and unique, including orphan records.");
-                malformed = true;
-            }
-        }
-        if (malformed) yield break;
-        var seen = new HashSet<long>();
-        var queue = new Queue<long>();
-        void Find(YamlNode? node)
-        {
-            if (node is YamlMappingNode mapping)
-            {
-                if (Get(mapping, "rid") is YamlScalarNode) queue.Enqueue(Id(mapping, "rid"));
-                foreach (var entry in mapping.Children.Values) Find(entry);
-            }
-            else if (node is YamlSequenceNode sequence) foreach (var entry in sequence) Find(entry);
-        }
-        Find(Get(body, "content"));
-        Find(Get(Map(body, "config"), "features"));
-        while (queue.TryDequeue(out long id))
-        {
-            if (!seen.Add(id) || !table.TryGetValue(id, out var entry)) continue;
-            yield return entry;
-            Find(Get(entry, "data"));
-        }
     }
 
     private static YamlNode? Get(YamlMappingNode? body, string key) => body != null && body.Children.TryGetValue(key, out var node) ? node : null;

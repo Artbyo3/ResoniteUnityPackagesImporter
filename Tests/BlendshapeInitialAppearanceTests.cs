@@ -183,6 +183,8 @@ internal static class BlendshapeInitialAppearanceTests
             check(!result.HasErrors && result.Writes.Count == 2 && result.Writes.Single(write => write.Shape == "Size").UnityWeight == 65, "Reachable default includes were not compiled.");
             var orphan = BlendshapeInitialAppearance.Evaluate(Fury().Replace("content: {rid: 400}", "content: {rid: -2}"), Objects(), Skins());
             check(orphan.Writes.Count == 0 && orphan.Components.Count == 0, "Orphan managed-reference data was executed.");
+            var ridZero = BlendshapeInitialAppearance.Evaluate(Fury().Replace("content: {rid: 400}", "content: {rid: 0}").Replace("    - rid: 400\n", "    - rid: 0\n"), Objects(), Skins());
+            check(!ridZero.HasErrors && ridZero.Writes.Count == 2, "A valid VRCFury record at rid 0 was rejected as a null reference.");
         });
         test("Initial VRCFury excludes and explicit includes preserve precedence and reject malformed filter lists", () =>
         {
