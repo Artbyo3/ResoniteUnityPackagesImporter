@@ -27,14 +27,15 @@ constant clip keys are accepted; PhysBones map to DynamicBoneChain semantics
 
 ## Next actionable dependency
 
-- Owner live test of the FX toggle and PhysBone batch, installed 2026-12-01 at
-  the owner's earlier install request as `9BF7F9D4` (previous `8D3F4617` kept
-  with a `.8D3F4617.bak` suffix); fully restart Resonite first. Live 2026-12-01 on `8D3F4617` (Yumeka 1.0.4):
-  the .NET 11 hook imported the package; materials passed a first look; all
-  menu toggles were disabled; PhysBone motion was wrong. Check next: each Yumeka
-  toggle (Costume int selector, HeartEye/KirakiraEye exclusivity), initial
-  outfit from parameter defaults, and chain feel (damping ratio and gravity
-  anchors are approximations to tune).
+- Owner install and live test of `9E044546` (not installed): Yumeka FX toggles
+  now get the authored snapshot they need; VRCFury BlendShapeLink at `rid: 0` is
+  accepted. Live 2026-12-01 18:13 on `9BF7F9D4`: PhysBones much better; S1N
+  Create Avatar enabled with 23/23 operations and 0 errors; Yumeka toggles still
+  disabled (fixed here). Check next: Yumeka toggles, Costume selector,
+  HeartEye/KirakiraEye exclusivity, and the log line if FX is skipped.
+- 77 model-object prefab overrides in S1N/GoBone are unmatched and dropped
+  (scale-0 hides, material swaps); importer and Unity model paths differ. See
+  ledger 2026-12-01 18:13.
 - .NET 11 (`chore/dotnet11`, merged here): all projects target net11.0 (SDK
   11.0.100). `ImportTask` is runtime-async and unpatchable by Harmony 3 rc.8, so
   the hook moved to both non-async `Import` overloads; see
@@ -45,18 +46,14 @@ constant clip keys are accepted; PhysBones map to DynamicBoneChain semantics
   overrides. Needs engine-side rebinding and a reproducing package; see ledger.
 - Runtime wing/tail playback is unimplemented and stays a visible limitation.
 
-## Latest automated validation (2026-12-01, FX toggles and PhysBone mapping)
+## Latest automated validation (2026-12-01, snapshot and rid 0 fixes)
 
 - Build: 0 errors, 79 warnings (baseline). Release DLL SHA-256
-  `9BF7F9D41B90B9B86D2E54DCD113B0FA2704EA10822F96009A49B4CB9A3CD02F`; installed
-  with `scripts/Install-Mod.ps1`, which verified the copied hash.
-- Test: 1497/1497. UI bundle audit: 3/3 PASS. Python: 28/28. Component coverage
-  audit runs.
+  `9E04454622F7725AE3E43051C4137564A4E751DB6558820FD6484FEB4C00A3C8`.
+- Test: 1497/1497. UI bundle audit: 3/3 PASS. Python: 28/28.
 - Docs-site: 94/95; the failure is pre-existing since the 89B37964 install record:
   `test_local_stage` requires this file to keep the older install hash that the
   docs-site local snapshot still shows.
-- Exploratory (scratch probe, synthetic path resolution): Yumeka FX compiles 21
-  layers, binds 22/23 menu controls; Yumeka PhysBones plan 56 chains.
 - Not run (engine-bound): ModelUnits, Textures, `--serialized-skin`,
   `--engine-api`/`--dump-type`, RunStationDemo.py, Install-Mod.ps1, in-game checks.
 

@@ -4,7 +4,44 @@ Local work on 2026-10-24, based on master a93144b. This ledger is not a release
 announcement or a claim of complete avatar compatibility. No changes in this
 ledger have been confirmed by a live Resonite import.
 
-## FX toggles and PhysBone mapping after the Yumeka live test (2026-12-01)
+## Log review of the `9BF7F9D4` live session (2026-12-01 18:13)
+
+Owner: PhysBone motion is much better (not yet judged final). The session imported
+Yumeka, Arcturus, Millial and S1N. S1N now reaches Create Avatar enabled with 23/23
+operations and 0 plan errors; the earlier 24 idle-clip errors are gone.
+
+Yumeka toggles were still disabled, with no log line. Root cause: the prefab and
+scene import tasks captured `AuthoredAppearanceSnapshot` only for avatars with
+VRCFury components. Without it the FX animation scope has no hierarchy for
+stripped model objects and reports `SOURCE_GRAPH_INCOMPLETE` errors (reproduced
+offline on Yumeka's prefab: 23 stripped Transforms plus the stripped root's
+active state), so the FX build returned unbound silently. The capture now also
+runs for avatars with a custom FX controller (`RequiresAuthoredSnapshot`), and a
+skipped FX build or a missing controller now logs its first blocking diagnostic.
+With a snapshot present, initial-appearance writes for these avatars get the same
+source-slot cross-check VRCFury avatars already had.
+
+S1N reported `BLENDSHAPE_MANAGED_REFERENCES_INVALID` for a valid VRCFury
+FullController (component 9223372036854775611 is a composer-allocated ID for an
+expanded nested prefab, not an overflow). `BlendshapeInitialAppearance` kept its
+own managed-reference walk that rejected `rid: 0` as null; Unity's null markers
+are -1/-2. It now uses the shared `VrcFuryManagedReferenceGraph`, so a
+BlendShapeLink stored at `rid: 0` is no longer dropped.
+
+Open, not fixed: 77 prefab overrides targeting model objects did not match any
+importer fileID ("does not match any in the list of hashes"): 58 in
+`Avatar GoBone.unity` against `GoBone_Coat.fbx` (12 objects with
+`m_LocalScale = 0`, the usual way to hide parts) and 17 in `S1N.unity` against
+`S1N.fbx` (renderer `m_Materials` swaps and bounds). Both models have an empty
+`internalIDToNameTable`, so Unity derived the IDs from object paths. A brute-force
+of depth 1-2 node paths from the FBX node names matched none, and some targets
+are Transforms, which the importer already hashes by full path, so the importer's
+node hierarchy differs from Unity's for these models. Skinned renderers are also
+hashed as `//RootNode/root/<name>` regardless of depth
+(`FileImportTaskScene.cs:215`, `:269`), unlike GameObjects. Next step: parse the
+FBX node hierarchy and compare it with the imported slot paths.
+
+
 
 Owner live test of `8D3F4617` with Yumeka 1.0.4: textures and materials pass a
 first look; every Expressions Menu toggle was disabled; PhysBone motion felt
