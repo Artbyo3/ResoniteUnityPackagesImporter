@@ -4,22 +4,22 @@ title: Install & update
 
 # Install and update
 
-These instructions cover **v0.0.6**, published October 23, 2026. Install the mod and its dependency, then fully restart Resonite.
+These instructions cover **v0.0.7**, published December 1, 2026. Install the mod and its dependency, then fully restart Resonite.
 
 ## Prerequisites
 
-- **Resonite**: A valid installation of Resonite on Windows.
-- **[ResoniteModLoader (RML)](https://github.com/resonite-modding-group/ResoniteModLoader)**: Installed and configured for your Resonite installation.
+- **Resonite**: A valid installation of Resonite 2026.11.30 or newer (.NET 11) on Windows.
+- **[ResoniteModLoader (RML)](https://github.com/resonite-modding-group/ResoniteModLoader)**: Version 5.0.4 or newer (Harmony 3), installed and configured for your Resonite installation.
 
 ## Install the mod
 
-[Download v0.0.6](https://github.com/Artbyo3/ResoniteUnityPackagesImporter/releases/download/v0.0.6/UnityPackageImporter-v0.0.6.zip){ .md-button .md-button--primary }
-[Release notes and individual DLLs](https://github.com/Artbyo3/ResoniteUnityPackagesImporter/releases/tag/v0.0.6){ .md-button }
+[Download v0.0.7](https://github.com/Artbyo3/ResoniteUnityPackagesImporter/releases/download/v0.0.7/UnityPackageImporter-v0.0.7.zip){ .md-button .md-button--primary }
+[Release notes and individual DLLs](https://github.com/Artbyo3/ResoniteUnityPackagesImporter/releases/tag/v0.0.7){ .md-button }
 
 The versioned ZIP includes the mod, its YamlDotNet dependency, and license notices. This download matches the compatibility information in these docs.
 
 1. Exit Resonite completely and back up your current mod files.
-2. Download and extract `UnityPackageImporter-v0.0.6.zip`.
+2. Download and extract `UnityPackageImporter-v0.0.7.zip`.
 3. Copy the extracted `rml_mods` and `rml_libs` folders into your Resonite installation:
     - `rml_mods/UnityPackageImporter.dll` is the mod.
     - `rml_libs/YamlDotNet.dll` is its dependency; replace it with the supplied copy when updating.
