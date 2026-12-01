@@ -29,7 +29,7 @@ Full documentation, installation guides, and feature compatibility details are a
 ## 🛠️ Building from Source
 
 ### Prerequisites
-- [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
+- [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0)
 - Resonite installed with [ResoniteModLoader](https://github.com/resonite-modding-group/ResoniteModLoader)
 
 ### Commands

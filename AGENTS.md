@@ -40,7 +40,7 @@ installation, recurring automations, or GitHub publication.
 
 # Project working rules
 
-Mod: ResoniteModLoader mod (C#, .NET 10) importing .unitypackage files into Resonite.
+Mod: ResoniteModLoader mod (C#, .NET 11) importing .unitypackage files into Resonite.
 Commands:
 - Tests: dotnet run --project Tests/Importer.RegressionTests.csproj -c Release
 - Real mod build: dotnet build UnityPackageImporter/UnityPackageImporter.csproj -c Release --no-incremental

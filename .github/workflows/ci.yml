@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   test:
-    name: Standalone regression test suite (.NET 10)
+    name: Standalone regression test suite (.NET 11)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -26,7 +26,7 @@ jobs:
       - name: Setup .NET SDK
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: "10.0.x"
+          dotnet-version: "11.0.x"
 
       - name: Run standalone regression test suite
         run: dotnet run --project Tests/Importer.RegressionTests.csproj -c Release
