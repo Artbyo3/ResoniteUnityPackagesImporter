@@ -24,6 +24,25 @@ propagation using reflection fixtures. `--engine-api` also checks all inventory
 members and the version getter in the installed assemblies without loading or
 executing the engine. Metadata checks cannot prove that hooks still work.
 
+## .NET 11 runtime and import hook (Resonite 2026.11.30.1384)
+
+Resonite 2026.11.30.1384 runs on .NET 11 and references System.Runtime 11.0, so
+the mod and test projects target net11.0. Harmony 2.4.3 fails on this runtime
+with "CoreCLR version 11.0.0 is not supported" (seen in the 2026-12-01 engine
+log), so ResoniteModLoader 5.0.4 with Harmony 3.0.0 is required.
+
+FrooxEngine now compiles async methods as runtime-async (MethodImpl flag 0x2000;
+2,516 methods in FrooxEngine.dll), and Harmony 3 rc.8 cannot patch them. The
+private `UniversalImporter.ImportTask` is one of them. Metadata and IL show both
+public `UniversalImporter.Import` overloads are non-async and are the only
+callers of `ImportTask`, each through a closure started with
+`CoroutineManager.StartTask`. The hook therefore prefixes both overloads instead:
+the batch overload removes `.unitypackage` paths from its list and skips the
+native import when nothing else remains; the single-path overload returns the
+package import task for a `.unitypackage` path. Routing by extension is
+unchanged. This metadata check does not prove the hooks run; the live import
+after installation does.
+
 ## Manual check after an engine update
 
 1. Build the real DLL, install it into Resonite's `rml_mods`, and fully restart

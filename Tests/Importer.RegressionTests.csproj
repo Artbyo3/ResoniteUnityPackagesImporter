@@ -1,13 +1,20 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <DefineConstants>$(DefineConstants);REGRESSION_TESTS</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../UnityPackageImporter/Models/InitialAppearanceReplay.cs" Link="InitialAppearanceReplay.cs" />
+    <Compile Include="../UnityPackageImporter/Models/AppearanceReplayStore.cs" Link="AppearanceReplayStore.cs" />
+    <Compile Include="../UnityPackageImporter/Models/AppearanceReplayByteStream.cs" Link="AppearanceReplayByteStream.cs" />
+    <Compile Include="../UnityPackageImporter/Models/UnitySerializedSkinData.cs" Link="UnitySerializedSkinData.cs" />
+    <Compile Include="../UnityPackageImporter/Models/UnityBuiltinMeshes.cs" Link="UnityBuiltinMeshes.cs" />
+    <EmbeddedResource Include="../UnityPackageImporter/Models/BuiltinMeshes/*.mesh.txt" LogicalName="UnityPackageImporter.Models.BuiltinMeshes.%(Filename)%(Extension)" />
     <Compile Include="../UnityPackageImporter/EngineCompatibilityCheck.cs" Link="EngineCompatibilityCheck.cs" />
+    <Compile Include="../UnityPackageImporter/Models/UnityPackageFiles.cs" Link="UnityPackageFiles.cs" />
     <Compile Remove="ModelUnits/**/*.cs" />
     <Compile Remove="Textures/**/*.cs" />
     <EmbeddedResource Include="../localization/station/*.json" LogicalName="UnityPackageImporter.Localization.%(Filename)%(Extension)" />
@@ -27,6 +34,7 @@
     <Compile Include="../UnityPackageImporter/Models/ImportIssueDraft.cs" Link="ImportIssueDraft.cs" />
     <Compile Include="../UnityPackageImporter/Models/ImportReportInbox.cs" Link="ImportReportInbox.cs" />
     <Compile Include="../UnityPackageImporter/Models/ReportFailureDetails.cs" Link="ReportFailureDetails.cs" />
+    <Compile Include="../UnityPackageImporter/Models/ModelImportFailureState.cs" Link="ModelImportFailureState.cs" />
     <Compile Include="../UnityPackageImporter/Models/ReportAliases.cs" Link="ReportAliases.cs" />
     <Compile Include="../UnityPackageImporter/Models/ReportModelFacts.cs" Link="ReportModelFacts.cs" />
     <Compile Include="../UnityPackageImporter/PackageInputFormat.cs" Link="PackageInputFormat.cs" />
@@ -86,19 +94,44 @@
     <Compile Include="../UnityPackageImporter/Models/BlendshapeInitialAppearance.cs" Link="BlendshapeInitialAppearance.cs" />
     <Compile Include="../UnityPackageImporter/Models/VrcFuryArmatureSemantics.cs" Link="VrcFuryArmatureSemantics.cs" />
     <Compile Include="../UnityPackageImporter/Models/ModularAvatarInitialAppearance.cs" Link="ModularAvatarInitialAppearance.cs" />
+    <Compile Include="../UnityPackageImporter/Models/ModularAvatarWardrobeCompiler.cs" Link="ModularAvatarWardrobeCompiler.cs" />
     <Compile Include="../UnityPackageImporter/Models/UnityStaticAnimationClip.cs" Link="UnityStaticAnimationClip.cs" />
     <Compile Include="../UnityPackageImporter/Models/VrcFuryManagedReferenceGraph.cs" Link="VrcFuryManagedReferenceGraph.cs" />
     <Compile Include="../UnityPackageImporter/Models/VrcFuryInitialAppearance.cs" Link="VrcFuryInitialAppearance.cs" />
+    <Compile Include="../UnityPackageImporter/Models/AvatarAnimationScope.cs" Link="AvatarAnimationScope.cs" />
+    <Compile Include="../UnityPackageImporter/Models/VrcFxLayerCompiler.cs" Link="VrcFxLayerCompiler.cs" />
+    <Compile Include="../UnityPackageImporter/Models/AuthoredAppearanceHierarchy.cs" Link="AuthoredAppearanceHierarchy.cs" />
+    <Compile Include="../UnityPackageImporter/Models/AuthoredAppearanceGraphCapture.cs" Link="AuthoredAppearanceGraphCapture.cs" />
+    <Compile Include="../UnityPackageImporter/Models/AvatarWardrobePlan.cs" Link="AvatarWardrobePlan.cs" />
+    <Compile Include="../UnityPackageImporter/Models/AvatarParameterState.cs" Link="AvatarParameterState.cs" />
+    <Compile Include="../UnityPackageImporter/Models/AvatarVisemeSettings.cs" Link="AvatarVisemeSettings.cs" />
+    <Compile Include="../UnityPackageImporter/Models/AvatarWardrobeGraph.cs" Link="AvatarWardrobeGraph.cs" />
+        <Compile Include="../UnityPackageImporter/Models/AvatarWardrobeComposer.cs" Link="AvatarWardrobeComposer.cs" />
+    <Compile Include="../UnityPackageImporter/Models/AvatarPhysBoneModel.cs" Link="AvatarPhysBoneModel.cs" />
+    <Compile Include="../UnityPackageImporter/Models/PhysBoneTuning.cs" Link="PhysBoneTuning.cs" />
+    <Compile Include="../UnityPackageImporter/Models/AvatarPhysBonePlanner.cs" Link="AvatarPhysBonePlanner.cs" />
+    <Compile Include="../UnityPackageImporter/Models/AvatarEyeLookSettings.cs" Link="AvatarEyeLookSettings.cs" />
+    <Compile Include="../UnityPackageImporter/Models/AvatarConstraintModel.cs" Link="AvatarConstraintModel.cs" />
+    <Compile Include="../UnityPackageImporter/Models/AvatarConstraintPlanner.cs" Link="AvatarConstraintPlanner.cs" />
+    <Compile Include="../UnityPackageImporter/Models/SourceNumberReader.cs" Link="SourceNumberReader.cs" />
+    <Compile Include="../UnityPackageImporter/Models/AvatarBehaviorModel.cs" Link="AvatarBehaviorModel.cs" />
+    <Compile Include="../UnityPackageImporter/Models/AvatarBehaviorPlanner.cs" Link="AvatarBehaviorPlanner.cs" />
+    <Compile Include="../UnityPackageImporter/Models/AvatarComponentCoverage.cs" Link="AvatarComponentCoverage.cs" />
+    <Compile Include="../UnityPackageImporter/Models/AvatarAnimationPathResolver.cs" Link="AvatarAnimationPathResolver.cs" />
+    <Compile Include="../UnityPackageImporter/Models/VrcFuryWardrobeCompiler.cs" Link="VrcFuryWardrobeCompiler.cs" />
     <Compile Include="../UnityPackageImporter/Models/AvatarConversionScope.cs" Link="AvatarConversionScope.cs" />
     <Compile Include="../UnityPackageImporter/Models/ModelBoneIndex.cs" Link="ModelBoneIndex.cs" />
     <Compile Include="../UnityPackageImporter/Models/SkinBindingTransfer.cs" Link="SkinBindingTransfer.cs" />
     <Compile Include="../UnityPackageImporter/Models/HierarchyIdentity.cs" Link="HierarchyIdentity.cs" />
     <Compile Include="../UnityPackageImporter/Models/ImportActionPolicy.cs" Link="ImportActionPolicy.cs" />
+    <Compile Include="../UnityPackageImporter/Models/ImportActionDiagnostics.cs" Link="ImportActionDiagnostics.cs" />
     <Compile Include="../UnityPackageImporter/Models/PrefabAssemblySelection.cs" Link="PrefabAssemblySelection.cs" />
     <Compile Include="../UnityPackageImporter/FrooxEngineRepresentation/SourceObj.cs" Link="SourceObj.cs" />
     <Compile Include="../UnityPackageImporter/Models/UnityPackageAssetIndex.cs" Link="UnityPackageAssetIndex.cs" />
     <Compile Include="../UnityPackageImporter/Models/UnityYamlDocumentParser.cs" Link="UnityYamlDocumentParser.cs" />
+    <Compile Include="../UnityPackageImporter/Models/UnityFileIdConverter.cs" Link="UnityFileIdConverter.cs" />
     <Compile Include="../UnityPackageImporter/Models/ModelMetaParser.cs" Link="ModelMetaParser.cs" />
+    <Compile Include="../UnityPackageImporter/Models/AuthoredHumanoidTargets.cs" Link="AuthoredHumanoidTargets.cs" />
     <Compile Include="../UnityPackageImporter/Models/ThumbnailTaskCache.cs" Link="ThumbnailTaskCache.cs" />
     <Compile Include="../UnityPackageImporter/Models/AvatarConversionOperations.cs" Link="AvatarConversionOperations.cs" />
     <Compile Include="../UnityPackageImporter/Models/AvatarBuildPlanner.cs" Link="AvatarBuildPlanner.cs" />

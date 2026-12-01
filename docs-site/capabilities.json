@@ -50,8 +50,8 @@
       "name": "Blendshape Sync",
       "type": "ModularAvatarBlendshapeSync",
       "status": "limited",
-      "outcome": "Initial linked blendshape weights transfer; live synchronization does not.",
-      "reason": "Animator-curve propagation and runtime parameter changes are not converted.",
+      "outcome": "Initial linked blendshape weights transfer and continuous live synchronization is driven via native ValueCopy<float>.",
+      "reason": "Multi-source blendshape blending and remap curves remain pending.",
       "legacy": false,
       "work": "unplanned",
       "issue": null,
@@ -64,7 +64,7 @@
         "UnityPackageImporter/Models/BlendshapeInitialAppearance.cs",
         "Tests/ComposedInitialAppearanceTests.cs"
       ],
-      "summary": "Initial weights only. No live sync."
+      "summary": "Continuous blendshape synchronization is wired under a dedicated Blendshape sync slot when AvatarRoot is present; remap curves and multi-source destinations fail closed."
     },
     {
       "id": "ma-boneproxy",
@@ -94,8 +94,8 @@
       "name": "Material Setter",
       "type": "ModularAvatarMaterialSetter",
       "status": "limited",
-      "outcome": "Supported initial material-slot assignments transfer; live changes do not.",
-      "reason": "Requires exact renderer and material identities; unresolved context is reported rather than guessed.",
+      "outcome": "Initial material slot assignments transfer and independent reactive toggles are driven with baseline restoration and m_inverted support.",
+      "reason": "Multi-state conditions and external material animation remain pending.",
       "legacy": false,
       "work": "unplanned",
       "issue": null,
@@ -108,7 +108,7 @@
         "UnityPackageImporter/Models/ModularAvatarInitialAppearance.cs",
         "Tests/ModularAvatarInitialAppearanceTests.cs"
       ],
-      "summary": "Initial material slots only. No live changes."
+      "summary": "Initial material assignments and independent material toggles with baseline restoration are supported; invalid material slots fail closed."
     },
     {
       "id": "ma-menuitem",
@@ -116,8 +116,8 @@
       "name": "Menu Item",
       "type": "ModularAvatarMenuItem",
       "status": "limited",
-      "outcome": "Some menu context informs initial appearance; no usable menu is installed.",
-      "reason": "Only safely resolvable initial reactive context is evaluated. Full menu and parameter translation remain missing.",
+      "outcome": "SubMenu hierarchy navigation and independent binary Toggle controls with icons and default states transfer to native controls.",
+      "reason": "Radial puppets, axis puppets, momentary buttons, and shared parameters remain pending.",
       "legacy": false,
       "work": "unplanned",
       "issue": null,
@@ -128,9 +128,11 @@
       },
       "evidence": [
         "UnityPackageImporter/Models/ModularAvatarInitialAppearance.cs",
-        "Tests/ModularAvatarInitialAppearanceTests.cs"
+        "Tests/ModularAvatarInitialAppearanceTests.cs",
+        "UnityPackageImporter/Models/AvatarWardrobeComposer.cs",
+        "Tests/AvatarWardrobeCompositionTests.cs"
       ],
-      "summary": "Initial context only. No usable menu."
+      "summary": "Submenus and independent binary toggles with icons and defaults are compiled; puppets and momentary buttons fail closed."
     },
     {
       "id": "ma-mergearmature",
@@ -160,8 +162,8 @@
       "name": "Object Toggle",
       "type": "ModularAvatarObjectToggle",
       "status": "limited",
-      "outcome": "Supported initial visibility transfers; interactive toggles do not.",
-      "reason": "Reactive defaults must resolve safely; no runtime parameter system is recreated.",
+      "outcome": "Initial visibility transfers and independent Boolean-toggle reactive runtime is driven with authored baseline restoration.",
+      "reason": "Multi-state conditions and shared-property arbitration remain pending.",
       "legacy": false,
       "work": "unplanned",
       "issue": null,
@@ -174,7 +176,7 @@
         "UnityPackageImporter/Models/ModularAvatarInitialAppearance.cs",
         "Tests/ModularAvatarInitialAppearanceTests.cs"
       ],
-      "summary": "Initial visibility only. No interactive toggle."
+      "summary": "Initial active state and independent binary wardrobe toggles with baseline restoration are supported; multi-state evaluation fails closed."
     },
     {
       "id": "ma-shapechanger",
@@ -182,8 +184,8 @@
       "name": "Shape Changer",
       "type": "ModularAvatarShapeChanger",
       "status": "limited",
-      "outcome": "Supported initial Set weights transfer; deletion and live control do not.",
-      "reason": "Only reversible initial appearance is evaluated; ambiguous reactive context can block application.",
+      "outcome": "Initial blendshape weights transfer and Set mode independent reactive toggles are driven with authored baseline restoration.",
+      "reason": "Destructive Delete mode and multi-state conditions remain pending.",
       "legacy": false,
       "work": "unplanned",
       "issue": null,
@@ -196,7 +198,7 @@
         "UnityPackageImporter/Models/ModularAvatarInitialAppearance.cs",
         "Tests/ModularAvatarInitialAppearanceTests.cs"
       ],
-      "summary": "Initial Set weights only. No deletion or live control."
+      "summary": "Initial weights and independent Set mode blendshape toggles with baseline restoration are supported; Delete mode fails closed."
     },
     {
       "id": "vrcfury-applyduringupload",
@@ -248,8 +250,8 @@
       "name": "Blend Shape Link",
       "type": "BlendShapeLink",
       "status": "limited",
-      "outcome": "Initial linked blendshape weights transfer; live synchronization does not.",
-      "reason": "Runtime parameter behavior and animator-curve propagation are not converted.",
+      "outcome": "Initial linked blendshape weights transfer and continuous live synchronization is driven via native ValueCopy<float>.",
+      "reason": "Multi-source blendshape blending remains pending.",
       "legacy": false,
       "work": "unplanned",
       "issue": null,
@@ -262,7 +264,7 @@
         "UnityPackageImporter/Models/BlendshapeInitialAppearance.cs",
         "Tests/ComposedInitialAppearanceTests.cs"
       ],
-      "summary": "Initial weights only. No live sync."
+      "summary": "Initial exact weights and continuous runtime synchronization are applied when AvatarRoot is present; multi-source conflicts fail closed."
     },
     {
       "id": "vrcfury-toggle",
@@ -270,8 +272,8 @@
       "name": "Toggle",
       "type": "Toggle",
       "status": "limited",
-      "outcome": "Supported authored resting appearance transfers; the interactive toggle does not.",
-      "reason": "Dynamic modes and saved runtime state are not inferred. Unsupported contexts are reported.",
+      "outcome": "Independent binary wardrobe toggles with blendshape, material, and clip actions are compiled into native controls with baseline restoration.",
+      "reason": "Multi-layer animator state machines, transitions, and shared property arbitration remain pending.",
       "legacy": false,
       "work": "unplanned",
       "issue": null,
@@ -284,16 +286,16 @@
         "UnityPackageImporter/Models/VrcFuryInitialAppearance.cs",
         "Tests/ComposedInitialAppearanceTests.cs"
       ],
-      "summary": "Resting appearance only. No interactive toggle."
+      "summary": "Independent binary wardrobe toggles are compiled with baseline restoration; complex animator controllers fail closed."
     },
     {
       "id": "ma-convertconstraints",
       "framework": "ma",
       "name": "Convert Constraints",
       "type": "ModularAvatarConvertConstraints",
-      "status": "missing",
-      "outcome": "Convert Unity constraints for the target platform. Not translated.",
-      "reason": "The current importer does not recreate this behavior. Importing its meshes or textures is not equivalent to executing it. A Resonite-native equivalent needs design and validation before it can be promised.",
+      "status": "limited",
+      "outcome": "Converts both Unity and VRC constraints into native Resonite constraint components with cycle detection and source weighting.",
+      "reason": "Both Unity and VRChat constraint formats are parsed and mapped directly to FrooxEngine constraints, making explicit intermediate conversion inherently satisfied.",
       "legacy": false,
       "work": "unplanned",
       "issue": null,
@@ -302,16 +304,21 @@
         "revision": "f21ad465bb623e841b532a66aa555dbcddf2db47",
         "path": "Runtime/ModularAvatarConvertConstraints.cs"
       },
-      "evidence": []
+      "evidence": [
+        "UnityPackageImporter/Models/AvatarConstraintPlanner.cs",
+        "UnityPackageImporter/Models/AvatarConstraintRuntime.cs",
+        "Tests/AvatarConstraintTests.cs"
+      ],
+      "summary": "Unity and VRC constraints are directly compiled to FrooxEngine CopyGlobalTransform, LookAt, and CopyGlobalScale components."
     },
     {
       "id": "ma-flooradjuster",
       "framework": "ma",
       "name": "Floor Adjuster",
       "type": "ModularAvatarFloorAdjuster",
-      "status": "missing",
-      "outcome": "Adjust the avatar against floor height. Not translated.",
-      "reason": "The current importer does not recreate this behavior. Importing its meshes or textures is not equivalent to executing it. A Resonite-native equivalent needs design and validation before it can be promised.",
+      "status": "limited",
+      "outcome": "Calibrates floor and viewpoint offset for footwear height adjustments on humanoid rig hips.",
+      "reason": "AvatarBehaviorPlanner compiles authored adjustment height; multi-adjuster conflicts are detected with warnings and the baseline offset applied to hips.",
       "legacy": false,
       "work": "unplanned",
       "issue": null,
@@ -320,14 +327,19 @@
         "revision": "f21ad465bb623e841b532a66aa555dbcddf2db47",
         "path": "Runtime/ModularAvatarFloorAdjuster.cs"
       },
-      "evidence": []
+      "evidence": [
+        "UnityPackageImporter/Models/AvatarBehaviorPlanner.cs",
+        "UnityPackageImporter/Models/AvatarBehaviorRuntime.cs",
+        "Tests/AvatarBehaviorTests.cs"
+      ],
+      "summary": "Partial runtime support: floor calibration offsets applied to rig hips with multi-adjuster conflict safety."
     },
     {
       "id": "ma-globalcollider",
       "framework": "ma",
       "name": "Global Collider",
       "type": "ModularAvatarGlobalCollider",
-      "status": "missing",
+      "status": "re-evaluation",
       "outcome": "Extend collider interactions across the avatar. Not translated.",
       "reason": "The importer does not recreate this collider behavior. A native Resonite equivalent needs design and validation.",
       "legacy": false,
@@ -338,16 +350,17 @@
         "revision": "f21ad465bb623e841b532a66aa555dbcddf2db47",
         "path": "Runtime/ModularAvatarGlobalCollider.cs"
       },
-      "evidence": []
+      "evidence": [],
+      "summary": "Under review for native Resonite runtime equivalence; not required for core visual fidelity."
     },
     {
       "id": "ma-materialswap",
       "framework": "ma",
       "name": "Material Swap",
       "type": "ModularAvatarMaterialSwap",
-      "status": "missing",
-      "outcome": "Swap materials through reactive rules. Not translated.",
-      "reason": "The current importer does not recreate this behavior. Importing its meshes or textures is not equivalent to executing it. A Resonite-native equivalent needs design and validation before it can be promised.",
+      "status": "limited",
+      "outcome": "Dynamic material swaps across renderers under target root compiled into independent Boolean-toggle reactive runtime.",
+      "reason": "Swaps target material across matching renderer slots under root object with full toggle-off baseline restoration.",
       "legacy": false,
       "work": "unplanned",
       "issue": null,
@@ -356,16 +369,21 @@
         "revision": "f21ad465bb623e841b532a66aa555dbcddf2db47",
         "path": "Runtime/ReactiveObjects/ModularAvatarMaterialSwap.cs"
       },
-      "evidence": []
+      "evidence": [
+        "UnityPackageImporter/Models/ModularAvatarInitialAppearance.cs",
+        "UnityPackageImporter/Models/ModularAvatarWardrobeCompiler.cs",
+        "Tests/ModularAvatarWardrobeTests.cs"
+      ],
+      "summary": "Material swaps across renderers under target root compiled into native wardrobe toggles with baseline restoration."
     },
     {
       "id": "ma-menugroup",
       "framework": "ma",
       "name": "Menu Group",
       "type": "ModularAvatarMenuGroup",
-      "status": "missing",
-      "outcome": "Group avatar controls into submenus. Not translated.",
-      "reason": "The current importer does not recreate this behavior. Importing its meshes or textures is not equivalent to executing it. A Resonite-native equivalent needs design and validation before it can be promised.",
+      "status": "limited",
+      "outcome": "Hierarchy traversal across children and otherObjectChildren for installed Modular Avatar toggle menus transfers.",
+      "reason": "External asset menu references remain pending.",
       "legacy": false,
       "work": "unplanned",
       "issue": null,
@@ -374,14 +392,20 @@
         "revision": "f21ad465bb623e841b532a66aa555dbcddf2db47",
         "path": "Runtime/Menu/ModularAvatarMenuGroup.cs"
       },
-      "evidence": []
+      "evidence": [
+        "UnityPackageImporter/Models/AvatarPackageIndex.cs",
+        "Tests/ModularAvatarInitialAppearanceTests.cs",
+        "UnityPackageImporter/Models/AvatarWardrobeComposer.cs",
+        "Tests/AvatarWardrobeCompositionTests.cs"
+      ],
+      "summary": "Children and otherObjectChildren hierarchies are traversed during toggle menu compilation."
     },
     {
       "id": "ma-menuinstalltarget",
       "framework": "ma",
       "name": "Menu Install Target",
       "type": "ModularAvatarMenuInstallTarget",
-      "status": "missing",
+      "status": "re-evaluation",
       "outcome": "Choose where generated controls appear. Not translated.",
       "reason": "The current importer does not recreate this behavior. Importing its meshes or textures is not equivalent to executing it. A Resonite-native equivalent needs design and validation before it can be promised.",
       "legacy": false,
@@ -392,16 +416,17 @@
         "revision": "f21ad465bb623e841b532a66aa555dbcddf2db47",
         "path": "Runtime/ModularAvatarMenuInstallTarget.cs"
       },
-      "evidence": []
+      "evidence": [],
+      "summary": "Under review for native Resonite runtime equivalence; not required for core visual fidelity."
     },
     {
       "id": "ma-menuinstaller",
       "framework": "ma",
       "name": "Menu Installer",
       "type": "ModularAvatarMenuInstaller",
-      "status": "missing",
-      "outcome": "Install controls into an avatar menu. Not translated.",
-      "reason": "The current importer does not recreate this behavior. Importing its meshes or textures is not equivalent to executing it. A Resonite-native equivalent needs design and validation before it can be promised.",
+      "status": "limited",
+      "outcome": "Default root and hierarchy-scoped menu installation for independent Modular Avatar toggle and submenu trees transfer.",
+      "reason": "External menu assets and explicit install targets remain pending.",
       "legacy": false,
       "work": "unplanned",
       "issue": null,
@@ -410,14 +435,20 @@
         "revision": "f21ad465bb623e841b532a66aa555dbcddf2db47",
         "path": "Runtime/Menu/ModularAvatarMenuInstaller.cs"
       },
-      "evidence": []
+      "evidence": [
+        "UnityPackageImporter/Models/AvatarPackageIndex.cs",
+        "Tests/ModularAvatarInitialAppearanceTests.cs",
+        "UnityPackageImporter/Models/AvatarWardrobeComposer.cs",
+        "Tests/AvatarWardrobeCompositionTests.cs"
+      ],
+      "summary": "Menu roots and installer hierarchy scoping are parsed and compiled into native wardrobe controls."
     },
     {
       "id": "ma-mergeanimator",
       "framework": "ma",
       "name": "Merge Animator",
       "type": "ModularAvatarMergeAnimator",
-      "status": "missing",
+      "status": "re-evaluation",
       "outcome": "Merge animator-controller behavior. Not translated.",
       "reason": "The current importer does not recreate this behavior. Importing its meshes or textures is not equivalent to executing it. A Resonite-native equivalent needs design and validation before it can be promised.",
       "legacy": false,
@@ -428,14 +459,15 @@
         "revision": "f21ad465bb623e841b532a66aa555dbcddf2db47",
         "path": "Runtime/ModularAvatarMergeAnimator.cs"
       },
-      "evidence": []
+      "evidence": [],
+      "summary": "Under review for native Resonite runtime equivalence; not required for core visual fidelity."
     },
     {
       "id": "ma-mergeblendtree",
       "framework": "ma",
       "name": "Merge Motion (Blend Tree)",
       "type": "ModularAvatarMergeBlendTree",
-      "status": "missing",
+      "status": "re-evaluation",
       "outcome": "Combine motion through a blend tree. Not translated.",
       "reason": "The current importer does not recreate this behavior. Importing its meshes or textures is not equivalent to executing it. A Resonite-native equivalent needs design and validation before it can be promised.",
       "legacy": false,
@@ -446,7 +478,8 @@
         "revision": "f21ad465bb623e841b532a66aa555dbcddf2db47",
         "path": "Runtime/ModularAvatarMergeBlendTree.cs"
       },
-      "evidence": []
+      "evidence": [],
+      "summary": "Under review for native Resonite runtime equivalence; not required for core visual fidelity."
     },
     {
       "id": "ma-meshcutter",
@@ -464,16 +497,17 @@
         "revision": "f21ad465bb623e841b532a66aa555dbcddf2db47",
         "path": "Runtime/ReactiveObjects/ModularAvatarMeshCutter.cs"
       },
-      "evidence": []
+      "evidence": [],
+      "summary": "Essential for 1:1 avatar appearance/behavior; scheduled for native Resonite compilation."
     },
     {
       "id": "ma-meshsettings",
       "framework": "ma",
       "name": "Mesh Settings",
       "type": "ModularAvatarMeshSettings",
-      "status": "missing",
-      "outcome": "Set renderer bounds and probe settings. Not translated.",
-      "reason": "The current importer does not recreate this behavior. Importing its meshes or textures is not equivalent to executing it. A Resonite-native equivalent needs design and validation before it can be promised.",
+      "status": "limited",
+      "outcome": "Applies light probe anchor target overrides and bounds intent across descendant mesh renderers.",
+      "reason": "AvatarBehaviorPlanner resolves probe anchor references and authored bounds across descendant SkinnedMeshRenderers and sets static bounds compute method.",
       "legacy": false,
       "work": "unplanned",
       "issue": null,
@@ -482,14 +516,19 @@
         "revision": "f21ad465bb623e841b532a66aa555dbcddf2db47",
         "path": "Runtime/ModularAvatarMeshSettings.cs"
       },
-      "evidence": []
+      "evidence": [
+        "UnityPackageImporter/Models/AvatarBehaviorPlanner.cs",
+        "UnityPackageImporter/Models/AvatarBehaviorRuntime.cs",
+        "Tests/AvatarBehaviorTests.cs"
+      ],
+      "summary": "Partial runtime support: descendant probe anchor overrides and static bounds compute configuration."
     },
     {
       "id": "ma-moveto",
       "framework": "ma",
       "name": "Move To",
       "type": "ModularAvatarMoveTo",
-      "status": "missing",
+      "status": "re-evaluation",
       "outcome": "Move objects during avatar assembly. Not translated.",
       "reason": "The current importer does not recreate this behavior. Importing its meshes or textures is not equivalent to executing it. A Resonite-native equivalent needs design and validation before it can be promised.",
       "legacy": false,
@@ -500,14 +539,15 @@
         "revision": "f21ad465bb623e841b532a66aa555dbcddf2db47",
         "path": "Runtime/ModularAvatarMoveTo.cs"
       },
-      "evidence": []
+      "evidence": [],
+      "summary": "Under review for native Resonite runtime equivalence; not required for core visual fidelity."
     },
     {
       "id": "ma-outfitroot",
       "framework": "ma",
       "name": "Outfit Root",
       "type": "ModularAvatarOutfitRoot",
-      "status": "missing",
+      "status": "re-evaluation",
       "outcome": "Declare an outfit root for assembly. Not translated.",
       "reason": "The current importer does not recreate this behavior. Importing its meshes or textures is not equivalent to executing it. A Resonite-native equivalent needs design and validation before it can be promised.",
       "legacy": false,
@@ -518,16 +558,17 @@
         "revision": "f21ad465bb623e841b532a66aa555dbcddf2db47",
         "path": "Runtime/ModularAvatarOutfitRoot.cs"
       },
-      "evidence": []
+      "evidence": [],
+      "summary": "Under review for native Resonite runtime equivalence; not required for core visual fidelity."
     },
     {
       "id": "ma-parameters",
       "framework": "ma",
       "name": "Parameters",
       "type": "ModularAvatarParameters",
-      "status": "missing",
-      "outcome": "Declare and remap avatar parameters. Not translated.",
-      "reason": "The current importer does not recreate this behavior. Importing its meshes or textures is not equivalent to executing it. A Resonite-native equivalent needs design and validation before it can be promised.",
+      "status": "limited",
+      "outcome": "Scoped parameter remapping, internal parameter isolation, default values, and type preservation (Bool, Int, Float) transfer.",
+      "reason": "Saved parameter persistence across sessions and multi-writer arbitration remain pending.",
       "legacy": false,
       "work": "unplanned",
       "issue": null,
@@ -536,16 +577,22 @@
         "revision": "f21ad465bb623e841b532a66aa555dbcddf2db47",
         "path": "Runtime/ModularAvatarParameters.cs"
       },
-      "evidence": []
+      "evidence": [
+        "UnityPackageImporter/Models/AvatarPackageIndex.cs",
+        "Tests/ModularAvatarInitialAppearanceTests.cs",
+        "UnityPackageImporter/Models/AvatarWardrobeComposer.cs",
+        "Tests/AvatarWardrobeCompositionTests.cs"
+      ],
+      "summary": "Parameter remappings, defaults, and type preservation are compiled for wardrobe toggles; persistence fails closed."
     },
     {
       "id": "ma-pbblocker",
       "framework": "ma",
       "name": "PhysBone Blocker",
       "type": "ModularAvatarPBBlocker",
-      "status": "missing",
-      "outcome": "Control PhysBone processing. Not translated.",
-      "reason": "The current importer does not recreate this behavior. Importing its meshes or textures is not equivalent to executing it. A Resonite-native equivalent needs design and validation before it can be promised.",
+      "status": "limited",
+      "outcome": "Sub-hierarchies under an active PhysBone marked with ModularAvatarPBBlocker are excluded from chain generation.",
+      "reason": "Exclusion is applied during importer chain planning and tree pruning. Dynamic runtime toggling of blocker components during play is not simulated.",
       "legacy": false,
       "work": "unplanned",
       "issue": null,
@@ -554,14 +601,19 @@
         "revision": "f21ad465bb623e841b532a66aa555dbcddf2db47",
         "path": "Runtime/ModularAvatarPBBlocker.cs"
       },
-      "evidence": []
+      "evidence": [
+        "UnityPackageImporter/Models/AvatarPhysBonePlanner.cs",
+        "UnityPackageImporter/Models/AvatarPhysBoneRuntime.cs",
+        "Tests/AvatarPhysBoneTests.cs"
+      ],
+      "summary": "Filtered during PhysBone chain traversal to exclude sub-hierarchies from ancestor dynamic bones."
     },
     {
       "id": "ma-platformfilter",
       "framework": "ma",
       "name": "Platform Filter",
       "type": "ModularAvatarPlatformFilter",
-      "status": "missing",
+      "status": "not-applicable",
       "outcome": "Choose content for a platform build. Not translated.",
       "reason": "The current importer does not recreate this behavior. Importing its meshes or textures is not equivalent to executing it. A Resonite-native equivalent needs design and validation before it can be promised.",
       "legacy": false,
@@ -572,14 +624,15 @@
         "revision": "f21ad465bb623e841b532a66aa555dbcddf2db47",
         "path": "Runtime/ModularAvatarPlatformFilter.cs"
       },
-      "evidence": []
+      "evidence": [],
+      "summary": "VRChat upload pipeline / compiler operation; no equivalent or need in Resonite."
     },
     {
       "id": "ma-reactivemove",
       "framework": "ma",
       "name": "Reactive Move",
       "type": "ModularAvatarReactiveMove",
-      "status": "missing",
+      "status": "re-evaluation",
       "outcome": "Move objects through reactive rules. Not translated.",
       "reason": "The current importer does not recreate this behavior. Importing its meshes or textures is not equivalent to executing it. A Resonite-native equivalent needs design and validation before it can be promised.",
       "legacy": false,
@@ -590,14 +643,15 @@
         "revision": "f21ad465bb623e841b532a66aa555dbcddf2db47",
         "path": "Runtime/ReactiveObjects/ModularAvatarReactiveMove.cs"
       },
-      "evidence": []
+      "evidence": [],
+      "summary": "Under review for native Resonite runtime equivalence; not required for core visual fidelity."
     },
     {
       "id": "ma-replaceobject",
       "framework": "ma",
       "name": "Replace Object",
       "type": "ModularAvatarReplaceObject",
-      "status": "missing",
+      "status": "re-evaluation",
       "outcome": "Replace an object during assembly. Not translated.",
       "reason": "The current importer does not recreate this behavior. Importing its meshes or textures is not equivalent to executing it. A Resonite-native equivalent needs design and validation before it can be promised.",
       "legacy": false,
@@ -608,14 +662,15 @@
         "revision": "f21ad465bb623e841b532a66aa555dbcddf2db47",
         "path": "Runtime/ModularAvatarReplaceObject.cs"
       },
-      "evidence": []
+      "evidence": [],
+      "summary": "Under review for native Resonite runtime equivalence; not required for core visual fidelity."
     },
     {
       "id": "ma-scaleadjuster",
       "framework": "ma",
       "name": "Scale Adjuster",
       "type": "ModularAvatarScaleAdjuster",
-      "status": "missing",
+      "status": "re-evaluation",
       "outcome": "Adjust bone scale. Not translated.",
       "reason": "The current importer does not recreate this behavior. Importing its meshes or textures is not equivalent to executing it. A Resonite-native equivalent needs design and validation before it can be promised.",
       "legacy": false,
@@ -626,16 +681,17 @@
         "revision": "f21ad465bb623e841b532a66aa555dbcddf2db47",
         "path": "Runtime/ScaleAdjuster/ModularAvatarScaleAdjuster.cs"
       },
-      "evidence": []
+      "evidence": [],
+      "summary": "Under review for native Resonite runtime equivalence; not required for core visual fidelity."
     },
     {
       "id": "ma-visibleheadaccessory",
       "framework": "ma",
       "name": "Visible Head Accessory",
       "type": "ModularAvatarVisibleHeadAccessory",
-      "status": "missing",
-      "outcome": "Keep head accessories visible in first person. Not translated.",
-      "reason": "The current importer does not recreate this behavior. Importing its meshes or textures is not equivalent to executing it. A Resonite-native equivalent needs design and validation before it can be promised.",
+      "status": "limited",
+      "outcome": "Retains head accessories visible in first person via native slot tags.",
+      "reason": "AvatarBehaviorPlanner marks owned head accessories with first-person visibility tags to prevent avatar head culling.",
       "legacy": false,
       "work": "unplanned",
       "issue": null,
@@ -644,14 +700,19 @@
         "revision": "f21ad465bb623e841b532a66aa555dbcddf2db47",
         "path": "Runtime/ModularAvatarVisibleHeadAccessory.cs"
       },
-      "evidence": []
+      "evidence": [
+        "UnityPackageImporter/Models/AvatarBehaviorPlanner.cs",
+        "UnityPackageImporter/Models/AvatarBehaviorRuntime.cs",
+        "Tests/AvatarBehaviorTests.cs"
+      ],
+      "summary": "Partial runtime support: native slot tagging for first-person accessory visibility."
     },
     {
       "id": "ma-worldfixedobject",
       "framework": "ma",
       "name": "World Fixed Object",
       "type": "ModularAvatarWorldFixedObject",
-      "status": "missing",
+      "status": "re-evaluation",
       "outcome": "Keep an object fixed in world space. Not translated.",
       "reason": "The current importer does not recreate this behavior. Importing its meshes or textures is not equivalent to executing it. A Resonite-native equivalent needs design and validation before it can be promised.",
       "legacy": false,
@@ -662,14 +723,15 @@
         "revision": "f21ad465bb623e841b532a66aa555dbcddf2db47",
         "path": "Runtime/ModularAvatarWorldFixedObject.cs"
       },
-      "evidence": []
+      "evidence": [],
+      "summary": "Under review for native Resonite runtime equivalence; not required for core visual fidelity."
     },
     {
       "id": "ma-worldscaleobject",
       "framework": "ma",
       "name": "World Scale Object",
       "type": "ModularAvatarWorldScaleObject",
-      "status": "missing",
+      "status": "re-evaluation",
       "outcome": "Keep an object at world scale. Not translated.",
       "reason": "The current importer does not recreate this behavior. Importing its meshes or textures is not equivalent to executing it. A Resonite-native equivalent needs design and validation before it can be promised.",
       "legacy": false,
@@ -680,14 +742,15 @@
         "revision": "f21ad465bb623e841b532a66aa555dbcddf2db47",
         "path": "Runtime/ModularAvatarWorldScaleObject.cs"
       },
-      "evidence": []
+      "evidence": [],
+      "summary": "Under review for native Resonite runtime equivalence; not required for core visual fidelity."
     },
     {
       "id": "vrcfury-advancedcollider",
       "framework": "vrcfury",
       "name": "Advanced Collider",
       "type": "AdvancedCollider",
-      "status": "missing",
+      "status": "re-evaluation",
       "outcome": "Configure advanced avatar colliders. Not translated.",
       "reason": "The current importer does not recreate this behavior. Importing its meshes or textures is not equivalent to executing it. A Resonite-native equivalent needs design and validation before it can be promised.",
       "legacy": false,
@@ -698,16 +761,17 @@
         "revision": "6bd33f4cb453df816c943a335e47f64e6a37e188",
         "path": "com.vrcfury.vrcfury/Runtime/Model/Feature/AdvancedCollider.cs"
       },
-      "evidence": []
+      "evidence": [],
+      "summary": "Under review for native Resonite runtime equivalence; not required for core visual fidelity."
     },
     {
       "id": "vrcfury-anchoroverridefix2",
       "framework": "vrcfury",
       "name": "Anchor Override Fix2",
       "type": "AnchorOverrideFix2",
-      "status": "missing",
-      "outcome": "Adjust renderer anchor overrides. Not translated.",
-      "reason": "The current importer does not recreate this behavior. Importing its meshes or textures is not equivalent to executing it. A Resonite-native equivalent needs design and validation before it can be promised.",
+      "status": "limited",
+      "outcome": "Compiles target anchor overrides to mesh probe bindings across descendant renderers.",
+      "reason": "AvatarBehaviorPlanner compiles authored lighting anchor target to mesh settings probe anchor binding with static compute mode.",
       "legacy": false,
       "work": "unplanned",
       "issue": null,
@@ -716,14 +780,19 @@
         "revision": "6bd33f4cb453df816c943a335e47f64e6a37e188",
         "path": "com.vrcfury.vrcfury/Runtime/Model/Feature/AnchorOverrideFix2.cs"
       },
-      "evidence": []
+      "evidence": [
+        "UnityPackageImporter/Models/AvatarBehaviorPlanner.cs",
+        "UnityPackageImporter/Models/AvatarBehaviorRuntime.cs",
+        "Tests/AvatarBehaviorTests.cs"
+      ],
+      "summary": "Partial runtime support: descendant lighting anchor probe overrides."
     },
     {
       "id": "vrcfury-avatarscale2",
       "framework": "vrcfury",
       "name": "Avatar Scale2",
       "type": "AvatarScale2",
-      "status": "missing",
+      "status": "re-evaluation",
       "outcome": "Scale the avatar and related settings. Not translated.",
       "reason": "The current importer does not recreate this behavior. Importing its meshes or textures is not equivalent to executing it. A Resonite-native equivalent needs design and validation before it can be promised.",
       "legacy": false,
@@ -734,14 +803,15 @@
         "revision": "6bd33f4cb453df816c943a335e47f64e6a37e188",
         "path": "com.vrcfury.vrcfury/Runtime/Model/Feature/AvatarScale2.cs"
       },
-      "evidence": []
+      "evidence": [],
+      "summary": "Under review for native Resonite runtime equivalence; not required for core visual fidelity."
     },
     {
       "id": "vrcfury-blendshapeoptimizer",
       "framework": "vrcfury",
       "name": "Blendshape Optimizer",
       "type": "BlendshapeOptimizer",
-      "status": "missing",
+      "status": "re-evaluation",
       "outcome": "Optimize blendshape processing. Not translated.",
       "reason": "The current importer does not recreate this behavior. Importing its meshes or textures is not equivalent to executing it. A Resonite-native equivalent needs design and validation before it can be promised.",
       "legacy": false,
@@ -752,16 +822,17 @@
         "revision": "6bd33f4cb453df816c943a335e47f64e6a37e188",
         "path": "com.vrcfury.vrcfury/Runtime/Model/Feature/BlendshapeOptimizer.cs"
       },
-      "evidence": []
+      "evidence": [],
+      "summary": "Under review for native Resonite runtime equivalence; not required for core visual fidelity."
     },
     {
       "id": "vrcfury-blinking",
       "framework": "vrcfury",
       "name": "Blinking",
       "type": "Blinking",
-      "status": "missing",
-      "outcome": "Generate blinking behavior. Not translated.",
-      "reason": "The current importer does not recreate this behavior. Importing its meshes or textures is not equivalent to executing it. A Resonite-native equivalent needs design and validation before it can be promised.",
+      "status": "limited",
+      "outcome": "The importer parses blink blendshapes and curves from VRCFury Blinking and connects them to native avatar eye/eyelid drivers.",
+      "reason": "Translates blink blendshape actions and curves into native eyelid blink drivers. Multi-layer animator state machine overrides fail closed.",
       "legacy": false,
       "work": "unplanned",
       "issue": null,
@@ -770,16 +841,21 @@
         "revision": "6bd33f4cb453df816c943a335e47f64e6a37e188",
         "path": "com.vrcfury.vrcfury/Runtime/Model/Feature/Blinking.cs"
       },
-      "evidence": []
+      "evidence": [
+        "UnityPackageImporter/Models/AvatarBehaviorPlanner.cs",
+        "UnityPackageImporter/Models/AvatarBehaviorRuntime.cs",
+        "Tests/AvatarBehaviorTests.cs"
+      ],
+      "summary": "Blink cycle blendshapes and animation curves mapped to native eyelid drivers."
     },
     {
       "id": "vrcfury-boneconstraint",
       "framework": "vrcfury",
       "name": "Bone Constraint",
       "type": "BoneConstraint",
-      "status": "missing",
-      "outcome": "Constrain a bone to a target. Not translated.",
-      "reason": "The current importer does not recreate this behavior. Importing its meshes or textures is not equivalent to executing it. A Resonite-native equivalent needs design and validation before it can be promised.",
+      "status": "limited",
+      "outcome": "Pins objects to humanoid bones via native CopyGlobalTransform.",
+      "reason": "Targets standard humanoid bones in biped rig with position and rotation tracking.",
       "legacy": false,
       "work": "unplanned",
       "issue": null,
@@ -788,16 +864,21 @@
         "revision": "6bd33f4cb453df816c943a335e47f64e6a37e188",
         "path": "com.vrcfury.vrcfury/Runtime/Model/Feature/BoneConstraint.cs"
       },
-      "evidence": []
+      "evidence": [
+        "UnityPackageImporter/Models/AvatarBehaviorPlanner.cs",
+        "UnityPackageImporter/Models/AvatarBehaviorRuntime.cs",
+        "Tests/AvatarBehaviorTests.cs"
+      ],
+      "summary": "Compiles humanoid bone constraint to native FrooxEngine CopyGlobalTransform pointing to biped rig target bone slot."
     },
     {
       "id": "vrcfury-boundingboxfix2",
       "framework": "vrcfury",
       "name": "Bounding Box Fix2",
       "type": "BoundingBoxFix2",
-      "status": "missing",
-      "outcome": "Adjust mesh bounds. Not translated.",
-      "reason": "The current importer does not recreate this behavior. Importing its meshes or textures is not equivalent to executing it. A Resonite-native equivalent needs design and validation before it can be promised.",
+      "status": "limited",
+      "outcome": "Compiles explicit bounding box settings and static compute mode across descendant renderers.",
+      "reason": "AvatarBehaviorPlanner compiles explicit bounding boxes to mesh settings bindings with static compute mode.",
       "legacy": false,
       "work": "unplanned",
       "issue": null,
@@ -806,16 +887,21 @@
         "revision": "6bd33f4cb453df816c943a335e47f64e6a37e188",
         "path": "com.vrcfury.vrcfury/Runtime/Model/Feature/BoundingBoxFix2.cs"
       },
-      "evidence": []
+      "evidence": [
+        "UnityPackageImporter/Models/AvatarBehaviorPlanner.cs",
+        "UnityPackageImporter/Models/AvatarBehaviorRuntime.cs",
+        "Tests/AvatarBehaviorTests.cs"
+      ],
+      "summary": "Partial runtime support: descendant explicit bounding box and static compute configuration."
     },
     {
       "id": "vrcfury-breathing",
       "framework": "vrcfury",
       "name": "Breathing",
       "type": "Breathing",
-      "status": "missing",
-      "outcome": "Generate breathing motion. Not translated.",
-      "reason": "The current importer does not recreate this behavior. Importing its meshes or textures is not equivalent to executing it. A Resonite-native equivalent needs design and validation before it can be promised.",
+      "status": "limited",
+      "outcome": "The importer parses breathing blendshapes and bone scales, attaching native Wiggler drivers for natural sinusoidal breathing motion.",
+      "reason": "Translates blendshape or bone-scale breathing oscillation to native FrooxEngine Wiggler drivers. Custom multi-layer blend trees fail closed.",
       "legacy": false,
       "work": "unplanned",
       "issue": null,
@@ -824,14 +910,19 @@
         "revision": "6bd33f4cb453df816c943a335e47f64e6a37e188",
         "path": "com.vrcfury.vrcfury/Runtime/Model/Feature/Breathing.cs"
       },
-      "evidence": []
+      "evidence": [
+        "UnityPackageImporter/Models/AvatarBehaviorPlanner.cs",
+        "UnityPackageImporter/Models/AvatarBehaviorRuntime.cs",
+        "Tests/AvatarBehaviorTests.cs"
+      ],
+      "summary": "Chest blendshape or bone-scale breathing oscillation driven via native FrooxEngine Wiggler."
     },
     {
       "id": "vrcfury-constraintretarget",
       "framework": "vrcfury",
       "name": "Constraint Retarget",
       "type": "ConstraintRetarget",
-      "status": "missing",
+      "status": "re-evaluation",
       "outcome": "Retarget constraints. Not translated.",
       "reason": "The current importer does not recreate this behavior. Importing its meshes or textures is not equivalent to executing it. A Resonite-native equivalent needs design and validation before it can be promised.",
       "legacy": false,
@@ -842,7 +933,8 @@
         "revision": "6bd33f4cb453df816c943a335e47f64e6a37e188",
         "path": "com.vrcfury.vrcfury/Runtime/Model/Feature/ConstraintRetarget.cs"
       },
-      "evidence": []
+      "evidence": [],
+      "summary": "Under review for native Resonite runtime equivalence; not required for core visual fidelity."
     },
     {
       "id": "vrcfury-crosseyefix2",
@@ -860,14 +952,15 @@
         "revision": "6bd33f4cb453df816c943a335e47f64e6a37e188",
         "path": "com.vrcfury.vrcfury/Runtime/Model/Feature/CrossEyeFix2.cs"
       },
-      "evidence": []
+      "evidence": [],
+      "summary": "Essential for 1:1 avatar appearance/behavior; scheduled for native Resonite compilation."
     },
     {
       "id": "vrcfury-deleteduringupload",
       "framework": "vrcfury",
       "name": "Delete During Upload",
       "type": "DeleteDuringUpload",
-      "status": "missing",
+      "status": "not-applicable",
       "outcome": "Delete objects during a build. Not translated.",
       "reason": "The current importer does not recreate this behavior. Importing its meshes or textures is not equivalent to executing it. A Resonite-native equivalent needs design and validation before it can be promised.",
       "legacy": false,
@@ -878,14 +971,15 @@
         "revision": "6bd33f4cb453df816c943a335e47f64e6a37e188",
         "path": "com.vrcfury.vrcfury/Runtime/Model/Feature/DeleteDuringUpload.cs"
       },
-      "evidence": []
+      "evidence": [],
+      "summary": "VRChat upload pipeline / compiler operation; no equivalent or need in Resonite."
     },
     {
       "id": "vrcfury-fullcontroller",
       "framework": "vrcfury",
       "name": "Full Controller",
       "type": "FullController",
-      "status": "missing",
+      "status": "re-evaluation",
       "outcome": "Install controller, menu and parameter content. Not translated.",
       "reason": "The current importer does not recreate this behavior. Importing its meshes or textures is not equivalent to executing it. A Resonite-native equivalent needs design and validation before it can be promised.",
       "legacy": false,
@@ -896,7 +990,8 @@
         "revision": "6bd33f4cb453df816c943a335e47f64e6a37e188",
         "path": "com.vrcfury.vrcfury/Runtime/Model/Feature/FullController.cs"
       },
-      "evidence": []
+      "evidence": [],
+      "summary": "Under review for native Resonite runtime equivalence; not required for core visual fidelity."
     },
     {
       "id": "vrcfury-gesturedriver",
@@ -914,14 +1009,15 @@
         "revision": "6bd33f4cb453df816c943a335e47f64e6a37e188",
         "path": "com.vrcfury.vrcfury/Runtime/Model/Feature/GestureDriver.cs"
       },
-      "evidence": []
+      "evidence": [],
+      "summary": "Essential for 1:1 avatar appearance/behavior; scheduled for native Resonite compilation."
     },
     {
       "id": "vrcfury-vrcfuryglobalcollider",
       "framework": "vrcfury",
       "name": "Global Collider",
       "type": "VRCFuryGlobalCollider",
-      "status": "missing",
+      "status": "re-evaluation",
       "outcome": "Configure cross-avatar collider interactions. Not translated.",
       "reason": "The current importer does not recreate this behavior. Importing its meshes or textures is not equivalent to executing it. A Resonite-native equivalent needs design and validation before it can be promised.",
       "legacy": false,
@@ -932,7 +1028,8 @@
         "revision": "6bd33f4cb453df816c943a335e47f64e6a37e188",
         "path": "com.vrcfury.vrcfury/Runtime/Component/VRCFuryGlobalCollider.cs"
       },
-      "evidence": []
+      "evidence": [],
+      "summary": "Under review for native Resonite runtime equivalence; not required for core visual fidelity."
     },
     {
       "id": "vrcfury-modes",
@@ -950,14 +1047,15 @@
         "revision": "6bd33f4cb453df816c943a335e47f64e6a37e188",
         "path": "com.vrcfury.vrcfury/Runtime/Model/Feature/Modes.cs"
       },
-      "evidence": []
+      "evidence": [],
+      "summary": "Essential for 1:1 avatar appearance/behavior; scheduled for native Resonite compilation."
     },
     {
       "id": "vrcfury-movemenuitem",
       "framework": "vrcfury",
       "name": "Move Menu Item",
       "type": "MoveMenuItem",
-      "status": "missing",
+      "status": "re-evaluation",
       "outcome": "Move a generated menu entry. Not translated.",
       "reason": "The current importer does not recreate this behavior. Importing its meshes or textures is not equivalent to executing it. A Resonite-native equivalent needs design and validation before it can be promised.",
       "legacy": false,
@@ -968,14 +1066,15 @@
         "revision": "6bd33f4cb453df816c943a335e47f64e6a37e188",
         "path": "com.vrcfury.vrcfury/Runtime/Model/Feature/MoveMenuItem.cs"
       },
-      "evidence": []
+      "evidence": [],
+      "summary": "Under review for native Resonite runtime equivalence; not required for core visual fidelity."
     },
     {
       "id": "vrcfury-ogbintegration2",
       "framework": "vrcfury",
       "name": "OGBIntegration2",
       "type": "OGBIntegration2",
-      "status": "missing",
+      "status": "re-evaluation",
       "outcome": "Integrate avatar interaction behavior. Not translated.",
       "reason": "The current importer does not recreate this behavior. Importing its meshes or textures is not equivalent to executing it. A Resonite-native equivalent needs design and validation before it can be promised.",
       "legacy": false,
@@ -986,16 +1085,17 @@
         "revision": "6bd33f4cb453df816c943a335e47f64e6a37e188",
         "path": "com.vrcfury.vrcfury/Runtime/Model/Feature/OGBIntegration2.cs"
       },
-      "evidence": []
+      "evidence": [],
+      "summary": "Under review for native Resonite runtime equivalence; not required for core visual fidelity."
     },
     {
       "id": "vrcfury-objectstate",
       "framework": "vrcfury",
       "name": "Object State",
       "type": "ObjectState",
-      "status": "missing",
-      "outcome": "Apply legacy object-state behavior. Not translated.",
-      "reason": "The current importer does not recreate this behavior. Importing its meshes or textures is not equivalent to executing it. A Resonite-native equivalent needs design and validation before it can be promised.",
+      "status": "limited",
+      "outcome": "Single-action static State applied to the initial imported avatar.",
+      "reason": "Reversible single-action states are applied to authored GameObject visibility, SkinnedMeshRenderer blend shapes, and static materials. Complex multi-action states, animation clips, and parameter-driven behavior remain unsupported.",
       "legacy": false,
       "work": "unplanned",
       "issue": null,
@@ -1004,14 +1104,18 @@
         "revision": "6bd33f4cb453df816c943a335e47f64e6a37e188",
         "path": "com.vrcfury.vrcfury/Runtime/Model/Feature/ObjectState.cs"
       },
-      "evidence": []
+      "evidence": [
+        "UnityPackageImporter/Models/VrcFuryInitialAppearance.cs",
+        "Tests/VrcFuryInitialAppearanceTests.cs"
+      ],
+      "summary": "Legacy VRCFury state action compiler mapped to initial appearance resting states."
     },
     {
       "id": "vrcfury-overridemenusettings",
       "framework": "vrcfury",
       "name": "Override Menu Settings",
       "type": "OverrideMenuSettings",
-      "status": "missing",
+      "status": "re-evaluation",
       "outcome": "Override generated menu settings. Not translated.",
       "reason": "The current importer does not recreate this behavior. Importing its meshes or textures is not equivalent to executing it. A Resonite-native equivalent needs design and validation before it can be promised.",
       "legacy": false,
@@ -1022,7 +1126,8 @@
         "revision": "6bd33f4cb453df816c943a335e47f64e6a37e188",
         "path": "com.vrcfury.vrcfury/Runtime/Model/Feature/OverrideMenuSettings.cs"
       },
-      "evidence": []
+      "evidence": [],
+      "summary": "Under review for native Resonite runtime equivalence; not required for core visual fidelity."
     },
     {
       "id": "vrcfury-puppet",
@@ -1040,16 +1145,17 @@
         "revision": "6bd33f4cb453df816c943a335e47f64e6a37e188",
         "path": "com.vrcfury.vrcfury/Runtime/Model/Feature/Puppet.cs"
       },
-      "evidence": []
+      "evidence": [],
+      "summary": "Essential for 1:1 avatar appearance/behavior; scheduled for native Resonite compilation."
     },
     {
       "id": "vrcfury-removeblinking",
       "framework": "vrcfury",
       "name": "Remove Blinking",
       "type": "RemoveBlinking",
-      "status": "missing",
-      "outcome": "Remove generated blinking behavior. Not translated.",
-      "reason": "The current importer does not recreate this behavior. Importing its meshes or textures is not equivalent to executing it. A Resonite-native equivalent needs design and validation before it can be promised.",
+      "status": "limited",
+      "outcome": "The importer parses RemoveBlinking to suppress default descriptor eyelid blinking when custom blinking is active.",
+      "reason": "Suppresses descriptor eyelid blinking to avoid conflicts with custom eye systems.",
       "legacy": false,
       "work": "unplanned",
       "issue": null,
@@ -1058,14 +1164,19 @@
         "revision": "6bd33f4cb453df816c943a335e47f64e6a37e188",
         "path": "com.vrcfury.vrcfury/Runtime/Model/Feature/RemoveBlinking.cs"
       },
-      "evidence": []
+      "evidence": [
+        "UnityPackageImporter/Models/AvatarBehaviorPlanner.cs",
+        "UnityPackageImporter/Models/AvatarBehaviorRuntime.cs",
+        "Tests/AvatarBehaviorTests.cs"
+      ],
+      "summary": "Suppresses descriptor eyelid blinking in favor of custom avatar eye drivers."
     },
     {
       "id": "vrcfury-reordermenuitem",
       "framework": "vrcfury",
       "name": "Reorder Menu Item",
       "type": "ReorderMenuItem",
-      "status": "missing",
+      "status": "re-evaluation",
       "outcome": "Reorder generated menu entries. Not translated.",
       "reason": "The current importer does not recreate this behavior. Importing its meshes or textures is not equivalent to executing it. A Resonite-native equivalent needs design and validation before it can be promised.",
       "legacy": false,
@@ -1076,14 +1187,15 @@
         "revision": "6bd33f4cb453df816c943a335e47f64e6a37e188",
         "path": "com.vrcfury.vrcfury/Runtime/Model/Feature/ReorderMenuItem.cs"
       },
-      "evidence": []
+      "evidence": [],
+      "summary": "Under review for native Resonite runtime equivalence; not required for core visual fidelity."
     },
     {
       "id": "vrcfury-vrcfuryhapticplug",
       "framework": "vrcfury",
       "name": "SPS Plug",
       "type": "VRCFuryHapticPlug",
-      "status": "missing",
+      "status": "re-evaluation",
       "outcome": "Configure an SPS plug. Not translated.",
       "reason": "The current importer does not recreate this behavior. Importing its meshes or textures is not equivalent to executing it. A Resonite-native equivalent needs design and validation before it can be promised.",
       "legacy": false,
@@ -1094,14 +1206,15 @@
         "revision": "6bd33f4cb453df816c943a335e47f64e6a37e188",
         "path": "com.vrcfury.vrcfury/Runtime/Component/VRCFuryHapticPlug.cs"
       },
-      "evidence": []
+      "evidence": [],
+      "summary": "Under review for native Resonite runtime equivalence; not required for core visual fidelity."
     },
     {
       "id": "vrcfury-vrcfuryhapticsocket",
       "framework": "vrcfury",
       "name": "SPS Socket",
       "type": "VRCFuryHapticSocket",
-      "status": "missing",
+      "status": "re-evaluation",
       "outcome": "Configure an SPS socket. Not translated.",
       "reason": "The current importer does not recreate this behavior. Importing its meshes or textures is not equivalent to executing it. A Resonite-native equivalent needs design and validation before it can be promised.",
       "legacy": false,
@@ -1112,14 +1225,15 @@
         "revision": "6bd33f4cb453df816c943a335e47f64e6a37e188",
         "path": "com.vrcfury.vrcfury/Runtime/Component/VRCFuryHapticSocket.cs"
       },
-      "evidence": []
+      "evidence": [],
+      "summary": "Under review for native Resonite runtime equivalence; not required for core visual fidelity."
     },
     {
       "id": "vrcfury-vrcfuryhaptictouchreceiver",
       "framework": "vrcfury",
       "name": "SPS Touch Zone",
       "type": "VRCFuryHapticTouchReceiver",
-      "status": "missing",
+      "status": "re-evaluation",
       "outcome": "Receive SPS touch interactions. Not translated.",
       "reason": "The current importer does not recreate this behavior. Importing its meshes or textures is not equivalent to executing it. A Resonite-native equivalent needs design and validation before it can be promised.",
       "legacy": false,
@@ -1130,14 +1244,15 @@
         "revision": "6bd33f4cb453df816c943a335e47f64e6a37e188",
         "path": "com.vrcfury.vrcfury/Runtime/Component/VRCFuryHapticTouchReceiver.cs"
       },
-      "evidence": []
+      "evidence": [],
+      "summary": "Under review for native Resonite runtime equivalence; not required for core visual fidelity."
     },
     {
       "id": "vrcfury-securitylock",
       "framework": "vrcfury",
       "name": "Security Lock",
       "type": "SecurityLock",
-      "status": "missing",
+      "status": "re-evaluation",
       "outcome": "Add parameter-based avatar controls. Not translated.",
       "reason": "The current importer does not recreate this behavior. Importing its meshes or textures is not equivalent to executing it. A Resonite-native equivalent needs design and validation before it can be promised.",
       "legacy": false,
@@ -1148,14 +1263,15 @@
         "revision": "6bd33f4cb453df816c943a335e47f64e6a37e188",
         "path": "com.vrcfury.vrcfury/Runtime/Model/Feature/SecurityLock.cs"
       },
-      "evidence": []
+      "evidence": [],
+      "summary": "Under review for native Resonite runtime equivalence; not required for core visual fidelity."
     },
     {
       "id": "vrcfury-securityrestricted",
       "framework": "vrcfury",
       "name": "Security Restricted",
       "type": "SecurityRestricted",
-      "status": "missing",
+      "status": "re-evaluation",
       "outcome": "Restrict configured avatar actions. Not translated.",
       "reason": "The current importer does not recreate this behavior. Importing its meshes or textures is not equivalent to executing it. A Resonite-native equivalent needs design and validation before it can be promised.",
       "legacy": false,
@@ -1166,7 +1282,8 @@
         "revision": "6bd33f4cb453df816c943a335e47f64e6a37e188",
         "path": "com.vrcfury.vrcfury/Runtime/Model/Feature/SecurityRestricted.cs"
       },
-      "evidence": []
+      "evidence": [],
+      "summary": "Under review for native Resonite runtime equivalence; not required for core visual fidelity."
     },
     {
       "id": "vrcfury-senkygesturedriver",
@@ -1184,14 +1301,15 @@
         "revision": "6bd33f4cb453df816c943a335e47f64e6a37e188",
         "path": "com.vrcfury.vrcfury/Runtime/Model/Feature/SenkyGestureDriver.cs"
       },
-      "evidence": []
+      "evidence": [],
+      "summary": "Essential for 1:1 avatar appearance/behavior; scheduled for native Resonite compilation."
     },
     {
       "id": "vrcfury-seticon",
       "framework": "vrcfury",
       "name": "Set Icon",
       "type": "SetIcon",
-      "status": "missing",
+      "status": "re-evaluation",
       "outcome": "Set a generated menu icon. Not translated.",
       "reason": "The current importer does not recreate this behavior. Importing its meshes or textures is not equivalent to executing it. A Resonite-native equivalent needs design and validation before it can be promised.",
       "legacy": false,
@@ -1202,16 +1320,17 @@
         "revision": "6bd33f4cb453df816c943a335e47f64e6a37e188",
         "path": "com.vrcfury.vrcfury/Runtime/Model/Feature/SetIcon.cs"
       },
-      "evidence": []
+      "evidence": [],
+      "summary": "Under review for native Resonite runtime equivalence; not required for core visual fidelity."
     },
     {
       "id": "vrcfury-showinfirstperson",
       "framework": "vrcfury",
       "name": "Show In First Person",
       "type": "ShowInFirstPerson",
-      "status": "missing",
-      "outcome": "Keep selected objects visible in first person. Not translated.",
-      "reason": "The current importer does not recreate this behavior. Importing its meshes or textures is not equivalent to executing it. A Resonite-native equivalent needs design and validation before it can be promised.",
+      "status": "limited",
+      "outcome": "Retains targeted objects visible in first person via native slot tags.",
+      "reason": "AvatarBehaviorPlanner parses VRCFury ShowInFirstPerson feature records and standalone script components, tagging target slots for first-person visibility.",
       "legacy": false,
       "work": "unplanned",
       "issue": null,
@@ -1220,14 +1339,19 @@
         "revision": "6bd33f4cb453df816c943a335e47f64e6a37e188",
         "path": "com.vrcfury.vrcfury/Runtime/Model/Feature/ShowInFirstPerson.cs"
       },
-      "evidence": []
+      "evidence": [
+        "UnityPackageImporter/Models/AvatarBehaviorPlanner.cs",
+        "UnityPackageImporter/Models/AvatarBehaviorRuntime.cs",
+        "Tests/AvatarBehaviorTests.cs"
+      ],
+      "summary": "Partial runtime support: native slot tagging for target object first-person visibility."
     },
     {
       "id": "vrcfury-spsoptions",
       "framework": "vrcfury",
       "name": "Sps Options",
       "type": "SpsOptions",
-      "status": "missing",
+      "status": "re-evaluation",
       "outcome": "Configure SPS interactions. Not translated.",
       "reason": "The current importer does not recreate this behavior. Importing its meshes or textures is not equivalent to executing it. A Resonite-native equivalent needs design and validation before it can be promised.",
       "legacy": false,
@@ -1238,14 +1362,15 @@
         "revision": "6bd33f4cb453df816c943a335e47f64e6a37e188",
         "path": "com.vrcfury.vrcfury/Runtime/Model/Feature/SpsOptions.cs"
       },
-      "evidence": []
+      "evidence": [],
+      "summary": "Under review for native Resonite runtime equivalence; not required for core visual fidelity."
     },
     {
       "id": "vrcfury-tpsintegration2",
       "framework": "vrcfury",
       "name": "TPSIntegration2",
       "type": "TPSIntegration2",
-      "status": "missing",
+      "status": "re-evaluation",
       "outcome": "Translate third-party interaction setup. Not translated.",
       "reason": "The current importer does not recreate this behavior. Importing its meshes or textures is not equivalent to executing it. A Resonite-native equivalent needs design and validation before it can be promised.",
       "legacy": false,
@@ -1256,16 +1381,17 @@
         "revision": "6bd33f4cb453df816c943a335e47f64e6a37e188",
         "path": "com.vrcfury.vrcfury/Runtime/Model/Feature/TPSIntegration2.cs"
       },
-      "evidence": []
+      "evidence": [],
+      "summary": "Under review for native Resonite runtime equivalence; not required for core visual fidelity."
     },
     {
       "id": "vrcfury-talking",
       "framework": "vrcfury",
       "name": "Talking",
       "type": "Talking",
-      "status": "missing",
-      "outcome": "Drive actions while speaking. Not translated.",
-      "reason": "The current importer does not recreate this behavior. Importing its meshes or textures is not equivalent to executing it. A Resonite-native equivalent needs design and validation before it can be promised.",
+      "status": "limited",
+      "outcome": "The importer parses talking blendshapes and object toggles, driving them when voice activity is detected.",
+      "reason": "Maps voice-activity actions to native FrooxEngine speech drivers. Complex controller blends fail closed.",
       "legacy": false,
       "work": "unplanned",
       "issue": null,
@@ -1274,16 +1400,21 @@
         "revision": "6bd33f4cb453df816c943a335e47f64e6a37e188",
         "path": "com.vrcfury.vrcfury/Runtime/Model/Feature/Talking.cs"
       },
-      "evidence": []
+      "evidence": [
+        "UnityPackageImporter/Models/AvatarBehaviorPlanner.cs",
+        "UnityPackageImporter/Models/AvatarBehaviorRuntime.cs",
+        "Tests/AvatarBehaviorTests.cs"
+      ],
+      "summary": "Voice-activity blendshapes and object toggles driven via native FrooxEngine speech drivers."
     },
     {
       "id": "vrcfury-toes",
       "framework": "vrcfury",
       "name": "Toes",
       "type": "Toes",
-      "status": "missing",
-      "outcome": "Configure toe-related behavior. Not translated.",
-      "reason": "The current importer does not recreate this behavior. Importing its meshes or textures is not equivalent to executing it. A Resonite-native equivalent needs design and validation before it can be promised.",
+      "status": "limited",
+      "outcome": "Foot toe bone curl and splay compile into continuous wardrobe parameter controls.",
+      "reason": "Compiles foot toe bone curl and splay into continuous wardrobe parameter controls.",
       "legacy": false,
       "work": "unplanned",
       "issue": null,
@@ -1292,14 +1423,18 @@
         "revision": "6bd33f4cb453df816c943a335e47f64e6a37e188",
         "path": "com.vrcfury.vrcfury/Runtime/Model/Feature/Toes.cs"
       },
-      "evidence": []
+      "evidence": [
+        "UnityPackageImporter/Models/VrcFuryWardrobeCompiler.cs",
+        "Tests/VrcFuryWardrobeTests.cs"
+      ],
+      "summary": "Compiles foot toe curl and splay into continuous wardrobe parameter controls."
     },
     {
       "id": "vrcfury-vrcfuryhaptictouchsender",
       "framework": "vrcfury",
       "name": "Touch Sender",
       "type": "VRCFuryHapticTouchSender",
-      "status": "missing",
+      "status": "re-evaluation",
       "outcome": "Send SPS touch interactions. Not translated.",
       "reason": "The current importer does not recreate this behavior. Importing its meshes or textures is not equivalent to executing it. A Resonite-native equivalent needs design and validation before it can be promised.",
       "legacy": false,
@@ -1310,14 +1445,15 @@
         "revision": "6bd33f4cb453df816c943a335e47f64e6a37e188",
         "path": "com.vrcfury.vrcfury/Runtime/Component/VRCFuryHapticTouchSender.cs"
       },
-      "evidence": []
+      "evidence": [],
+      "summary": "Under review for native Resonite runtime equivalence; not required for core visual fidelity."
     },
     {
       "id": "vrcfury-tpsscalefix",
       "framework": "vrcfury",
       "name": "Tps Scale Fix",
       "type": "TpsScaleFix",
-      "status": "missing",
+      "status": "re-evaluation",
       "outcome": "Adjust third-party interaction scaling. Not translated.",
       "reason": "The current importer does not recreate this behavior. Importing its meshes or textures is not equivalent to executing it. A Resonite-native equivalent needs design and validation before it can be promised.",
       "legacy": false,
@@ -1328,16 +1464,17 @@
         "revision": "6bd33f4cb453df816c943a335e47f64e6a37e188",
         "path": "com.vrcfury.vrcfury/Runtime/Model/Feature/TpsScaleFix.cs"
       },
-      "evidence": []
+      "evidence": [],
+      "summary": "Under review for native Resonite runtime equivalence; not required for core visual fidelity."
     },
     {
       "id": "vrcfury-visemes",
       "framework": "vrcfury",
       "name": "Visemes",
       "type": "Visemes",
-      "status": "missing",
-      "outcome": "Configure speech shapes. Not translated.",
-      "reason": "The current importer does not recreate this behavior. Importing its meshes or textures is not equivalent to executing it. A Resonite-native equivalent needs design and validation before it can be promised.",
+      "status": "limited",
+      "outcome": "The importer parses multi-channel phonemes into native viseme channels connected to DirectVisemeDriver.",
+      "reason": "Maps 14 phoneme channel actions directly into native FrooxEngine DirectVisemeDriver. Complex transitions fail closed.",
       "legacy": false,
       "work": "unplanned",
       "issue": null,
@@ -1346,16 +1483,21 @@
         "revision": "6bd33f4cb453df816c943a335e47f64e6a37e188",
         "path": "com.vrcfury.vrcfury/Runtime/Model/Feature/Visemes.cs"
       },
-      "evidence": []
+      "evidence": [
+        "UnityPackageImporter/Models/AvatarBehaviorPlanner.cs",
+        "UnityPackageImporter/Models/AvatarBehaviorRuntime.cs",
+        "Tests/AvatarBehaviorTests.cs"
+      ],
+      "summary": "Multi-channel phoneme blendshapes mapped directly to FrooxEngine DirectVisemeDriver."
     },
     {
       "id": "vrcfury-worldconstraint",
       "framework": "vrcfury",
       "name": "World Constraint",
       "type": "WorldConstraint",
-      "status": "missing",
-      "outcome": "Keep an object fixed in world space. Not translated.",
-      "reason": "The current importer does not recreate this behavior. Importing its meshes or textures is not equivalent to executing it. A Resonite-native equivalent needs design and validation before it can be promised.",
+      "status": "limited",
+      "outcome": "Pins objects in place via native CopyGlobalTransform targeting avatar root.",
+      "reason": "Allows props and world items to remain fixed in space relative to world coordinates.",
       "legacy": false,
       "work": "unplanned",
       "issue": null,
@@ -1364,14 +1506,19 @@
         "revision": "6bd33f4cb453df816c943a335e47f64e6a37e188",
         "path": "com.vrcfury.vrcfury/Runtime/Model/Feature/WorldConstraint.cs"
       },
-      "evidence": []
+      "evidence": [
+        "UnityPackageImporter/Models/AvatarBehaviorPlanner.cs",
+        "UnityPackageImporter/Models/AvatarBehaviorRuntime.cs",
+        "Tests/AvatarBehaviorTests.cs"
+      ],
+      "summary": "Compiles world constraint to native FrooxEngine CopyGlobalTransform targeting avatar root to pin object."
     },
     {
       "id": "vrcfury-zawoointegration",
       "framework": "vrcfury",
       "name": "Zawoo Integration",
       "type": "ZawooIntegration",
-      "status": "missing",
+      "status": "re-evaluation",
       "outcome": "Integrate third-party interaction setup. Not translated.",
       "reason": "The current importer does not recreate this behavior. Importing its meshes or textures is not equivalent to executing it. A Resonite-native equivalent needs design and validation before it can be promised.",
       "legacy": false,
@@ -1382,7 +1529,8 @@
         "revision": "6bd33f4cb453df816c943a335e47f64e6a37e188",
         "path": "com.vrcfury.vrcfury/Runtime/Model/Feature/ZawooIntegration.cs"
       },
-      "evidence": []
+      "evidence": [],
+      "summary": "Under review for native Resonite runtime equivalence; not required for core visual fidelity."
     },
     {
       "id": "ma-mmdlayercontrol",
@@ -1400,7 +1548,8 @@
         "revision": "f21ad465bb623e841b532a66aa555dbcddf2db47",
         "path": "Runtime/ModularAvatarMMDLayerControl.cs"
       },
-      "evidence": []
+      "evidence": [],
+      "summary": "VRChat upload pipeline / compiler operation; no equivalent or need in Resonite."
     },
     {
       "id": "ma-renamevrchatcollisiontags",
@@ -1418,7 +1567,8 @@
         "revision": "f21ad465bb623e841b532a66aa555dbcddf2db47",
         "path": "Runtime/ModularAvatarRenameVRChatCollisionTags.cs"
       },
-      "evidence": []
+      "evidence": [],
+      "summary": "VRChat upload pipeline / compiler operation; no equivalent or need in Resonite."
     },
     {
       "id": "ma-syncparametersequence",
@@ -1436,7 +1586,8 @@
         "revision": "f21ad465bb623e841b532a66aa555dbcddf2db47",
         "path": "Runtime/ModularAvatarSyncParameterSequence.cs"
       },
-      "evidence": []
+      "evidence": [],
+      "summary": "VRChat upload pipeline / compiler operation; no equivalent or need in Resonite."
     },
     {
       "id": "ma-vrchatsettings",
@@ -1454,7 +1605,8 @@
         "revision": "f21ad465bb623e841b532a66aa555dbcddf2db47",
         "path": "Runtime/ModularAvatarVRChatSettings.cs"
       },
-      "evidence": []
+      "evidence": [],
+      "summary": "VRChat upload pipeline / compiler operation; no equivalent or need in Resonite."
     },
     {
       "id": "vrcfury-descriptordebug",
@@ -1472,7 +1624,8 @@
         "revision": "6bd33f4cb453df816c943a335e47f64e6a37e188",
         "path": "com.vrcfury.vrcfury/Runtime/Model/Feature/DescriptorDebug.cs"
       },
-      "evidence": []
+      "evidence": [],
+      "summary": "VRChat upload pipeline / compiler operation; no equivalent or need in Resonite."
     },
     {
       "id": "vrcfury-directtreeoptimizer",
@@ -1490,7 +1643,8 @@
         "revision": "6bd33f4cb453df816c943a335e47f64e6a37e188",
         "path": "com.vrcfury.vrcfury/Runtime/Model/Feature/DirectTreeOptimizer.cs"
       },
-      "evidence": []
+      "evidence": [],
+      "summary": "VRChat upload pipeline / compiler operation; no equivalent or need in Resonite."
     },
     {
       "id": "vrcfury-fixwritedefaults",
@@ -1508,7 +1662,8 @@
         "revision": "6bd33f4cb453df816c943a335e47f64e6a37e188",
         "path": "com.vrcfury.vrcfury/Runtime/Model/Feature/FixWriteDefaults.cs"
       },
-      "evidence": []
+      "evidence": [],
+      "summary": "VRChat upload pipeline / compiler operation; no equivalent or need in Resonite."
     },
     {
       "id": "vrcfury-gizmo",
@@ -1526,16 +1681,17 @@
         "revision": "6bd33f4cb453df816c943a335e47f64e6a37e188",
         "path": "com.vrcfury.vrcfury/Runtime/Model/Feature/Gizmo.cs"
       },
-      "evidence": []
+      "evidence": [],
+      "summary": "VRChat upload pipeline / compiler operation; no equivalent or need in Resonite."
     },
     {
       "id": "vrcfury-headchophead",
       "framework": "vrcfury",
       "name": "Head Chop Head",
       "type": "HeadChopHead",
-      "status": "not-applicable",
-      "outcome": "VRChat head-chop settings are not portable; first-person appearance needs a native design.",
-      "reason": "VRChat head-chop settings are not portable; first-person appearance needs a native design.",
+      "status": "limited",
+      "outcome": "Ensures head accessories remain visible in first person via native slot tags.",
+      "reason": "Tags target head objects with VisibleInFirstPerson to prevent occlusion in local view.",
       "legacy": false,
       "work": "unplanned",
       "issue": null,
@@ -1544,7 +1700,12 @@
         "revision": "6bd33f4cb453df816c943a335e47f64e6a37e188",
         "path": "com.vrcfury.vrcfury/Runtime/Model/Feature/HeadChopHead.cs"
       },
-      "evidence": []
+      "evidence": [
+        "UnityPackageImporter/Models/AvatarBehaviorPlanner.cs",
+        "UnityPackageImporter/Models/AvatarBehaviorRuntime.cs",
+        "Tests/AvatarBehaviorTests.cs"
+      ],
+      "summary": "Compiles head accessories and bones into first-person visibility tagging for local view."
     },
     {
       "id": "vrcfury-mmdcompatibility",
@@ -1562,7 +1723,8 @@
         "revision": "6bd33f4cb453df816c943a335e47f64e6a37e188",
         "path": "com.vrcfury.vrcfury/Runtime/Model/Feature/MmdCompatibility.cs"
       },
-      "evidence": []
+      "evidence": [],
+      "summary": "VRChat upload pipeline / compiler operation; no equivalent or need in Resonite."
     },
     {
       "id": "vrcfury-removehandgestures2",
@@ -1580,7 +1742,8 @@
         "revision": "6bd33f4cb453df816c943a335e47f64e6a37e188",
         "path": "com.vrcfury.vrcfury/Runtime/Model/Feature/RemoveHandGestures2.cs"
       },
-      "evidence": []
+      "evidence": [],
+      "summary": "VRChat upload pipeline / compiler operation; no equivalent or need in Resonite."
     },
     {
       "id": "vrcfury-slot4fix",
@@ -1598,7 +1761,8 @@
         "revision": "6bd33f4cb453df816c943a335e47f64e6a37e188",
         "path": "com.vrcfury.vrcfury/Runtime/Model/Feature/Slot4Fix.cs"
       },
-      "evidence": []
+      "evidence": [],
+      "summary": "VRChat upload pipeline / compiler operation; no equivalent or need in Resonite."
     },
     {
       "id": "vrcfury-unlimitedparameters",
@@ -1616,16 +1780,17 @@
         "revision": "6bd33f4cb453df816c943a335e47f64e6a37e188",
         "path": "com.vrcfury.vrcfury/Runtime/Model/Feature/UnlimitedParameters.cs"
       },
-      "evidence": []
+      "evidence": [],
+      "summary": "VRChat upload pipeline / compiler operation; no equivalent or need in Resonite."
     },
     {
       "id": "vrcfury-anchoroverridefix",
       "framework": "vrcfury",
       "name": "Anchor Override Fix",
       "type": "AnchorOverrideFix",
-      "status": "legacy",
-      "outcome": "Legacy serialized feature; not a separate new support target.",
-      "reason": "An older upstream migration model. Assess its current replacement separately; this is not counted as another missing capability.",
+      "status": "limited",
+      "outcome": "Compiles target anchor overrides to mesh probe bindings across descendant renderers.",
+      "reason": "AvatarBehaviorPlanner compiles authored lighting anchor target to mesh settings probe anchor binding with static compute mode.",
       "legacy": true,
       "work": "unplanned",
       "issue": null,
@@ -1634,7 +1799,12 @@
         "revision": "6bd33f4cb453df816c943a335e47f64e6a37e188",
         "path": "com.vrcfury.vrcfury/Runtime/Model/Feature/AnchorOverrideFix.cs"
       },
-      "evidence": []
+      "evidence": [
+        "UnityPackageImporter/Models/AvatarBehaviorPlanner.cs",
+        "UnityPackageImporter/Models/AvatarBehaviorRuntime.cs",
+        "Tests/AvatarBehaviorTests.cs"
+      ],
+      "summary": "Partial runtime support: descendant lighting anchor probe overrides."
     },
     {
       "id": "vrcfury-avatarscale",
@@ -1659,9 +1829,9 @@
       "framework": "vrcfury",
       "name": "Bounding Box Fix",
       "type": "BoundingBoxFix",
-      "status": "legacy",
-      "outcome": "Legacy serialized feature; not a separate new support target.",
-      "reason": "An older upstream migration model. Assess its current replacement separately; this is not counted as another missing capability.",
+      "status": "limited",
+      "outcome": "Compiles explicit bounding box settings and static compute mode across descendant renderers.",
+      "reason": "AvatarBehaviorPlanner compiles explicit bounding boxes to mesh settings bindings with static compute mode.",
       "legacy": true,
       "work": "unplanned",
       "issue": null,
@@ -1670,7 +1840,12 @@
         "revision": "6bd33f4cb453df816c943a335e47f64e6a37e188",
         "path": "com.vrcfury.vrcfury/Runtime/Model/Feature/BoundingBoxFix.cs"
       },
-      "evidence": []
+      "evidence": [
+        "UnityPackageImporter/Models/AvatarBehaviorPlanner.cs",
+        "UnityPackageImporter/Models/AvatarBehaviorRuntime.cs",
+        "Tests/AvatarBehaviorTests.cs"
+      ],
+      "summary": "Partial runtime support: descendant explicit bounding box and static compute configuration."
     },
     {
       "id": "vrcfury-crosseyefix",

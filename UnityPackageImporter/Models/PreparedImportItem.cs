@@ -5,6 +5,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Elements.Core;
 using FrooxEngine;
+using FrooxEngine.CommonAvatar;
 using UnityPackageImporter.FrooxEngineRepresentation;
 using UnityGameObject = UnityPackageImporter.FrooxEngineRepresentation.GameObjectTypes.GameObject;
 using UnityPrefabInstance = UnityPackageImporter.FrooxEngineRepresentation.GameObjectTypes.PrefabInstance;
@@ -12,8 +13,8 @@ using UnitySkin = UnityPackageImporter.FrooxEngineRepresentation.GameObjectTypes
 
 namespace UnityPackageImporter.Models;
 
-// A selectable output, not a source-file import task. Owns preparation through
-// native creation for both prefab models and individual scene avatars.
+
+
 internal sealed class PreparedImportItem
 {
     private readonly IUnityStructureImporter source;
@@ -52,9 +53,14 @@ internal sealed class PreparedImportItem
     internal static bool Contains(Slot root, Slot child) =>
         child != null && !child.IsDestroyed && (child == root || child.IsChildOf(root));
 
-    internal Slot ResolveGameObject(long id) =>
-        existingIUnityObjects.TryGetValue(unchecked((ulong)id), out var obj) && obj is UnityGameObject go
-            ? go.frooxEngineSlot : null;
+    internal Slot ResolveGameObject(long id)
+    {
+        if (existingIUnityObjects.TryGetValue(unchecked((ulong)id), out var obj))
+            return obj is UnityGameObject go ? go.frooxEngineSlot : null;
+        var snapshot = AuthoredAppearanceSnapshot.For(source);
+        return snapshot != null && snapshot.TryGetSlot(id, out var slot) && !slot.IsDestroyed && Contains(CurrentStructureRootSlot, slot)
+            ? slot : null;
+    }
 
     internal async Task PrepareHumanoidsAsync(bool includeAuthoredSkeleton = true)
     {
@@ -71,8 +77,8 @@ internal sealed class PreparedImportItem
 
         if (!includeAuthoredSkeleton || CurrentStructureRootSlot.GetComponentsInChildren<BipedRig>().Any(rig => rig.IsBiped)) return;
 
-        // Directly authored skeletons have no FBX PrefabInstance. Resolve their
-        // humanoid metadata through the skinned meshes, inside this item's scope.
+
+
         var sources = existingIUnityObjects.Values.OfType<UnitySkin>()
             .Where(skin => skin.createdMeshRenderer != null &&
                 Contains(CurrentStructureRootSlot, skin.createdMeshRenderer.Slot))
@@ -99,34 +105,288 @@ internal sealed class PreparedImportItem
         foreach (var prepared in preparedHumanoids) prepared.CompleteAvatar(avatarRoot);
     }
 
+    private async Task<Func<VrcMenuControl, Slot, bool>> BuildFxTogglesAsync(VrcAvatarDefinition avatar, Slot root,
+        string composedYaml, IReadOnlyDictionary<long, InitialAppearanceRenderer> authoredRenderers,
+        Dictionary<string, VrcParameter> parameters)
+    {
+        static bool Unbound(VrcMenuControl control, Slot slot) => false;
+        string sourceId = avatar.GameObjectFileId.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var controller = avatar.CustomFxController;
+        if (controller == null || !controller.HasGuid || string.IsNullOrWhiteSpace(composedYaml) || parameters == null || parameters.Count == 0)
+            return Unbound;
+        if (!Project.AssetIDDict.TryGetValue(controller.Guid, out string controllerPath) ||
+            !string.Equals(Path.GetExtension(controllerPath), ".controller", StringComparison.OrdinalIgnoreCase) || !File.Exists(controllerPath))
+        {
+            ConversionPlan.AddDiagnostic(AvatarOperationSeverity.Warning, "The descriptor FX controller is not in this package; expression toggles stay disabled.",
+                sourceId, "FX_CONTROLLER_MISSING");
+            UnityPackageImporter.Warn("FX toggles were not built for '" + root.Name + "': the descriptor FX controller " + controller.Guid + " is not in this package.");
+            return Unbound;
+        }
+        var token = Project.Session?.Token ?? default;
+        var context = new InitialAppearanceContext
+        {
+            AvatarRootId = avatar.GameObjectFileId,
+            AuthoredHierarchy = AuthoredAppearanceSnapshot.For(source)?.Hierarchy,
+            Renderers = authoredRenderers,
+            AllowMixedFrameworks = true
+        };
+        await default(ToBackground);
+        string controllerYaml = await File.ReadAllTextAsync(controllerPath, token);
+        var scopeDiagnostics = new List<InitialAppearanceDiagnostic>();
+        var scope = VrcFuryInitialAppearance.ReadAnimationScope(composedYaml, context,
+            (code, message, id, severity) => scopeDiagnostics.Add(new(severity, "FX_SCOPE_" + code, message, id)), token);
+        VrcFxPlan plan = scope == null ? new VrcFxPlan() : VrcFxLayerCompiler.Compile(controllerYaml, scope, parameters,
+            (guid, fileId) => UnityStaticAnimationClip.Resolve(Project.AssetIDDict, guid, fileId, token), token);
+        await default(ToWorld);
+        token.ThrowIfCancellationRequested();
+        foreach (var diagnostic in scopeDiagnostics.Concat(plan.Diagnostics))
+            ConversionPlan.AddDiagnostic(diagnostic.Severity == InitialAppearanceSeverity.Info ? AvatarOperationSeverity.Info : AvatarOperationSeverity.Warning,
+                diagnostic.Message, diagnostic.SourceId.ToString(System.Globalization.CultureInfo.InvariantCulture), diagnostic.Code);
+        var blocking = scopeDiagnostics.Concat(plan.Diagnostics).Where(item => item.Severity == InitialAppearanceSeverity.Error).ToArray();
+        if (!plan.CanBuild || blocking.Length > 0)
+        {
+            UnityPackageImporter.Warn("FX toggles were not built for '" + root.Name + "': " + (blocking.Length == 0
+                ? "no FX layer compiled."
+                : blocking.Length + " blocking diagnostics, first " + blocking[0].Code + ": " + blocking[0].Message));
+            return Unbound;
+        }
+        var bind = await VrcFxRuntime.BuildAsync(plan, root, existingIUnityObjects, token, AuthoredAppearanceSnapshot.For(source));
+        ConversionPlan.AddDiagnostic(AvatarOperationSeverity.Info,
+            "Built native FX toggles for " + plan.CompiledLayers.Count + " layers: " + string.Join(", ", plan.CompiledLayers) + ".",
+            sourceId, "FX_TOGGLES_BUILT");
+        UnityPackageImporter.Msg("Built native FX toggles for " + plan.CompiledLayers.Count + " layers on '" + root.Name + "'.");
+        return bind;
+    }
+
     internal async Task BuildExpressionsAsync()
     {
         if (expressionsBuilt) return;
+        await default(ToWorld);
+        Project.Session?.Check();
+        if (Manifest.Avatars.Any(avatar =>
+            Contains(CurrentStructureRootSlot, ResolveGameObject(avatar.GameObjectFileId)) &&
+            ResolveGameObject(avatar.GameObjectFileId).GetComponentInParents<AvatarRoot>() == null))
+            return;
         expressionsBuilt = true;
-        try
+        foreach (var avatar in Manifest.Avatars)
         {
-            var clips = AvatarStateReconstructor.ParseAllAnimationClips(Project.files);
-            foreach (var avatar in Manifest.Avatars)
+            await default(ToWorld);
+            Project.Session?.Check();
+            Slot root = ResolveGameObject(avatar.GameObjectFileId);
+            if (!Contains(CurrentStructureRootSlot, root))
+            {
+                UnityPackageImporter.Warn("Skipping an unresolved avatar expression root in " + ID.Value);
+                continue;
+            }
+            string composedYaml = source switch
+            {
+                UnityPrefabImportTask prefab => prefab.ComposedYaml,
+                UnitySceneImportTask scene => scene.ComposedYaml,
+                _ => null
+            };
+            var authoredRenderers = source switch
+            {
+                UnityPrefabImportTask prefab => prefab.AuthoredAppearanceRenderers,
+                UnitySceneImportTask scene => scene.AuthoredAppearanceRenderers,
+                _ => new Dictionary<long, InitialAppearanceRenderer>()
+            };
+            VrcMenu menu = null;
+            Dictionary<string, VrcParameter> parsedParameters = null;
+            try
+            {
+                (menu, parsedParameters) = ExpressionMenuParser.LoadMenuHierarchy(
+                    avatar.ExpressionsMenu?.Guid, avatar.ExpressionParameters?.Guid, Project.AssetIDDict);
+                if (menu != null && menu.Controls.Count > 0)
+                {
+                    var bind = await BuildFxTogglesAsync(avatar, root, composedYaml, authoredRenderers, parsedParameters);
+                    bool complete = await ContextMenuBuilder.BuildExpressionsMenuAsync(root, menu, bind, Project);
+                    OptionalControlsFailed |= !complete;
+                    if (!complete)
+                        ConversionPlan.AddDiagnostic(AvatarOperationSeverity.Warning,
+                            "Some expression controls have no compiled FX layer and remain disabled. No clothing-name guesses were applied.",
+                            avatar.GameObjectFileId.ToString(System.Globalization.CultureInfo.InvariantCulture), "EXPRESSION_RUNTIME_UNSUPPORTED");
+                }
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 await default(ToWorld);
-                Project.Session?.Check();
-                Slot root = ResolveGameObject(avatar.GameObjectFileId);
-                if (!Contains(CurrentStructureRootSlot, root))
-                {
-                    UnityPackageImporter.Warn("Skipping an unresolved avatar expression root in " + ID.Value);
-                    continue;
-                }
-                var (menu, _) = ExpressionMenuParser.LoadMenuHierarchy(
-                    avatar.ExpressionsMenu?.Guid, avatar.ExpressionParameters?.Guid, Project.AssetIDDict);
-                if (menu == null || menu.Controls.Count == 0) continue;
-                var slots = AvatarStateReconstructor.BuildParameterToSlotsMap(menu, clips, root);
-                await ContextMenuBuilder.BuildExpressionsMenuAsync(root, menu, slots, Project);
+                OptionalControlsFailed = true;
+                ConversionPlan.AddDiagnostic(AvatarOperationSeverity.Warning,
+                    "Optional expression menu reconstruction failed; no runtime parity is claimed. " + ex.Message,
+                    avatar.GameObjectFileId.ToString(System.Globalization.CultureInfo.InvariantCulture), "EXPRESSION_RUNTIME_FAILED");
+                UnityPackageImporter.Warn("Failed to reconstruct expressions menu: " + ex);
             }
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            OptionalControlsFailed = true;
-            UnityPackageImporter.Warn("Failed to reconstruct expressions menu: " + ex);
+
+            if (string.IsNullOrWhiteSpace(composedYaml)) continue;
+            await default(ToWorld);
+            var token = Project.Session?.Token ?? default;
+            try
+            {
+                var context = new InitialAppearanceContext
+                {
+                    AvatarRootId = avatar.GameObjectFileId,
+                    AuthoredHierarchy = AuthoredAppearanceSnapshot.For(source)?.Hierarchy,
+                    Renderers = authoredRenderers,
+                    AllowMixedFrameworks = true
+                };
+                await default(ToBackground);
+                var composedWardrobe = AvatarWardrobeComposer.Compose(
+                    composedYaml,
+                    context,
+                    (guid, fileId) => UnityStaticAnimationClip.Resolve(Project.AssetIDDict, guid, fileId, token),
+                    menu,
+                    parsedParameters,
+                    token);
+                await default(ToWorld);
+                token.ThrowIfCancellationRequested();
+                foreach (var diagnostic in composedWardrobe.Diagnostics)
+                    ConversionPlan.AddDiagnostic(diagnostic.Severity == InitialAppearanceSeverity.Info
+                        ? AvatarOperationSeverity.Info : AvatarOperationSeverity.Warning, diagnostic.Message,
+                        diagnostic.SourceId.ToString(System.Globalization.CultureInfo.InvariantCulture), diagnostic.Code);
+                if (!composedWardrobe.CanBuild)
+                {
+                    OptionalControlsFailed |= composedWardrobe.HasUnsupportedContext ||
+                        composedWardrobe.Diagnostics.Any(diagnostic => diagnostic.Severity == InitialAppearanceSeverity.Error);
+                }
+                else if (root.GetComponentInParents<AvatarRoot>() == null)
+                {
+                    OptionalControlsFailed = true;
+                    ConversionPlan.AddDiagnostic(AvatarOperationSeverity.Warning,
+                        "Wardrobe controls require completed native avatar setup; no drivers were attached to this ordinary prefab.",
+                        code: "WARDROBE_NATIVE_SETUP_REQUIRED");
+                }
+                else
+                {
+                    await AvatarWardrobeRuntime.BuildAsync(composedWardrobe, root, existingIUnityObjects, Project, token,
+                        AuthoredAppearanceSnapshot.For(source));
+                    ConversionPlan.AddDiagnostic(AvatarOperationSeverity.Info,
+                        "Created " + composedWardrobe.Controls.Count + " exact native wardrobe toggles across unified framework composition. Native per-copy state is not VRChat saved-parameter restoration or re-wear reset parity.",
+                        avatar.GameObjectFileId.ToString(System.Globalization.CultureInfo.InvariantCulture), "WARDROBE_COMPOSED_BUILT");
+                }
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                await default(ToWorld);
+                OptionalControlsFailed = true;
+                ConversionPlan.AddDiagnostic(AvatarOperationSeverity.Warning,
+                    "Optional wardrobe reconstruction failed; no runtime parity is claimed. " + ex.Message,
+                    avatar.GameObjectFileId.ToString(System.Globalization.CultureInfo.InvariantCulture), "EXPRESSION_RUNTIME_FAILED");
+                UnityPackageImporter.Warn("Failed to reconstruct wardrobe controls: " + ex);
+            }
+
+            await default(ToWorld);
+            if (root.GetComponentInParents<AvatarRoot>() != null)
+            {
+                try
+                {
+                    await BlendshapeInitialAppearanceAdapter.BuildRuntimeLinksAsync(
+                        composedYaml, avatar.GameObjectFileId, root, existingIUnityObjects, source, ConversionPlan, token);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    await default(ToWorld);
+                    OptionalControlsFailed = true;
+                    ConversionPlan.AddDiagnostic(AvatarOperationSeverity.Warning,
+                        "Optional blendshape runtime synchronization failed; no runtime parity is claimed. " + ex.Message,
+                        avatar.GameObjectFileId.ToString(System.Globalization.CultureInfo.InvariantCulture), "EXPRESSION_RUNTIME_FAILED");
+                    UnityPackageImporter.Warn("Failed to build blendshape runtime links: " + ex);
+                }
+
+                try
+                {
+                    await default(ToBackground);
+                    var physBonePlan = AvatarPhysBonePlanner.Compile(composedYaml, avatar.GameObjectFileId, token);
+                    await default(ToWorld);
+                    token.ThrowIfCancellationRequested();
+                    foreach (var diagnostic in physBonePlan.Diagnostics)
+                    {
+                        ConversionPlan.AddDiagnostic(diagnostic.Severity == InitialAppearanceSeverity.Info
+                            ? AvatarOperationSeverity.Info : AvatarOperationSeverity.Warning, diagnostic.Message,
+                            diagnostic.SourceId.ToString(System.Globalization.CultureInfo.InvariantCulture), diagnostic.Code);
+                    }
+                    if (physBonePlan.CanBuild && (physBonePlan.Bones.Count > 0 || physBonePlan.Colliders.Count > 0))
+                    {
+                        await AvatarPhysBoneRuntime.BuildAsync(physBonePlan, root, existingIUnityObjects, Project, token);
+                        ConversionPlan.AddDiagnostic(AvatarOperationSeverity.Info,
+                            $"Created {physBonePlan.Bones.Count} native DynamicBone chains and {physBonePlan.Colliders.Count} colliders from VRCPhysBones. Native Resonite physics behavior approximates PhysBone.",
+                            avatar.GameObjectFileId.ToString(System.Globalization.CultureInfo.InvariantCulture), "PHYSBONE_BUILT");
+                    }
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    await default(ToWorld);
+                    OptionalControlsFailed = true;
+                    ConversionPlan.AddDiagnostic(AvatarOperationSeverity.Warning,
+                        "Optional PhysBone simulation failed; no runtime parity is claimed. " + ex.Message,
+                        avatar.GameObjectFileId.ToString(System.Globalization.CultureInfo.InvariantCulture), "PHYSBONE_FAILED");
+                    UnityPackageImporter.Warn("Failed to build PhysBone simulation: " + ex);
+                }
+
+                try
+                {
+                    await default(ToBackground);
+                    var constraintPlan = AvatarConstraintPlanner.Compile(composedYaml, avatar.GameObjectFileId, token);
+                    await default(ToWorld);
+                    token.ThrowIfCancellationRequested();
+                    foreach (var diagnostic in constraintPlan.Diagnostics)
+                    {
+                        ConversionPlan.AddDiagnostic(diagnostic.Severity == InitialAppearanceSeverity.Info
+                            ? AvatarOperationSeverity.Info : AvatarOperationSeverity.Warning, diagnostic.Message,
+                            diagnostic.SourceId.ToString(System.Globalization.CultureInfo.InvariantCulture), diagnostic.Code);
+                    }
+                    if (constraintPlan.CanBuild && constraintPlan.Constraints.Count > 0)
+                    {
+                        await AvatarConstraintRuntime.BuildAsync(constraintPlan, root, existingIUnityObjects, token);
+                        ConversionPlan.AddDiagnostic(AvatarOperationSeverity.Info,
+                            $"Created {constraintPlan.Constraints.Count} native constraints via CopyGlobalTransform.",
+                            avatar.GameObjectFileId.ToString(System.Globalization.CultureInfo.InvariantCulture), "CONSTRAINTS_BUILT");
+                    }
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    await default(ToWorld);
+                    OptionalControlsFailed = true;
+                    ConversionPlan.AddDiagnostic(AvatarOperationSeverity.Warning,
+                        "Optional constraint setup failed; no runtime parity is claimed. " + ex.Message,
+                        avatar.GameObjectFileId.ToString(System.Globalization.CultureInfo.InvariantCulture), "CONSTRAINT_FAILED");
+                    UnityPackageImporter.Warn("Failed to build constraints: " + ex);
+                }
+
+                try
+                {
+                    await default(ToBackground);
+                    var behaviorPlan = AvatarBehaviorPlanner.Compile(composedYaml, avatar.GameObjectFileId, token: token);
+                    await default(ToWorld);
+                    token.ThrowIfCancellationRequested();
+                    foreach (var diagnostic in behaviorPlan.Diagnostics)
+                    {
+                        ConversionPlan.AddDiagnostic(diagnostic.Severity == InitialAppearanceSeverity.Info
+                            ? AvatarOperationSeverity.Info : AvatarOperationSeverity.Warning, diagnostic.Message,
+                            diagnostic.SourceId.ToString(System.Globalization.CultureInfo.InvariantCulture), diagnostic.Code);
+                    }
+                    if (behaviorPlan.CanBuild && (behaviorPlan.BreathingBindings.Count > 0 || behaviorPlan.BlinkingBindings.Count > 0 ||
+                        behaviorPlan.TalkingBindings.Count > 0 || behaviorPlan.VisemeBindings.Count > 0 ||
+                        behaviorPlan.MeshSettingsBindings.Count > 0 || behaviorPlan.VisibleInFirstPersonObjectIds.Count > 0 ||
+                        behaviorPlan.FloorAdjustmentY.HasValue || behaviorPlan.BoneConstraintBindings.Count > 0 ||
+                        behaviorPlan.WorldConstraintBindings.Count > 0 || behaviorPlan.MoveToBindings.Count > 0 ||
+                        behaviorPlan.WorldFixedBindings.Count > 0 || behaviorPlan.WorldScaleBindings.Count > 0))
+                    {
+                        await AvatarBehaviorRuntime.BuildAsync(behaviorPlan, root, existingIUnityObjects, token);
+                        ConversionPlan.AddDiagnostic(AvatarOperationSeverity.Info,
+                            $"Applied avatar behaviors (breathing: {behaviorPlan.BreathingBindings.Count}, blinking: {behaviorPlan.BlinkingBindings.Count}, talking: {behaviorPlan.TalkingBindings.Count}, visemes: {behaviorPlan.VisemeBindings.Count}, meshSettings: {behaviorPlan.MeshSettingsBindings.Count}, firstPerson: {behaviorPlan.VisibleInFirstPersonObjectIds.Count}).",
+                            avatar.GameObjectFileId.ToString(System.Globalization.CultureInfo.InvariantCulture), "BEHAVIOR_BUILT");
+                    }
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    await default(ToWorld);
+                    OptionalControlsFailed = true;
+                    ConversionPlan.AddDiagnostic(AvatarOperationSeverity.Warning,
+                        "Optional avatar behavior setup failed; no runtime parity is claimed. " + ex.Message,
+                        avatar.GameObjectFileId.ToString(System.Globalization.CultureInfo.InvariantCulture), "BEHAVIOR_FAILED");
+                    UnityPackageImporter.Warn("Failed to build avatar behaviors: " + ex);
+                }
+            }
         }
     }
 
@@ -140,8 +400,8 @@ internal sealed class PreparedImportItem
 
         if (manifest.Avatars.Count == 0)
         {
-            // Preserve ordinary scene-model preparation without treating the
-            // whole scene as one avatar or publishing it through avatar creation.
+
+
             scene.ScenePreparation = new PreparedImportItem(scene, scene.CurrentStructureRootSlot,
                 manifest, scene.ConversionPlan, scene.IncompleteComponents, Path.GetFileName(scene.ID.Value), scene.FailedObjectIds);
             await scene.ScenePreparation.PrepareHumanoidsAsync(includeAuthoredSkeleton: false);
@@ -151,8 +411,8 @@ internal sealed class PreparedImportItem
         var candidates = new List<Slot>();
         foreach (var avatar in manifest.Avatars)
         {
-            // Inherited IDs are not scene IDs. Until reference remapping exists,
-            // do not accidentally select an unrelated object with a colliding ID.
+
+
             Slot root = string.Equals(avatar.SourcePath, manifest.SourcePath, StringComparison.OrdinalIgnoreCase)
                 ? Resolve(avatar.GameObjectFileId) : null;
             if (!Contains(scene.CurrentStructureRootSlot, root))
@@ -164,8 +424,8 @@ internal sealed class PreparedImportItem
         }
 
         var roots = AvatarImportSelection.IndependentRoots(candidates, Contains);
-        // Validate every root before moving any of them. Skin references must
-        // survive independently when the station closes and deletes other items.
+
+
         AvatarImportSelection.ValidateSkinOwnership(roots,
             scene.CurrentStructureRootSlot.GetComponentsInChildren<SkinnedMeshRenderer>()
                 .Select(skin => (skin.Slot, (IEnumerable<Slot>)skin.Bones.ToArray())), Contains);
@@ -181,8 +441,8 @@ internal sealed class PreparedImportItem
                 var scoped = AvatarImportSelection.Scope(manifest, Owns);
                 string name = scoped.Avatars.First().GameObjectName;
                 if (string.IsNullOrWhiteSpace(name)) name = root.Name;
-                // Preserve authored world transforms. Each output has a separate
-                // session envelope, so committing it cannot commit its scene siblings.
+
+
                 Slot wrapper = project.Session?.CreateStructure(name, root.GlobalPosition, root.GlobalRotation)
                     ?? project.world.AddSlot(name);
                 envelopes.Track(wrapper);
@@ -201,10 +461,10 @@ internal sealed class PreparedImportItem
         }
         catch
         {
-            // Roll back the scene preparation envelopes, then rethrow.
+
             await default(ToWorld);
-            // These wrappers were moved outside the original scene root.
-            // The source-level cleanup alone cannot reach them after a failure.
+
+
             var errors = envelopes.RollBack(slot =>
             {
                 if (!slot.IsDestroyed) slot.DestroyPreservingAssets();

@@ -5,10 +5,14 @@ using UnityPackageImporter.Extractor;
 using UnityPackageImporter.Models;
 using UnityPackageImporter.UI;
 
+if (args.Length == 2 && args[0] == "--appearance-replay") return InitialAppearanceReplayAudit.Run(args[1]);
+if (args.Length >= 3 && args[0] == "--animation-clips") return AnimationClipSourceAudit.Run(long.Parse(args[1], System.Globalization.CultureInfo.InvariantCulture), args.Skip(2));
 if (args.Length == 2 && args[0] == "--engine-api") return EngineApiCheck.Run(args[1]);
 if (args.Length == 3 && args[0] == "--packages") return PackageAudit.Run(args[1], args[2]);
 if (args.Length == 3 && args[0] == "--dump-type") return EngineApiCheck.DumpType(args[1], args[2]);
 if (args.Length == 3 && args[0] == "--ui-bundle") return UITemplateAudit.Run(args[1], args[2]);
+if (args.Length >= 3 && args[0] == "--serialized-skin") return SerializedSkinNativeAudit.Run(args[1], args[2], args.Skip(3));
+if (args.Length == 2 && args[0] == "--component-coverage") return AvatarComponentCoverageTests.Print(args[1]);
 if (args.Length == 1 && args[0] == "--sample-import-report")
 {
     Console.Write(ImportFailureReport.Build(StructuredImportReportTests.Sample(), new ReportSanitizer()));
@@ -18,6 +22,24 @@ if (args.Length == 1 && args[0] == "--sample-model-report")
 {
     Console.Write(ImportFailureReport.Build(AnonymousReportDiagnosticsTests.Sample(), new ReportSanitizer()));
     return 0;
+}
+if (args.Length > 0)
+{
+    Console.Error.WriteLine("Unknown command or wrong argument count: " + string.Join(" ", args));
+    Console.Error.WriteLine("""
+        Usage (no arguments runs the full regression suite):
+          --appearance-replay <capsule.json>
+          --animation-clips <fileID> <.anim files...>
+          --engine-api <assembly path>
+          --packages <input directory> <output directory>
+          --dump-type <assembly path> <type name>
+          --ui-bundle <built dll> <templates directory>
+          --serialized-skin <built dll> <Resonite directory> [mesh assets...]
+          --component-coverage <coverage.json>
+          --sample-import-report
+          --sample-model-report
+        """);
+    return 2;
 }
 
 var tests = new List<(string Name, Action Run)>();
@@ -49,7 +71,7 @@ string Archive(string root, params (string Path, string Content)[] files)
     }
     return file;
 }
-string Package(string root, string assetPath = "Assets/模型/file2.png") => Archive(root,
+string Package(string root, string assetPath = "Assets/æ¨¡åž‹/file2.png") => Archive(root,
     ("guid/asset", "payload"), ("guid/asset.meta", "fileFormatVersion: 2\nguid: guid\n"),
     ("guid/pathname", assetPath + "\n\0"));
 
@@ -291,6 +313,13 @@ Test("Keep GUID conflicts deterministic across Unity packages", () => InTemp(roo
     Check(reverse.Conflicts.Count == 1, "Conflicting package assets were not reported on reverse.");
 }));
 
+Test("Unity package routing splits mixed drops by extension case-insensitively", () =>
+{
+    var (packages, others) = UnityPackageFiles.Split(new[] { "a.unitypackage", "b.FBX", "C.UnityPackage", "notes.unitypackage.txt", "dir.unitypackage/model.glb" });
+    Check(packages.SequenceEqual(new[] { "a.unitypackage", "C.UnityPackage" }), string.Join(",", packages));
+    Check(others.SequenceEqual(new[] { "b.FBX", "notes.unitypackage.txt", "dir.unitypackage/model.glb" }), string.Join(",", others));
+    Check(UnityPackageFiles.IsPackage("x.UNITYPACKAGE") && !UnityPackageFiles.IsPackage("unitypackage"), "Single-path routing disagrees with batch routing.");
+});
 Test("Prefab bounds override creates null nested objects and dictionary entries", () =>
 {
     var target = new OverrideFixture();
@@ -427,7 +456,7 @@ Test("PrefabVariantResolver extracts ancestors with GUIDs and orders oldest firs
 Test("PrefabVariantResolver computes and reverses derived fileIDs from ancestor PrefabInstances", () =>
 {
     long piId = 5724301657929574975L;
-    long negativeBaseId = -2689840812872440437L; // TOP_Out.s
+    long negativeBaseId = -2689840812872440437L;
     long expectedDerivedNegative = 1574863555485863860L;
 
     long derived1 = PrefabVariantResolver.ComputeDerivedFileId(piId, negativeBaseId);
@@ -436,7 +465,7 @@ Test("PrefabVariantResolver computes and reverses derived fileIDs from ancestor 
     var (c1, c2) = PrefabVariantResolver.ReverseDerivedFileId(piId, expectedDerivedNegative);
     Check(c2 == negativeBaseId, "Reversed candidate 2 must match original negative base fileID.");
 
-    long positiveBaseId = 2089319128213806904L; // CHOCKER.s
+    long positiveBaseId = 2089319128213806904L;
     long expectedDerivedPositive = 6020765875543389447L;
 
     long derived2 = PrefabVariantResolver.ComputeDerivedFileId(piId, positiveBaseId);
@@ -445,7 +474,7 @@ Test("PrefabVariantResolver computes and reverses derived fileIDs from ancestor 
     var (c3, c4) = PrefabVariantResolver.ReverseDerivedFileId(piId, expectedDerivedPositive);
     Check(c3 == positiveBaseId, "Reversed candidate 1 must match original positive base fileID.");
 
-    long rootBaseId = 919132149155446097L; // Root GameObject
+    long rootBaseId = 919132149155446097L;
     long expectedDerivedRoot = 4877864411535988590L;
 
     long derived3 = PrefabVariantResolver.ComputeDerivedFileId(piId, rootBaseId);
@@ -642,44 +671,44 @@ Test("Sparse prefab override keeps source shape identity after stripping", () =>
 
 Test("CalculateEffectiveScale handles meter avatars and centimeter accessories", () =>
 {
-    // Avatars authored in meters (UnitScaleFactor = 100)
+
     Check(Math.Abs(ModelScaleHelper.CalculateEffectiveScale(1f, true, true, 100f) - 1.0f) < 1e-6f, "Avatar scale should be 1.0");
 
-    // Blender accessories / clothing exported with UnitScaleFactor = 1.0
+
     Check(Math.Abs(ModelScaleHelper.CalculateEffectiveScale(1f, true, true, 1.0f) - 0.01f) < 1e-6f, "Accessory scale should be 0.01");
 
-    // Millimeter FBX
+
     Check(Math.Abs(ModelScaleHelper.CalculateEffectiveScale(1f, true, true, 0.1f) - 0.001f) < 1e-6f, "Millimeter FBX scale should be 0.001");
 
-    // Custom globalScale
+
     Check(Math.Abs(ModelScaleHelper.CalculateEffectiveScale(2.5f, true, true, 1.0f) - 0.025f) < 1e-6f, "Custom globalScale should multiply correctly");
 
-    // useFileScale disabled
+
     Check(Math.Abs(ModelScaleHelper.CalculateEffectiveScale(2.0f, true, false, 1.0f) - 2.0f) < 1e-6f, "Disabled useFileScale should return globalScale");
 
-    // useFileUnits disabled (defaults to centimeters = 0.01)
+
     Check(Math.Abs(ModelScaleHelper.CalculateEffectiveScale(1.0f, false, true, 100f) - 0.01f) < 1e-6f, "Disabled useFileUnits should default to 0.01");
 });
 
 Test("GetFbxUnitScaleFactor parses binary and ASCII FBX formats", () => InTemp(root =>
 {
-    // 1. Binary FBX test
+
     var binPath = Path.Combine(root, "test_binary.fbx");
     using (var ms = new MemoryStream())
     {
         ms.Write(Encoding.ASCII.GetBytes("Kaydara FBX Binary  \0\x1a\0"));
-        ms.Write(new byte[100]); // padding
+        ms.Write(new byte[100]);
         ms.Write(Encoding.ASCII.GetBytes("UnitScaleFactor"));
         ms.Write(new byte[10]);
         ms.WriteByte((byte)'D');
-        ms.Write(BitConverter.GetBytes(1.0)); // 1.0 cm
+        ms.Write(BitConverter.GetBytes(1.0));
         ms.Write(new byte[100]);
         File.WriteAllBytes(binPath, ms.ToArray());
     }
     float parsedBin = ModelScaleHelper.GetFbxUnitScaleFactor(binPath);
     Check(Math.Abs(parsedBin - 1.0f) < 1e-5f, $"Binary UnitScaleFactor should be 1.0, got {parsedBin}");
 
-    // 2. ASCII FBX test
+
     var asciiPath = Path.Combine(root, "test_ascii.fbx");
     File.WriteAllText(asciiPath, @"
         Properties70: {
@@ -699,7 +728,7 @@ Test("Model scale factor and unit scaling handles meter avatars and centimeter a
         ms.Write(Encoding.ASCII.GetBytes("UnitScaleFactor"));
         ms.Write(new byte[10]);
         ms.WriteByte((byte)'D');
-        ms.Write(BitConverter.GetBytes(100.0)); // 100.0 cm = 1.0 m
+        ms.Write(BitConverter.GetBytes(100.0));
         ms.Write(new byte[50]);
         File.WriteAllBytes(meterFbx, ms.ToArray());
     }
@@ -716,7 +745,7 @@ Test("Model scale factor and unit scaling handles meter avatars and centimeter a
         ms.Write(Encoding.ASCII.GetBytes("UnitScaleFactor"));
         ms.Write(new byte[10]);
         ms.WriteByte((byte)'D');
-        ms.Write(BitConverter.GetBytes(1.0)); // 1.0 cm
+        ms.Write(BitConverter.GetBytes(1.0));
         ms.Write(new byte[50]);
         File.WriteAllBytes(cmFbx, ms.ToArray());
     }
@@ -852,6 +881,21 @@ MonoBehaviour:
 
     string normalized = AvatarPackageIndex.NormalizeDocumentHeaders("--- !u!1 &9 stripped\r\nGameObject:\r\n  m_Name: Test\r\n");
     Check(normalized == "--- !u!1 &9\r\nGameObject:\r\n  m_Name: Test\r\n", "Stripped normalization must preserve YAML line boundaries");
+});
+Test("Custom FX controller requires customized layers and a non-default FX entry", () =>
+{
+    string Descriptor(int customize, int isDefault) =>
+        "--- !u!1 &1\nGameObject:\n  m_Name: Avatar\n  m_Component:\n  - component: {fileID: 100}\n" +
+        "--- !u!114 &100\nMonoBehaviour:\n  m_GameObject: {fileID: 1}\n  m_Script: {fileID: 542108242, guid: 67cc4cb7839cd3741b63733d5adf0442, type: 3}\n" +
+        "  customizeAnimationLayers: " + customize + "\n  baseAnimationLayers:\n  - isEnabled: 0\n    type: 5\n" +
+        "    animatorController: {fileID: 9100000, guid: cccccccccccccccccccccccccccccccc, type: 2}\n    mask: {fileID: 0}\n    isDefault: " + isDefault + "\n";
+    Check(AvatarPackageIndex.ParseText(Descriptor(1, 0), "a.prefab").Avatars.Single().CustomFxController?.Guid == "cccccccccccccccccccccccccccccccc",
+        "Customized non-default FX controller was not selected.");
+    Check(AvatarPackageIndex.ParseText(Descriptor(1, 1), "a.prefab").Avatars.Single().CustomFxController == null, "A default FX layer controller was used.");
+    Check(AvatarPackageIndex.ParseText(Descriptor(0, 0), "a.prefab").Avatars.Single().CustomFxController == null, "FX controller used without customized layers.");
+    Check(AvatarPackageIndex.ParseText(Descriptor(1, 0), "a.prefab").RequiresAuthoredSnapshot,
+        "A custom FX avatar without VRCFury must capture the authored snapshot that resolves stripped model objects.");
+    Check(!AvatarPackageIndex.ParseText(Descriptor(1, 1), "a.prefab").RequiresAuthoredSnapshot, "A default-layer avatar without VRCFury requested a snapshot.");
 });
 
 Test("Detect supported Modular Avatar component metadata", () =>
@@ -1309,7 +1353,7 @@ Test("ResolveSlotNamesForControl direct and synonym matching", () =>
 
     var clips = new Dictionary<string, AnimClipData>();
 
-    // Test direct normalized matches
+
     var skirtSlots = AvatarStateReconstructor.ResolveSlotNamesForControl("Skirt", "C_7", clips, urukiCandidateSlots);
     Check(skirtSlots.Contains("C_skirt"), "Skirt must resolve to C_skirt");
 
@@ -1322,7 +1366,7 @@ Test("ResolveSlotNamesForControl direct and synonym matching", () =>
     var pouchSlots = AvatarStateReconstructor.ResolveSlotNamesForControl("Pouch", "C_3", clips, urukiCandidateSlots);
     Check(pouchSlots.Contains("C_pouch"), "Pouch must resolve to C_pouch");
 
-    // Test token and synonym cluster matches
+
     var armWarmerSlots = AvatarStateReconstructor.ResolveSlotNamesForControl("Arm Warmer", "C_15", clips, urukiCandidateSlots);
     Check(armWarmerSlots.Contains("C_warmers_top"), "Arm Warmer must resolve to C_warmers_top");
     Check(!armWarmerSlots.Contains("C_warmers_bottom"), "Arm Warmer must not resolve to C_warmers_bottom");
@@ -1503,13 +1547,32 @@ PrefabCompositionLibraryTests.Register(Test, Check);
 BlendshapeInitialAppearanceTests.Register(Test, Check);
 VrcFuryArmatureSemanticsTests.Register(Test, Check);
 ModularAvatarInitialAppearanceTests.Register(Test, Check);
+ModularAvatarWardrobeTests.Register(Test, Check);
+VrcFxLayerCompilerTests.Register(Test, Check);
+AvatarWardrobeCompositionTests.Register(Test, Check);
+AvatarPhysBoneTests.Register(Test, Check);
+AvatarEyeLookTests.Register(Test, Check);
+AvatarConstraintTests.Register(Test, Check);
+AvatarBehaviorTests.Register(Test, Check);
 ComposedInitialAppearanceTests.Register(Test, Check);
 UnityStaticAnimationClipTests.Register(Test, Check);
+TransformOnlyClipTests.Register(Test, Check);
+InitialAppearanceReplayTests.Register(Test, Check);
 VrcFuryFeatureGraphTests.Register(Test, Check);
 VrcFuryInitialAppearanceTests.Register(Test, Check);
+AuthoredAppearanceHierarchyTests.Register(Test, Check);
+AuthoredAppearanceGraphCaptureTests.Register(Test, Check);
+VrcFuryWardrobeTests.Register(Test, Check);
+AvatarWardrobeStateTests.Register(Test, Check);
+ExpressionMenuStructureTests.Register(Test, Check);
+AvatarVisemeTests.Register(Test, Check);
+AvatarComponentCoverageTests.Register(Test, Check);
+AvatarAnimationPathResolverTests.Register(Test, Check);
 PrefabLocalSnapshotTests.Register(Test, Check);
 UnitySerializedMeshTests.Register(Test, Check);
+UnitySerializedSkinTests.Register(Test, Check);
 ModularAvatarRuntimeContractTests.Register(Test, Check);
+AuthoredHumanoidTargetsTests.Register(Test, Check);
 MaterialCustomizationTests.Register(Test);
 ThumbnailCacheTests.Register(Test);
 ImportFailureReportTests.Register(Test);
@@ -1517,6 +1580,7 @@ StructuredImportReportTests.Register(Test);
 ImportReportPanelTests.Register(Test);
 PanelSpawnPlacementTests.Register(Test);
 AnonymousReportDiagnosticsTests.Register(Test);
+ImportActionDiagnosticsTests.Register(Test, Check);
 ReusableDecisionPromptTests.Register(Test);
 LocalizationManagerTests.Register(Test);
 InitialToggleBindingTests.Register(Test);

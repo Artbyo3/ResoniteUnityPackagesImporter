@@ -22,6 +22,7 @@ public sealed class VrcAnimationLayerReference
 {
     public int LayerType { get; init; }
     public bool Enabled { get; init; }
+    public bool IsDefault { get; init; }
     public UnityAssetReference AnimatorController { get; init; }
 }
 
@@ -35,13 +36,20 @@ public sealed class VrcAvatarDefinition
     public UnityPosition? ViewPosition { get; init; }
     public UnityAssetReference ExpressionsMenu { get; init; }
     public UnityAssetReference ExpressionParameters { get; init; }
+    public AvatarVisemeSettings Visemes { get; init; }
+    public AvatarEyeLookSettings EyeLook { get; init; }
     public IReadOnlyList<VrcAnimationLayerReference> BaseAnimationLayers { get; init; } = Array.Empty<VrcAnimationLayerReference>();
+    public bool CustomizeAnimationLayers { get; init; }
 
     public UnityAssetReference FxController =>
         BaseAnimationLayers.FirstOrDefault(layer => layer.LayerType == 5)?.AnimatorController;
+
+    public UnityAssetReference CustomFxController => CustomizeAnimationLayers
+        ? BaseAnimationLayers.FirstOrDefault(layer => layer.LayerType == 5 && !layer.IsDefault)?.AnimatorController
+        : null;
 }
 
-// Unity descriptor coordinates, before the imported GameObject transform is applied.
+
 public readonly record struct UnityPosition(float X, float Y, float Z);
 
 public enum ModularAvatarComponentKind
@@ -52,7 +60,16 @@ public enum ModularAvatarComponentKind
     BlendshapeSync,
     MenuInstaller,
     Parameters,
-    ObjectToggle
+    ObjectToggle,
+    MeshSettings,
+    FloorAdjuster,
+    VisibleHeadAccessory,
+    ConvertConstraints,
+    MaterialSwap,
+    MoveTo,
+    WorldFixedObject,
+    WorldScaleObject,
+    PBBlocker
 }
 
 public sealed class ModularAvatarComponentDefinition
@@ -102,6 +119,7 @@ public sealed class VrcFuryArmatureLinkDefinition
     public bool AlignRotation { get; init; }
     public bool AlignScale { get; init; }
     public bool AutoScaleFactor { get; init; } = true;
+    public bool UseAutomaticRootScaleRatio { get; init; }
     public bool KeepOffsets { get; init; }
     public IReadOnlyList<(string Code, string Message, bool IsError)> SemanticDiagnostics { get; init; } = Array.Empty<(string, string, bool)>();
 }
@@ -128,34 +146,37 @@ public sealed class AvatarPackageManifest
 
     public bool IsAvatarPrefab => Avatars.Count > 0;
     public bool HasVrcFuryComponents => VrcFuryComponents.Count > 0;
+    public bool RequiresAuthoredSnapshot => HasVrcFuryComponents || Avatars.Any(avatar => avatar.CustomFxController != null);
     public IReadOnlyList<VrcFuryArmatureLinkDefinition> AllVrcFuryArmatureLinks =>
         VrcFuryComponents.SelectMany(c => c.ArmatureLinks).ToList();
     public int UnsupportedVrcFuryFeatureCount =>
         VrcFuryComponents.Sum(c => c.UnsupportedFeatures.Count);
     public bool HasUnsupportedVrcFuryFeatures => UnsupportedVrcFuryFeatureCount > 0;
 
-    // Components such as Bone Proxy are also valid inside ordinary avatar and
-    // model prefabs. Merge Armature is the reliable signal that this prefab is
-    // intended to be installed onto another avatar as clothing.
+
+
+
     public bool IsModularAvatarAttachment =>
         Avatars.Count == 0 &&
         ModularAvatarComponents.Any(component => component.Kind == ModularAvatarComponentKind.MergeArmature);
 
-    // Preserve the importer's historic humanoid setup for ordinary prefab
-    // models while keeping it disabled for actual Merge Armature attachments.
+
+
     public bool ShouldSetUpHumanoid => !IsModularAvatarAttachment;
 }
 
-/// <summary>
-/// Builds a read-only semantic index from Unity text YAML. This intentionally does
-/// not need the Unity editor or Modular Avatar assemblies, so package inspection
-/// stays deterministic and safe.
-/// </summary>
+
+
+
+
+
 public static class AvatarPackageIndex
 {
-    // VRChat SDK3 avatar descriptor script used by current avatar packages.
+
     public const long VrcAvatarDescriptorScriptFileId = 542108242;
     public const string VrcAvatarDescriptorScriptGuid = "67cc4cb7839cd3741b63733d5adf0442";
+    public const long VrcHeadChopScriptFileId = -1888410255;
+    public const long MonoScriptFileId = 11500000;
 
     public const string MergeArmatureScriptGuid = "2df373bf91cf30b4bbd495e11cb1a2ec";
     public const string OutfitRootScriptGuid = "1895bf16884f4064f8e9550e7493c205";
@@ -164,8 +185,18 @@ public static class AvatarPackageIndex
     public const string MenuInstallerScriptGuid = "7ef83cb0c23d4d7c9d41021e544a1978";
     public const string ParametersScriptGuid = "71a96d4ea0c344f39e277d82035bf9bd";
     public const string ObjectToggleScriptGuid = "a162bb8ec7e24a5abcf457887f1df3fa";
+    public const string MeshSettingsScriptGuid = "560fdafd46c74b2db6422fdf0e7f2363";
+    public const string FloorAdjusterScriptGuid = "ba18e6eae93342fd8774b3f3f132928a";
+    public const string VisibleHeadAccessoryScriptGuid = "33dac8cfeaeb4c399ddd90597f849f70";
+    public const string ConvertConstraintsScriptGuid = "e362b3df8a3d478c82bf5ffe18f622e6";
+    public const string MaterialSwapScriptGuid = "b259b73280ead4e4fbbdafc5e29175d1";
+    public const string MoveToScriptGuid = "e461f38d38bf4d1b82cb05c09a80e140";
+    public const string WorldFixedObjectScriptGuid = "4031d25b90f4435987f6111f6c449553";
+    public const string WorldScaleObjectScriptGuid = "945f8e65893a4b679469550785f269a8";
+    public const string PBBlockerScriptGuid = "a5bf908a199a4648845ebe2fd3b5a4bd";
+    public const string VrcFuryShowInFirstPersonScriptGuid = "7d465e07b92c48db912e2e20f6621536";
 
-    // Verified VRCFury component script GUIDs across versions.
+
     public const string VrcFuryFullScriptGuid = "d9e94e501a2d4c95bff3d5601013d923";
     public const string VrcFuryScriptGuid = "e011eed4b7a4cf848a61cb4f56f3458d";
     public const string VrcFuryLegacyScriptGuid = "46fb26db4e6e4774caee952b7bcfda88";
@@ -178,7 +209,8 @@ public static class AvatarPackageIndex
         VrcFuryScriptGuid,
         VrcFuryLegacyScriptGuid,
         VrcFuryTestScriptGuid,
-        VrcFuryArmatureLinkScriptGuid
+        VrcFuryArmatureLinkScriptGuid,
+        VrcFuryShowInFirstPersonScriptGuid
     };
 
     private static readonly Regex HeaderPattern = new(
@@ -207,7 +239,16 @@ public static class AvatarPackageIndex
             [BlendshapeSyncScriptGuid] = ModularAvatarComponentKind.BlendshapeSync,
             [MenuInstallerScriptGuid] = ModularAvatarComponentKind.MenuInstaller,
             [ParametersScriptGuid] = ModularAvatarComponentKind.Parameters,
-            [ObjectToggleScriptGuid] = ModularAvatarComponentKind.ObjectToggle
+            [ObjectToggleScriptGuid] = ModularAvatarComponentKind.ObjectToggle,
+            [MeshSettingsScriptGuid] = ModularAvatarComponentKind.MeshSettings,
+            [FloorAdjusterScriptGuid] = ModularAvatarComponentKind.FloorAdjuster,
+            [VisibleHeadAccessoryScriptGuid] = ModularAvatarComponentKind.VisibleHeadAccessory,
+            [ConvertConstraintsScriptGuid] = ModularAvatarComponentKind.ConvertConstraints,
+            [MaterialSwapScriptGuid] = ModularAvatarComponentKind.MaterialSwap,
+            [MoveToScriptGuid] = ModularAvatarComponentKind.MoveTo,
+            [WorldFixedObjectScriptGuid] = ModularAvatarComponentKind.WorldFixedObject,
+            [WorldScaleObjectScriptGuid] = ModularAvatarComponentKind.WorldScaleObject,
+            [PBBlockerScriptGuid] = ModularAvatarComponentKind.PBBlocker
         };
 
     public static AvatarPackageManifest ParseFile(string filePath, IReadOnlyDictionary<string, string> prefabs = null)
@@ -296,8 +337,8 @@ public static class AvatarPackageIndex
             var menu = ReadReference(document.Lines, "expressionsMenu");
             var parameters = ReadReference(document.Lines, "expressionParameters");
             bool hasDescriptorShape = menu != null && parameters != null;
-            // The GUID identifies the SDK assembly, not a component type. Seats
-            // and other SDK behaviours share it; the local file ID selects the type.
+
+
             bool knownDescriptor = script.Guid.Equals(VrcAvatarDescriptorScriptGuid, StringComparison.OrdinalIgnoreCase) &&
                 script.FileId == VrcAvatarDescriptorScriptFileId;
             if (knownDescriptor || hasDescriptorShape)
@@ -312,7 +353,10 @@ public static class AvatarPackageIndex
                     ViewPosition = ReadPosition(document.Lines, "ViewPosition"),
                     ExpressionsMenu = menu,
                     ExpressionParameters = parameters,
-                    BaseAnimationLayers = ReadAnimationLayers(document.Lines)
+                    Visemes = AvatarVisemeSettings.Parse(string.Join("\n", document.Lines)),
+                    EyeLook = AvatarEyeLookSettings.Parse(string.Join("\n", document.Lines)),
+                    BaseAnimationLayers = ReadAnimationLayers(document.Lines),
+                    CustomizeAnimationLayers = ReadInt(document.Lines, "customizeAnimationLayers") == 1
                 });
             }
 
@@ -542,6 +586,7 @@ public static class AvatarPackageIndex
         var result = new List<VrcAnimationLayerReference>();
         int? type = null;
         bool enabled = false;
+        bool isDefault = false;
         UnityAssetReference controller = null;
 
         void Flush()
@@ -551,10 +596,12 @@ public static class AvatarPackageIndex
             {
                 LayerType = type.Value,
                 Enabled = enabled,
+                IsDefault = isDefault,
                 AnimatorController = controller
             });
             type = null;
             enabled = false;
+            isDefault = false;
             controller = null;
         }
 
@@ -579,6 +626,8 @@ public static class AvatarPackageIndex
                 enabled = ParseInt(trimmed.Substring("isEnabled:".Length)) != 0;
             else if (trimmed.StartsWith("type:", StringComparison.Ordinal))
                 type = ParseInt(trimmed.Substring("type:".Length));
+            else if (trimmed.StartsWith("isDefault:", StringComparison.Ordinal))
+                isDefault = ParseInt(trimmed.Substring("isDefault:".Length)) != 0;
             else if (trimmed.StartsWith("animatorController:", StringComparison.Ordinal))
                 controller = ReadReferenceAt(lines, i);
         }
@@ -794,6 +843,7 @@ public static class AvatarPackageIndex
             AlignRotation = semantics.AlignRotation,
             AlignScale = semantics.AlignScale,
             AutoScaleFactor = semantics.AutoScaleFactor,
+            UseAutomaticRootScaleRatio = semantics.UseAutomaticRootScaleRatio,
             KeepOffsets = !semantics.AlignPosition || !semantics.AlignRotation || !semantics.AlignScale,
             SemanticDiagnostics = parseDiagnostics.AsReadOnly()
         };

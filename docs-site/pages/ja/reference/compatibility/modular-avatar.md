@@ -1,23 +1,9 @@
 # Modular Avatar
 
-**全体ステータス: 一部対応 (Partial)**。インポーターは、Modular Avatar の一部の主要な動作を処理します。ビルド時に実行されるその他のコンポーネントについては、Resonite 上でその挙動を再現することなく基底アセットのみがインポートされる場合があります。
+**対応する衣装構造、独立した衣装切り替え、継続的なブレンドシェイプ同期を変換します。複雑なコントローラーやセッションをまたぐ状態保存は再現しません。** コンポーネントが存在しても Unity のビルド処理全体が Resonite で実行されるわけではありません。
 
-## 対応コンポーネント
+Merge Armature と Bone Proxy は対応する構造操作へ変換します。独立した二値の衣装操作には `ModularAvatarMenuItem` の SubMenu と Toggle、`ModularAvatarMenuInstaller`、`ModularAvatarMenuGroup`、型付き定義を持つ `ModularAvatarParameters` を使用します。
 
-### Merge Armature
+対応する表示切り替え（`ModularAvatarObjectToggle`）、ブレンドシェイプ（`ModularAvatarShapeChanger` の Set モード）、マテリアルスロット（`m_inverted` を含む `ModularAvatarMaterialSetter`）は、無効にしたときに元の基準状態へ戻します。`ModularAvatarBlendshapeSync` の継続的な同期にはネイティブの `ValueCopy<float>` を使用します。
 
-衣装側のボーンを、ターゲットアバターの対応するボーン構造にマッピング・統合します。一致しない独自のボーンは衣装側に保持されます。
-
-### Bone Proxy
-
-衣装オブジェクトを、ターゲットアバターの指定されたヒューマノイドボーンまたはアバターパスにアタッチします。設定されたアタッチ位置やスケール設定はインストール時に適用されます。
-
-## 非対応コンポーネント
-
-- Shape Changer
-- 完全な Expression Menu（表情メニュー）の自動インストール
-- その他多くのビルド時コンポーネント
-
-## 今後の予定 (Planned)
-
-今後のアップデートにおいて、Modular Avatar の追加機能への対応が計画されています。
+任意の多層 Animator コントローラー、パペット操作、破壊的な切断、セッションをまたぐ状態保存は変換されません。各コンポーネントの範囲と制限を確認してください。ソース確認や自動テストは実機での外観や動作の確認とは別です。

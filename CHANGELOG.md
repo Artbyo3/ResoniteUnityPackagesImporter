@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.0.7
+
+Requires Resonite 2026.11.30 or newer (.NET 11) and ResoniteModLoader 5.0.4 or newer (Harmony 3). Older ResoniteModLoader versions cannot load mods on the current Resonite.
+
+- Work on Resonite's .NET 11 update: the import hook now uses methods Harmony 3 can patch.
+- VRChat Expressions Menu toggles now work for simple FX layers (on/off toggles and int selectors) and start from the avatar's parameter defaults.
+- PhysBones now use Resonite's dynamic bone units: pull, spring, immobile, angle limits and gravity are converted instead of copied.
+- Object on/off animation clips are no longer rejected, which also fixes VRCFury object toggles.
+- VRChat constraints and VRCHeadChop are detected by their real script IDs; component names no longer turn behaviors on.
+- Unreadable PhysBone and constraint numbers are reported instead of silently becoming 0.
+
+Known issues: radial puppets, gesture-driven expressions and Animator layers with other shapes stay disabled. Some prefab overrides on objects inside FBX models are not applied (for example hidden parts and material swaps on some avatars). PhysBone curves and hinge/polar limits are approximated. Avatar conversion is experimental.
+
 ## 0.0.6
 
 - Change the mod maintainer and Harmony identity to Artbyo3, keeping all previous contributors in the in-game author field and preserving license notices.

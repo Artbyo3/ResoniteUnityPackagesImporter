@@ -33,6 +33,18 @@ internal static class UnityStaticAnimationClipTests
                 check(!result.CanApply && result.Curves.Count == 0, "A non-static curve allowed a partial snapshot.");
             }
         });
+        test("Static clips accept Unity stepped activation keys and reject NaN tangents", () =>
+        {
+            string single = "  - curve:\n      m_Curve:\n      - {time: 0, value: 0, inSlope: Infinity, outSlope: Infinity, tangentMode: 103}\n" +
+                "    attribute: m_IsActive\n    path: Yumeka_Tail\n    classID: 1\n    script: {fileID: 0}\n";
+            var singleResult = UnityStaticAnimationClip.Parse(Clip(single), 7400000);
+            check(singleResult.CanApply && singleResult.Curves.Single() == new UnityStaticCurve("Yumeka_Tail", 1, "m_IsActive", 0),
+                "A single stepped activation key was treated as time-varying.");
+            string stepped = Curve("Clothes", 1, "m_IsActive", 1).Replace("inSlope: 0, outSlope: 0", "inSlope: -Infinity, outSlope: Infinity");
+            check(UnityStaticAnimationClip.Parse(Clip(stepped), 7400000).CanApply, "Equal stepped keys were treated as time-varying.");
+            string nan = Curve("Clothes", 1, "m_IsActive", 1).Replace("outSlope: 0", "outSlope: NaN");
+            check(!UnityStaticAnimationClip.Parse(Clip(nan), 7400000).CanApply, "A NaN tangent was accepted.");
+        });
         test("Static clips reject unsupported class and binding aliases", () =>
         {
             foreach (var pair in new[] { (Class: 4, Attribute: "m_LocalPosition.x"), (Class: 137, Attribute: "m_Enabled"), (Class: 1, Attribute: "blendShape.Size") })

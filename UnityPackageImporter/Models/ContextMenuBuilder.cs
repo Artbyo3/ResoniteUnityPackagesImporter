@@ -10,50 +10,51 @@ namespace UnityPackageImporter.Models;
 
 public static class ContextMenuBuilder
 {
-    public static async Task BuildExpressionsMenuAsync(
+    public static async Task<bool> BuildExpressionsMenuAsync(
         Slot avatarRoot,
         VrcMenu rootMenu,
-        Dictionary<string, List<string>> paramToSlots,
+        Func<VrcMenuControl, Slot, bool> bind,
         UnityProjectImporter importer)
     {
-        if (avatarRoot == null || rootMenu == null || rootMenu.Controls.Count == 0) return;
+        if (avatarRoot == null || rootMenu == null || rootMenu.Controls.Count == 0) return true;
 
         UnityPackageImporter.Msg($"Building native Expressions Menu for '{avatarRoot.Name}' ({rootMenu.Controls.Count} root items)");
 
         await default(ToWorld);
 
-        // 1. Create a dedicated container slot for the menu hierarchy under avatar root
+
         var menuRootSlot = avatarRoot.AddSlot("Expressions Menu");
         menuRootSlot.OrderOffset = 1000;
 
-        // 2. Setup ContextMenuItemSource for the root
+
         var rootItemSource = menuRootSlot.AttachComponent<ContextMenuItemSource>();
         rootItemSource.Label.Value = string.IsNullOrEmpty(rootMenu.Name) ? "Avatar Menu" : rootMenu.Name;
         rootItemSource.Color.Value = new colorX(0.45f, 0.5f, 0.95f, 1f);
 
-        // Keep the menu owned by this descriptor's avatar root. Sharing it with
-        // prefab/import ancestors makes multi-avatar packages leak menus between avatars.
+
+
         var rootComp1 = avatarRoot.AttachComponent<RootContextMenuItem>();
         rootComp1.Item.Target = rootItemSource;
 
-        // 3. Setup root submenu container
+
         var rootSubmenu = menuRootSlot.AttachComponent<ContextMenuSubmenu>();
         var rootItemsSlot = menuRootSlot.AddSlot("Items");
         rootSubmenu.ItemsRoot.Target = rootItemsSlot;
 
-        // 4. Build controls recursively
-        await BuildMenuLevelAsync(rootMenu, rootItemsSlot, avatarRoot, paramToSlots, importer);
 
-        UnityPackageImporter.Msg($"Successfully built Expressions Menu on '{avatarRoot.Name}'");
+        bool complete = await BuildMenuLevelAsync(rootMenu, rootItemsSlot, bind, importer);
+
+        UnityPackageImporter.Msg($"Built Expressions Menu on '{avatarRoot.Name}'; all controls bound: {complete}");
+        return complete;
     }
 
-    private static async Task BuildMenuLevelAsync(
+    private static async Task<bool> BuildMenuLevelAsync(
         VrcMenu menu,
         Slot parentItemsSlot,
-        Slot avatarRoot,
-        Dictionary<string, List<string>> paramToSlots,
+        Func<VrcMenuControl, Slot, bool> bind,
         UnityProjectImporter importer)
     {
+        bool complete = true;
         foreach (var control in menu.Controls)
         {
             if (control.IsSubMenu && control.SubMenu != null)
@@ -63,7 +64,7 @@ public static class ContextMenuBuilder
                 subItemSource.Label.Value = control.Name;
                 subItemSource.Color.Value = new colorX(0.35f, 0.65f, 0.85f, 1f);
 
-                // Assign icon if available
+
                 if (!string.IsNullOrEmpty(control.IconGuid))
                 {
                     await AttachMenuIconAsync(subSlot, subItemSource, control.IconGuid, importer);
@@ -73,69 +74,34 @@ public static class ContextMenuBuilder
                 var subItemsSlot = subSlot.AddSlot("Items");
                 submenuComp.ItemsRoot.Target = subItemsSlot;
 
-                await BuildMenuLevelAsync(control.SubMenu, subItemsSlot, avatarRoot, paramToSlots, importer);
+                complete &= await BuildMenuLevelAsync(control.SubMenu, subItemsSlot, bind, importer);
             }
-            else if (control.IsToggle || control.IsButton)
+            else
             {
                 var itemSlot = parentItemsSlot.AddSlot(control.Name);
                 var itemSource = itemSlot.AttachComponent<ContextMenuItemSource>();
                 itemSource.Label.Value = control.Name;
                 itemSource.Color.Value = new colorX(0.85f, 0.9f, 0.95f, 1f);
 
-                // Assign icon if available
+
                 if (!string.IsNullOrEmpty(control.IconGuid))
                 {
                     await AttachMenuIconAsync(itemSlot, itemSource, control.IconGuid, importer);
                 }
 
-                // Hook up ButtonToggle if this control is a toggle
-                if (control.IsToggle && !string.IsNullOrEmpty(control.ParameterName))
+                if (!(control.IsToggle && bind(control, itemSlot)))
                 {
-                    if (paramToSlots.TryGetValue(control.ParameterName, out var slotNames) && slotNames.Count > 0)
-                    {
-                        var targetSlots = new List<Slot>();
-                        foreach (var name in slotNames)
-                        {
-                            var s = avatarRoot.FindChild(c => c.Name.Equals(name, StringComparison.OrdinalIgnoreCase) ||
-                                                              c.Name.StartsWith(name + " [", StringComparison.OrdinalIgnoreCase), 10);
-                            if (s != null && !targetSlots.Contains(s)) targetSlots.Add(s);
-                        }
-
-                        ButtonToggle buttonToggle = null;
-                        ValueMultiDriver<bool> multiDriver = null;
-                        var result = InitialToggleBinding.Bind(targetSlots,
-                            slot => slot.ActiveSelf,
-                            slot => slot.ActiveSelf_Field.IsLinked,
-                            initial =>
-                            {
-                                buttonToggle = itemSlot.AttachComponent<ButtonToggle>();
-                                if (targetSlots.Count > 1)
-                                {
-                                    multiDriver = itemSlot.AttachComponent<ValueMultiDriver<bool>>();
-                                    // A drive writes as soon as it is linked. Seed it first.
-                                    multiDriver.Value.Value = initial;
-                                    buttonToggle.TargetValue.Target = multiDriver.Value;
-                                }
-                            },
-                            slot =>
-                            {
-                                if (multiDriver == null) buttonToggle.TargetValue.Target = slot.ActiveSelf_Field;
-                                else multiDriver.Drives.Add().ForceLink(slot.ActiveSelf_Field);
-                            });
-                        if (result != InitialToggleBindingResult.Bound)
-                        {
-                            itemSource.ButtonEnabled.Value = false;
-                            UnityPackageImporter.Warn("Expression control '" + control.Name +
-                                "' is unavailable: inferred visibility binding " + result +
-                                ". Current appearance was preserved; Unity Animator behavior was not inferred.");
-                        }
-                    }
+                    itemSource.ButtonEnabled.Value = false;
+                    complete = false;
+                    UnityPackageImporter.Warn("Expression control '" + control.Name +
+                        "' is unavailable: no compiled FX layer drives its parameter. Clothing names are not used to guess Animator behavior.");
                 }
             }
         }
+        return complete;
     }
 
-    private static async Task AttachMenuIconAsync(
+    internal static async Task AttachMenuIconAsync(
         Slot itemSlot,
         ContextMenuItemSource itemSource,
         string iconGuid,

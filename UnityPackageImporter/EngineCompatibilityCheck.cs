@@ -4,10 +4,10 @@ using System.Reflection;
 
 namespace UnityPackageImporter;
 
-// Engine-independent diagnostics; the bridge supplies the actual reflected members.
+
 internal static class EngineCompatibilityCheck
 {
-    internal const string LastVerifiedResoniteVersion = "2026.9.18.82";
+    internal const string LastVerifiedResoniteVersion = "2026.11.30.1384";
 
     internal static string MissingMemberMessage(string name) =>
         $"Required engine member {name} is unavailable. The feature will not work on this Resonite version.";
