@@ -114,6 +114,52 @@ internal static class AvatarPhysBoneTests
                 "ModularAvatarPBBlocker on GameObject 4 must add Transform 104 to IgnoreTransformIds");
         });
 
+        test("A component named like a PB Blocker with another script identity does not block bones", () =>
+        {
+            string impostor = "--- !u!114 &701\nMonoBehaviour:\n  m_GameObject: {fileID: 4}\n" +
+                "  m_Script: {fileID: 11500000, guid: 0123456789abcdef0123456789abcdef, type: 3}\n" +
+                "  m_Name: ModularAvatarPBBlocker\n  m_EditorClassIdentifier: nadena.dev.modular_avatar.core::ModularAvatarPBBlocker\n" +
+                "--- !u!114 &702\nMonoBehaviour:\n  m_GameObject: {fileID: 4}\n" +
+                "  m_Script: {fileID: 1, guid: a5bf908a199a4648845ebe2fd3b5a4bd, type: 3}\n" +
+                "  m_Name: \n  m_EditorClassIdentifier: \n";
+            var plan = AvatarPhysBonePlanner.Compile(BaseScene() + PhysBone(rootTransId: 102) + impostor, 1);
+            check(plan.Bones.Count == 1, "Expected 1 bone chain");
+            check(!plan.Bones[0].IgnoreTransformIds.Contains(104), "A misleading PB Blocker identity excluded bones.");
+        });
+
+        test("PhysBone unreadable float, int and vector fields reject the chain with a diagnostic", () =>
+        {
+            foreach (var (from, to, field) in new[]
+            {
+                ("  pull: 0.35\n", "  pull: 0,35\n", "pull"),
+                ("  allowPosing: 1\n", "  allowPosing: yes\n", "allowPosing"),
+                ("  endpointPosition: {x: 0, y: -0.1, z: 0}\n", "  endpointPosition: {x: 0, y: NaN, z: 0}\n", "endpointPosition.y")
+            })
+            {
+                string yaml = BaseScene() + PhysBone().Replace(from, to);
+                check(yaml.Contains(to), "Fixture did not contain " + from.Trim());
+                var plan = AvatarPhysBonePlanner.Compile(yaml, 1);
+                check(plan.Bones.Count == 0 && !plan.CanBuild, "Malformed " + field + " was silently defaulted.");
+                check(plan.Diagnostics.Any(item => item.Code == "PHYSBONE_MALFORMED_NUMBER" && item.SourceId == 500 && item.Message.Contains(field)), Describe(plan));
+            }
+        });
+
+        test("PhysBone collider unreadable radius rejects the collider with a diagnostic", () =>
+        {
+            string yaml = BaseScene() + PhysBoneCollider().Replace("  radius: 0.12\n", "  radius: wide\n");
+            var plan = AvatarPhysBonePlanner.Compile(yaml, 1);
+            check(plan.Colliders.Count == 0 && !plan.CanBuild, "Malformed collider radius was silently defaulted.");
+            check(plan.Diagnostics.Any(item => item.Code == "PHYSBONE_MALFORMED_NUMBER" && item.SourceId == 600 && item.Message.Contains("radius")), Describe(plan));
+        });
+
+        test("PhysBone absent numeric fields keep their Unity defaults", () =>
+        {
+            string yaml = BaseScene() + PhysBone().Replace("  pull: 0.35\n", "").Replace("  allowPosing: 1\n", "");
+            var plan = AvatarPhysBonePlanner.Compile(yaml, 1);
+            check(plan.CanBuild && plan.Bones.Count == 1, Describe(plan));
+            check(Math.Abs(plan.Bones[0].Pull - 0.2f) < 0.001f && plan.Bones[0].AllowPosing, "Absent fields lost their defaults.");
+        });
+
         test("PhysBone compiler scopes chains to avatar root, rejecting foreign bones", () =>
         {
             string outsideScene = BaseScene() +

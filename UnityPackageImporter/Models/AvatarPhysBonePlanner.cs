@@ -126,12 +126,18 @@ public static class AvatarPhysBonePlanner
             if (avatarRootTransform != 0 && rootTransId != 0 && !Descends(rootTransId, avatarRootTransform))
                 continue;
 
-            int shapeType = ParseInt(Text(body, "shapeType"));
-            float radius = ParseFloat(Text(body, "radius"), 0.05f);
-            float height = ParseFloat(Text(body, "height"), 0.1f);
-            var pos = ParseVector3(Get(body, "position"));
-            var rot = ParseVector4(Get(body, "rotation"));
-            bool insideBounds = ParseInt(Text(body, "insideBounds")) != 0;
+            var numbers = new SourceNumberReader();
+            int shapeType = numbers.Int(body, 0, "shapeType");
+            float radius = numbers.Float(body, 0.05f, "radius");
+            float height = numbers.Float(body, 0.1f, "height");
+            var pos = numbers.Vector3(body, "position");
+            var rot = numbers.Vector4(body, "rotation");
+            bool insideBounds = numbers.Int(body, 0, "insideBounds") != 0;
+            if (numbers.Malformed.Count > 0)
+            {
+                Report("MALFORMED_NUMBER", $"PhysBone collider has unreadable numeric fields ({string.Join(", ", numbers.Malformed)}); the collider was not converted.", compFileId, InitialAppearanceSeverity.Error);
+                continue;
+            }
 
             var colDef = new AvatarPhysBoneColliderDefinition
             {
@@ -157,10 +163,9 @@ public static class AvatarPhysBonePlanner
             token.ThrowIfCancellationRequested();
             var script = Get(body, "m_Script") as YamlMappingNode;
             string guid = Text(script, "guid");
-            string idClass = Text(body, "m_EditorClassIdentifier");
 
-            if (guid.Equals(ModularAvatarBlockerScriptGuid, StringComparison.OrdinalIgnoreCase) ||
-                idClass.Contains("PBBlocker", StringComparison.OrdinalIgnoreCase))
+            if (guid.Equals(ModularAvatarBlockerScriptGuid, StringComparison.OrdinalIgnoreCase) &&
+                ParseLong(Text(script, "fileID")) == AvatarPackageIndex.MonoScriptFileId)
             {
                 long goId = ReferenceNode(Get(body, "m_GameObject"));
                 long transId = gameObjectToTransform.GetValueOrDefault(goId);
@@ -209,19 +214,25 @@ public static class AvatarPhysBonePlanner
                 }
             }
 
-            var endpoint = ParseVector3(Get(body, "endpointPosition"));
-            int multiChildType = ParseInt(Text(body, "multiChildType"));
-            float pull = Math.Clamp(ParseFloat(Text(body, "pull"), 0.2f), 0f, 1f);
-            float spring = Math.Clamp(ParseFloat(Text(body, "spring"), 0.2f), 0f, 1f);
-            float stiffness = Math.Clamp(ParseFloat(Text(body, "stiffness"), 0.2f), 0f, 1f);
-            float gravity = ParseFloat(Text(body, "gravity"), 0f);
-            float gravityFalloff = Math.Clamp(ParseFloat(Text(body, "gravityFalloff"), 0f), 0f, 1f);
-            float immobile = Math.Clamp(ParseFloat(Text(body, "immobile"), 0f), 0f, 1f);
-            float radius = Math.Max(0f, ParseFloat(Text(body, "radius"), 0.02f));
-            bool allowCollision = ParseInt(Text(body, "allowCollision"), 1) != 0;
-            bool allowGrabbing = ParseInt(Text(body, "allowGrabbing"), 1) != 0;
-            bool allowPosing = ParseInt(Text(body, "allowPosing"), 1) != 0;
-            float maxStretch = ParseFloat(Text(body, "maxStretch"), 0f);
+            var numbers = new SourceNumberReader();
+            var endpoint = numbers.Vector3(body, "endpointPosition");
+            int multiChildType = numbers.Int(body, 0, "multiChildType");
+            float pull = Math.Clamp(numbers.Float(body, 0.2f, "pull"), 0f, 1f);
+            float spring = Math.Clamp(numbers.Float(body, 0.2f, "spring"), 0f, 1f);
+            float stiffness = Math.Clamp(numbers.Float(body, 0.2f, "stiffness"), 0f, 1f);
+            float gravity = numbers.Float(body, 0f, "gravity");
+            float gravityFalloff = Math.Clamp(numbers.Float(body, 0f, "gravityFalloff"), 0f, 1f);
+            float immobile = Math.Clamp(numbers.Float(body, 0f, "immobile"), 0f, 1f);
+            float radius = Math.Max(0f, numbers.Float(body, 0.02f, "radius"));
+            bool allowCollision = numbers.Int(body, 1, "allowCollision") != 0;
+            bool allowGrabbing = numbers.Int(body, 1, "allowGrabbing") != 0;
+            bool allowPosing = numbers.Int(body, 1, "allowPosing") != 0;
+            float maxStretch = numbers.Float(body, 0f, "maxStretch");
+            if (numbers.Malformed.Count > 0)
+            {
+                Report("MALFORMED_NUMBER", $"PhysBone has unreadable numeric fields ({string.Join(", ", numbers.Malformed)}); the chain was not converted.", compFileId, InitialAppearanceSeverity.Error);
+                continue;
+            }
 
             var referencedColliders = Sequence(body, "colliders")
                 .Select(ReferenceNode)
@@ -275,33 +286,8 @@ public static class AvatarPhysBonePlanner
         node is YamlMappingNode mapping && Get(mapping, "fileID") is YamlScalarNode scalar &&
         long.TryParse(scalar.Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out long id) ? id : 0;
 
-    private static float ParseFloat(string value, float fallback = 0f) =>
-        float.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out float result) ? result : fallback;
-
-    private static int ParseInt(string value, int fallback = 0) =>
-        int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int result) ? result : fallback;
-
     private static long ParseLong(string value, long fallback = 0) =>
         long.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out long result) ? result : fallback;
-
-    private static UnityPosition ParseVector3(YamlNode? node)
-    {
-        if (node is not YamlMappingNode mapping) return default;
-        float x = ParseFloat(Text(mapping, "x"));
-        float y = ParseFloat(Text(mapping, "y"));
-        float z = ParseFloat(Text(mapping, "z"));
-        return new UnityPosition(x, y, z);
-    }
-
-    private static (float X, float Y, float Z, float W) ParseVector4(YamlNode? node)
-    {
-        if (node is not YamlMappingNode mapping) return (0, 0, 0, 1);
-        float x = ParseFloat(Text(mapping, "x"));
-        float y = ParseFloat(Text(mapping, "y"));
-        float z = ParseFloat(Text(mapping, "z"));
-        float w = ParseFloat(Text(mapping, "w"), 1f);
-        return (x, y, z, w);
-    }
 
     private static long ParseHeaderId(YamlMappingNode rootNode)
     {

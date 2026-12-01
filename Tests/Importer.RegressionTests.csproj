@@ -109,6 +109,7 @@
     <Compile Include="../UnityPackageImporter/Models/AvatarEyeLookSettings.cs" Link="AvatarEyeLookSettings.cs" />
     <Compile Include="../UnityPackageImporter/Models/AvatarConstraintModel.cs" Link="AvatarConstraintModel.cs" />
     <Compile Include="../UnityPackageImporter/Models/AvatarConstraintPlanner.cs" Link="AvatarConstraintPlanner.cs" />
+    <Compile Include="../UnityPackageImporter/Models/SourceNumberReader.cs" Link="SourceNumberReader.cs" />
     <Compile Include="../UnityPackageImporter/Models/AvatarBehaviorModel.cs" Link="AvatarBehaviorModel.cs" />
     <Compile Include="../UnityPackageImporter/Models/AvatarBehaviorPlanner.cs" Link="AvatarBehaviorPlanner.cs" />
     <Compile Include="../UnityPackageImporter/Models/AvatarComponentCoverage.cs" Link="AvatarComponentCoverage.cs" />

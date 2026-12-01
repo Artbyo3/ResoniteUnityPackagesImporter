@@ -814,13 +814,50 @@ Transform:
 --- !u!114 &95
 MonoBehaviour:
   m_GameObject: {fileID: 15}
-  m_EditorClassIdentifier: VRCHeadChop
+  m_Script: {fileID: -1888410255, guid: 67cc4cb7839cd3741b63733d5adf0442, type: 3}
+  m_EditorClassIdentifier:
   targetBones:
     - {fileID: 15}
 ";
             var plan = AvatarBehaviorPlanner.Compile(yaml, 1);
             check(plan.CanBuild, "VRCHeadChop plan failed to build.");
             check(plan.VisibleInFirstPersonObjectIds.Contains(15), "Expected HeadBone (15) in VisibleInFirstPersonObjectIds.");
+        });
+
+        test("Components named like behaviors without their script identity compile nothing", () =>
+        {
+            string yaml = @"--- !u!1 &1
+GameObject:
+  m_Name: AvatarRoot
+--- !u!4 &2
+Transform:
+  m_GameObject: {fileID: 1}
+  m_Father: {fileID: 0}
+--- !u!1 &15
+GameObject:
+  m_Name: MoveTo WorldFixed WorldScale HeadChop
+--- !u!4 &25
+Transform:
+  m_GameObject: {fileID: 15}
+  m_Father: {fileID: 2}
+--- !u!114 &95
+MonoBehaviour:
+  m_GameObject: {fileID: 15}
+  m_Script: {fileID: 11500000, guid: 0123456789abcdef0123456789abcdef, type: 3}
+  m_Name: ModularAvatarMoveTo ModularAvatarWorldFixedObject ModularAvatarWorldScaleObject
+  m_EditorClassIdentifier: VRCHeadChop
+  targetBones:
+    - {fileID: 15}
+--- !u!114 &96
+MonoBehaviour:
+  m_GameObject: {fileID: 15}
+  m_Script: {fileID: 1, guid: " + AvatarPackageIndex.WorldFixedObjectScriptGuid + @", type: 3}
+  m_EditorClassIdentifier:
+";
+            var plan = AvatarBehaviorPlanner.Compile(yaml, 1);
+            check(plan.MoveToBindings.Count == 0 && plan.WorldFixedBindings.Count == 0 && plan.WorldScaleBindings.Count == 0,
+                "A misleading component name enabled a Modular Avatar behavior.");
+            check(!plan.VisibleInFirstPersonObjectIds.Contains(15), "A misleading class identifier enabled VRCHeadChop.");
         });
     }
 }

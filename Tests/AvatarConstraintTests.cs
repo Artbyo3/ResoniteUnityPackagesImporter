@@ -76,16 +76,77 @@ internal static class AvatarConstraintTests
             "  - sourceTransform: {fileID: " + srcTransId + "}\n" +
             "    weight: 1\n";
 
-        string VrcConstraint(long compId = 600, long goId = 2, string className = "VRCParentConstraint", long srcTransId = 103) =>
+        long VrcScriptFileId(string className) => className switch
+        {
+            "VRCParentConstraint" => AvatarConstraintPlanner.VrcParentConstraintScriptFileId,
+            "VRCPositionConstraint" => AvatarConstraintPlanner.VrcPositionConstraintScriptFileId,
+            "VRCRotationConstraint" => AvatarConstraintPlanner.VrcRotationConstraintScriptFileId,
+            "VRCScaleConstraint" => AvatarConstraintPlanner.VrcScaleConstraintScriptFileId,
+            "VRCAimConstraint" => AvatarConstraintPlanner.VrcAimConstraintScriptFileId,
+            "VRCLookAtConstraint" => AvatarConstraintPlanner.VrcLookAtConstraintScriptFileId,
+            _ => throw new ArgumentException(className)
+        };
+
+        string VrcConstraint(long compId = 600, long goId = 2, string className = "VRCParentConstraint", long srcTransId = 103,
+            string? scriptFileId = null, string scriptGuid = AvatarConstraintPlanner.VrcConstraintScriptGuid, string? classIdentifier = null) =>
             "--- !u!114 &" + compId + "\nMonoBehaviour:\n" +
             "  m_GameObject: {fileID: " + goId + "}\n" +
-            "  m_Script: {fileID: 11500000, guid: " + AvatarConstraintPlanner.VrcConstraintScriptGuid + ", type: 3}\n" +
-            "  m_Name: \n  m_EditorClassIdentifier: " + className + "\n" +
+            "  m_Script: {fileID: " + (scriptFileId ?? VrcScriptFileId(className).ToString(System.Globalization.CultureInfo.InvariantCulture)) + ", guid: " + scriptGuid + ", type: 3}\n" +
+            "  m_Name: \n  m_EditorClassIdentifier: " + (classIdentifier ?? className) + "\n" +
             "  IsActive: 1\n" +
             "  Weight: 1\n" +
             "  Sources:\n" +
             "  - SourceTransform: {fileID: " + srcTransId + "}\n" +
             "    Weight: 1\n";
+
+        test("VRC constraint type comes from its script fileID, not its class text", () =>
+        {
+            string yaml = BaseScene() +
+                VrcConstraint(compId: 620, goId: 2, className: "VRCPositionConstraint", classIdentifier: "VRCParentConstraint VRCRotationConstraint");
+            var plan = AvatarConstraintPlanner.Compile(yaml, 1);
+            check(plan.CanBuild, Describe(plan));
+            check(plan.Constraints.Count == 1 && plan.Constraints[0].Type == AvatarConstraintType.Position,
+                "Constraint type must follow the Position script identity.");
+        });
+
+        test("A MonoBehaviour named like a VRC constraint with another script is not a constraint", () =>
+        {
+            string yaml = BaseScene() +
+                VrcConstraint(compId: 621, goId: 2, scriptFileId: "11500000", scriptGuid: "0123456789abcdef0123456789abcdef", classIdentifier: "VRCParentConstraint");
+            var plan = AvatarConstraintPlanner.Compile(yaml, 1);
+            check(plan.Constraints.Count == 0, "A misleading class name enabled a constraint.");
+        });
+
+        test("Unknown or unreadable VRC constraint script fileIDs are reported, not guessed", () =>
+        {
+            string unknown = BaseScene() + VrcConstraint(compId: 622, goId: 2, scriptFileId: "11500000");
+            var unknownPlan = AvatarConstraintPlanner.Compile(unknown, 1);
+            check(unknownPlan.Constraints.Count == 0, "An unknown constraint script was guessed from its class text.");
+            check(unknownPlan.Diagnostics.Any(item => item.Code == "CONSTRAINT_UNKNOWN_SCRIPT" && item.SourceId == 622), Describe(unknownPlan));
+
+            string malformed = BaseScene() + VrcConstraint(compId: 623, goId: 2, scriptFileId: "not-a-number");
+            var malformedPlan = AvatarConstraintPlanner.Compile(malformed, 1);
+            check(malformedPlan.Constraints.Count == 0 && !malformedPlan.CanBuild, Describe(malformedPlan));
+            check(malformedPlan.Diagnostics.Any(item => item.Code == "CONSTRAINT_MALFORMED_SCRIPT" && item.SourceId == 623), Describe(malformedPlan));
+        });
+
+        test("Constraint unreadable float, int and vector fields reject the constraint with a diagnostic", () =>
+        {
+            foreach (var (fixture, from, to, field) in new[]
+            {
+                (UnityRotationConstraint(), "  m_Weight: 0.85\n", "  m_Weight: heavy\n", "m_Weight"),
+                (UnityRotationConstraint(), "  m_AffectRotationY: 1\n", "  m_AffectRotationY: true\n", "m_AffectRotationY"),
+                (UnityRotationConstraint(), "    weight: 1\n", "    weight: 1e999\n", "weight"),
+                (UnityRotationConstraint() + "  m_RotationOffsets: {x: 0, y: 0, z: q, w: 1}\n", "", "", "m_RotationOffsets.z")
+            })
+            {
+                string yaml = BaseScene() + (from.Length == 0 ? fixture : fixture.Replace(from, to));
+                check(from.Length == 0 || yaml.Contains(to), "Fixture did not contain " + from.Trim());
+                var plan = AvatarConstraintPlanner.Compile(yaml, 1);
+                check(plan.Constraints.Count == 0 && !plan.CanBuild, "Malformed " + field + " was silently defaulted.");
+                check(plan.Diagnostics.Any(item => item.Code == "CONSTRAINT_MALFORMED_NUMBER" && item.SourceId == 500 && item.Message.Contains(field)), Describe(plan));
+            }
+        });
 
         test("Unity RotationConstraint compiles with exact weights and sources", () =>
         {

@@ -240,7 +240,7 @@ internal static class AvatarBehaviorPlanner
             long ownerGo = ParseFileId(Get(body, "m_GameObject"));
             if (!IsOwnedGameObject(ownerGo)) continue;
 
-            string idClass = Text(body, "m_EditorClassIdentifier") + " " + Text(body, "m_Name");
+            if (ParseFileId(script) != AvatarPackageIndex.MonoScriptFileId) continue;
             if (guid.Equals(AvatarPackageIndex.MeshSettingsScriptGuid, StringComparison.OrdinalIgnoreCase))
             {
                 CompileMeshSettings(mbFileId, body, ownerGo, gameObjectToTransform, transformParents, skinnedMeshRenderers, meshSettingsBindings);
@@ -254,18 +254,15 @@ internal static class AvatarBehaviorPlanner
                 if (!visibleInFirstPersonObjectIds.Contains(ownerGo))
                     visibleInFirstPersonObjectIds.Add(ownerGo);
             }
-            else if (guid.Equals(AvatarPackageIndex.MoveToScriptGuid, StringComparison.OrdinalIgnoreCase) ||
-                     idClass.Contains("MoveTo", StringComparison.OrdinalIgnoreCase))
+            else if (guid.Equals(AvatarPackageIndex.MoveToScriptGuid, StringComparison.OrdinalIgnoreCase))
             {
                 CompileMoveTo(mbFileId, body, ownerGo, IsOwnedGameObject, moveToBindings, Report);
             }
-            else if (guid.Equals(AvatarPackageIndex.WorldFixedObjectScriptGuid, StringComparison.OrdinalIgnoreCase) ||
-                     idClass.Contains("WorldFixed", StringComparison.OrdinalIgnoreCase))
+            else if (guid.Equals(AvatarPackageIndex.WorldFixedObjectScriptGuid, StringComparison.OrdinalIgnoreCase))
             {
                 worldFixedBindings.Add(new(mbFileId, ownerGo));
             }
-            else if (guid.Equals(AvatarPackageIndex.WorldScaleObjectScriptGuid, StringComparison.OrdinalIgnoreCase) ||
-                     idClass.Contains("WorldScale", StringComparison.OrdinalIgnoreCase))
+            else if (guid.Equals(AvatarPackageIndex.WorldScaleObjectScriptGuid, StringComparison.OrdinalIgnoreCase))
             {
                 worldScaleBindings.Add(new(mbFileId, ownerGo));
             }
@@ -278,9 +275,9 @@ internal static class AvatarBehaviorPlanner
             long ownerGo = ParseFileId(Get(body, "m_GameObject"));
             if (!IsOwnedGameObject(ownerGo)) continue;
 
-            string idClass = Text(body, "m_EditorClassIdentifier") + " " + Text(body, "m_Name");
-            if (idClass.Contains("VRCHeadChop", StringComparison.OrdinalIgnoreCase) ||
-                idClass.Contains("HeadChop", StringComparison.OrdinalIgnoreCase))
+            var script = Get(body, "m_Script") as YamlMappingNode;
+            if (Text(script, "guid").Equals(AvatarPackageIndex.VrcAvatarDescriptorScriptGuid, StringComparison.OrdinalIgnoreCase) &&
+                ParseFileId(script) == AvatarPackageIndex.VrcHeadChopScriptFileId)
             {
                 CompileVrcHeadChop(mbFileId, body, ownerGo, IsOwnedGameObject, visibleInFirstPersonObjectIds);
             }

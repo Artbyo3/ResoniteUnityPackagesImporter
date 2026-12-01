@@ -21,6 +21,32 @@ public static class AvatarConstraintPlanner
     public const int UnityScaleConstraintClassId = 894565638;
 
     public const string VrcConstraintScriptGuid = "e7401dbab6930064d96a7d0e140d7c71";
+    public const long VrcParentConstraintScriptFileId = 575728033;
+    public const long VrcPositionConstraintScriptFileId = 1116338486;
+    public const long VrcRotationConstraintScriptFileId = 1788371120;
+    public const long VrcScaleConstraintScriptFileId = 41250163;
+    public const long VrcAimConstraintScriptFileId = -926596935;
+    public const long VrcLookAtConstraintScriptFileId = -372946275;
+
+    private static readonly Dictionary<long, AvatarConstraintType> VrcConstraintTypes = new()
+    {
+        [VrcParentConstraintScriptFileId] = AvatarConstraintType.Parent,
+        [VrcPositionConstraintScriptFileId] = AvatarConstraintType.Position,
+        [VrcRotationConstraintScriptFileId] = AvatarConstraintType.Rotation,
+        [VrcScaleConstraintScriptFileId] = AvatarConstraintType.Scale,
+        [VrcAimConstraintScriptFileId] = AvatarConstraintType.Aim,
+        [VrcLookAtConstraintScriptFileId] = AvatarConstraintType.LookAt
+    };
+
+    private static readonly Dictionary<int, AvatarConstraintType> UnityConstraintTypes = new()
+    {
+        [UnityRotationConstraintClassId] = AvatarConstraintType.Rotation,
+        [UnityPositionConstraintClassId] = AvatarConstraintType.Position,
+        [UnityParentConstraintClassId] = AvatarConstraintType.Parent,
+        [UnityLookAtConstraintClassId] = AvatarConstraintType.LookAt,
+        [UnityAimConstraintClassId] = AvatarConstraintType.Aim,
+        [UnityScaleConstraintClassId] = AvatarConstraintType.Scale
+    };
 
     public static AvatarConstraintPlan Compile(string yaml, long avatarRootId, CancellationToken token = default)
     {
@@ -52,7 +78,7 @@ public static class AvatarConstraintPlanner
         var gameObjectToTransform = new Dictionary<long, long>();
         var transformToGameObject = new Dictionary<long, long>();
         var transformParents = new Dictionary<long, long>();
-        var rawComponents = new List<(long FileId, int ClassId, string TagName, YamlMappingNode Body)>();
+        var rawComponents = new List<(long FileId, int ClassId, YamlMappingNode Body)>();
 
         foreach (var doc in stream.Documents)
         {
@@ -64,7 +90,6 @@ public static class AvatarConstraintPlanner
             long fileId = ParseHeaderId(rootNode);
             string tag = rootNode.Tag.Value ?? "";
             int classId = ParseClassId(tag);
-            string tagName = entry.Key is YamlScalarNode s ? (s.Value ?? "") : "";
 
             if (classId == 1)
             {
@@ -81,7 +106,7 @@ public static class AvatarConstraintPlanner
             }
             else
             {
-                rawComponents.Add((fileId, classId, tagName, body));
+                rawComponents.Add((fileId, classId, body));
             }
         }
 
@@ -102,43 +127,25 @@ public static class AvatarConstraintPlanner
         var constraints = new List<AvatarConstraintDefinition>();
         var targetToSources = new Dictionary<long, List<long>>();
 
-        foreach (var (fileId, classId, tagName, body) in rawComponents)
+        foreach (var (fileId, classId, body) in rawComponents)
         {
             token.ThrowIfCancellationRequested();
             AvatarConstraintType? constraintType = null;
 
-            if (classId == UnityRotationConstraintClassId || tagName.Equals("RotationConstraint", StringComparison.OrdinalIgnoreCase))
-                constraintType = AvatarConstraintType.Rotation;
-            else if (classId == UnityPositionConstraintClassId || tagName.Equals("PositionConstraint", StringComparison.OrdinalIgnoreCase))
-                constraintType = AvatarConstraintType.Position;
-            else if (classId == UnityParentConstraintClassId || tagName.Equals("ParentConstraint", StringComparison.OrdinalIgnoreCase))
-                constraintType = AvatarConstraintType.Parent;
-            else if (classId == UnityLookAtConstraintClassId || tagName.Equals("LookAtConstraint", StringComparison.OrdinalIgnoreCase))
-                constraintType = AvatarConstraintType.LookAt;
-            else if (classId == UnityAimConstraintClassId || tagName.Equals("AimConstraint", StringComparison.OrdinalIgnoreCase))
-                constraintType = AvatarConstraintType.Aim;
-            else if (classId == UnityScaleConstraintClassId || tagName.Equals("ScaleConstraint", StringComparison.OrdinalIgnoreCase))
-                constraintType = AvatarConstraintType.Scale;
+            if (UnityConstraintTypes.TryGetValue(classId, out var unityType))
+                constraintType = unityType;
             else if (classId == 114)
             {
                 var script = Get(body, "m_Script") as YamlMappingNode;
-                string guid = Text(script, "guid");
-                string idClass = Text(body, "m_EditorClassIdentifier");
-
-                if (guid.Equals(VrcConstraintScriptGuid, StringComparison.OrdinalIgnoreCase) || idClass.StartsWith("VRC", StringComparison.OrdinalIgnoreCase))
+                if (Text(script, "guid").Equals(VrcConstraintScriptGuid, StringComparison.OrdinalIgnoreCase))
                 {
-                    if (idClass.Contains("ParentConstraint", StringComparison.OrdinalIgnoreCase))
-                        constraintType = AvatarConstraintType.Parent;
-                    else if (idClass.Contains("PositionConstraint", StringComparison.OrdinalIgnoreCase))
-                        constraintType = AvatarConstraintType.Position;
-                    else if (idClass.Contains("RotationConstraint", StringComparison.OrdinalIgnoreCase))
-                        constraintType = AvatarConstraintType.Rotation;
-                    else if (idClass.Contains("LookAtConstraint", StringComparison.OrdinalIgnoreCase))
-                        constraintType = AvatarConstraintType.LookAt;
-                    else if (idClass.Contains("AimConstraint", StringComparison.OrdinalIgnoreCase))
-                        constraintType = AvatarConstraintType.Aim;
-                    else if (idClass.Contains("ScaleConstraint", StringComparison.OrdinalIgnoreCase))
-                        constraintType = AvatarConstraintType.Scale;
+                    string scriptFileId = Text(script, "fileID");
+                    if (!long.TryParse(scriptFileId, NumberStyles.Integer, CultureInfo.InvariantCulture, out long scriptId))
+                        Report("MALFORMED_SCRIPT", $"VRChat constraint script reference has an unreadable fileID '{scriptFileId}'.", fileId, InitialAppearanceSeverity.Error);
+                    else if (VrcConstraintTypes.TryGetValue(scriptId, out var vrcType))
+                        constraintType = vrcType;
+                    else
+                        Report("UNKNOWN_SCRIPT", $"VRChat constraint assembly script fileID {scriptId} is not a known constraint type.", fileId);
                 }
             }
 
@@ -152,13 +159,14 @@ public static class AvatarConstraintPlanner
                 continue;
 
 
+            var numbers = new SourceNumberReader();
             var sources = new List<AvatarConstraintSource>();
             var sourcesSeq = Sequence(body, "m_Sources").Concat(Sequence(body, "Sources"));
             foreach (var item in sourcesSeq)
             {
                 if (item is not YamlMappingNode srcMap) continue;
                 long srcTrans = ReferenceNode(Get(srcMap, "sourceTransform")) | ReferenceNode(Get(srcMap, "SourceTransform"));
-                float srcWeight = ParseFloat(Text(srcMap, "weight") != "" ? Text(srcMap, "weight") : Text(srcMap, "Weight"), 1.0f);
+                float srcWeight = numbers.Float(srcMap, 1.0f, "weight", "Weight");
                 if (srcTrans != 0)
                 {
 
@@ -184,19 +192,25 @@ public static class AvatarConstraintPlanner
                 continue;
             }
 
-            bool isActive = ParseInt(Text(body, "m_IsContraintActive") != "" ? Text(body, "m_IsContraintActive") : Text(body, "IsActive"), 1) != 0;
-            float weight = Math.Clamp(ParseFloat(Text(body, "m_Weight") != "" ? Text(body, "m_Weight") : Text(body, "Weight"), 1.0f), 0f, 1f);
+            bool isActive = numbers.Int(body, 1, "m_IsContraintActive", "IsActive") != 0;
+            float weight = Math.Clamp(numbers.Float(body, 1.0f, "m_Weight", "Weight"), 0f, 1f);
 
-            var posOffset = ParseVector3(Get(body, "m_TranslationOffsets") ?? Get(body, "PositionOffset"));
-            var rotOffset = ParseVector4(Get(body, "m_RotationOffsets") ?? Get(body, "RotationOffset"));
+            var posOffset = numbers.Vector3(body, "m_TranslationOffsets", "PositionOffset");
+            var rotOffset = numbers.Vector4(body, "m_RotationOffsets", "RotationOffset");
 
-            bool affX = ParseInt(Text(body, "m_AffectTranslationX") != "" ? Text(body, "m_AffectTranslationX") : Text(body, "AffectTranslationX"), 1) != 0;
-            bool affY = ParseInt(Text(body, "m_AffectTranslationY") != "" ? Text(body, "m_AffectTranslationY") : Text(body, "AffectTranslationY"), 1) != 0;
-            bool affZ = ParseInt(Text(body, "m_AffectTranslationZ") != "" ? Text(body, "m_AffectTranslationZ") : Text(body, "AffectTranslationZ"), 1) != 0;
+            bool affX = numbers.Int(body, 1, "m_AffectTranslationX", "AffectTranslationX") != 0;
+            bool affY = numbers.Int(body, 1, "m_AffectTranslationY", "AffectTranslationY") != 0;
+            bool affZ = numbers.Int(body, 1, "m_AffectTranslationZ", "AffectTranslationZ") != 0;
 
-            bool rotX = ParseInt(Text(body, "m_AffectRotationX") != "" ? Text(body, "m_AffectRotationX") : Text(body, "AffectRotationX"), 1) != 0;
-            bool rotY = ParseInt(Text(body, "m_AffectRotationY") != "" ? Text(body, "m_AffectRotationY") : Text(body, "AffectRotationY"), 1) != 0;
-            bool rotZ = ParseInt(Text(body, "m_AffectRotationZ") != "" ? Text(body, "m_AffectRotationZ") : Text(body, "AffectRotationZ"), 1) != 0;
+            bool rotX = numbers.Int(body, 1, "m_AffectRotationX", "AffectRotationX") != 0;
+            bool rotY = numbers.Int(body, 1, "m_AffectRotationY", "AffectRotationY") != 0;
+            bool rotZ = numbers.Int(body, 1, "m_AffectRotationZ", "AffectRotationZ") != 0;
+
+            if (numbers.Malformed.Count > 0)
+            {
+                Report("MALFORMED_NUMBER", $"Constraint has unreadable numeric fields ({string.Join(", ", numbers.Malformed)}); it was not converted.", fileId, InitialAppearanceSeverity.Error);
+                continue;
+            }
 
             var def = new AvatarConstraintDefinition
             {
@@ -255,31 +269,6 @@ public static class AvatarConstraintPlanner
     private static long ReferenceNode(YamlNode? node) =>
         node is YamlMappingNode mapping && Get(mapping, "fileID") is YamlScalarNode scalar &&
         long.TryParse(scalar.Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out long id) ? id : 0;
-
-    private static float ParseFloat(string value, float fallback = 0f) =>
-        float.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out float result) ? result : fallback;
-
-    private static int ParseInt(string value, int fallback = 0) =>
-        int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int result) ? result : fallback;
-
-    private static UnityPosition ParseVector3(YamlNode? node)
-    {
-        if (node is not YamlMappingNode mapping) return default;
-        float x = ParseFloat(Text(mapping, "x"));
-        float y = ParseFloat(Text(mapping, "y"));
-        float z = ParseFloat(Text(mapping, "z"));
-        return new UnityPosition(x, y, z);
-    }
-
-    private static (float X, float Y, float Z, float W) ParseVector4(YamlNode? node)
-    {
-        if (node is not YamlMappingNode mapping) return (0, 0, 0, 1);
-        float x = ParseFloat(Text(mapping, "x"));
-        float y = ParseFloat(Text(mapping, "y"));
-        float z = ParseFloat(Text(mapping, "z"));
-        float w = ParseFloat(Text(mapping, "w"), 1f);
-        return (x, y, z, w);
-    }
 
     private static long ParseHeaderId(YamlMappingNode rootNode)
     {

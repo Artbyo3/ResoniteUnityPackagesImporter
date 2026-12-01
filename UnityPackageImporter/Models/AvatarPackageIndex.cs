@@ -168,6 +168,8 @@ public static class AvatarPackageIndex
 
     public const long VrcAvatarDescriptorScriptFileId = 542108242;
     public const string VrcAvatarDescriptorScriptGuid = "67cc4cb7839cd3741b63733d5adf0442";
+    public const long VrcHeadChopScriptFileId = -1888410255;
+    public const long MonoScriptFileId = 11500000;
 
     public const string MergeArmatureScriptGuid = "2df373bf91cf30b4bbd495e11cb1a2ec";
     public const string OutfitRootScriptGuid = "1895bf16884f4064f8e9550e7493c205";
