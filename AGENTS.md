@@ -1,6 +1,6 @@
 # RESONITE UNITY PACKAGES IMPORTER — AGENT GUIDELINES
 
-ResoniteModLoader mod (C#, .NET 10) that imports `.unitypackage` files into Resonite.
+ResoniteModLoader mod (C#, .NET 11) that imports `.unitypackage` files into Resonite.
 
 ## Start here
 - The repository is the handoff; no previous chat or agent summary is needed. Read `docs/WORKING_STATE.md`, then check the live branch, HEAD, `git status`, the referenced code, and the tests before acting.
