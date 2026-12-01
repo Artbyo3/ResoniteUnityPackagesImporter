@@ -23,6 +23,24 @@ if (args.Length == 1 && args[0] == "--sample-model-report")
     Console.Write(ImportFailureReport.Build(AnonymousReportDiagnosticsTests.Sample(), new ReportSanitizer()));
     return 0;
 }
+if (args.Length > 0)
+{
+    Console.Error.WriteLine("Unknown command or wrong argument count: " + string.Join(" ", args));
+    Console.Error.WriteLine("""
+        Usage (no arguments runs the full regression suite):
+          --appearance-replay <capsule.json>
+          --animation-clips <fileID> <.anim files...>
+          --engine-api <assembly path>
+          --packages <input directory> <output directory>
+          --dump-type <assembly path> <type name>
+          --ui-bundle <built dll> <templates directory>
+          --serialized-skin <built dll> <Resonite directory> [mesh assets...]
+          --component-coverage <coverage.json>
+          --sample-import-report
+          --sample-model-report
+        """);
+    return 2;
+}
 
 var tests = new List<(string Name, Action Run)>();
 void Test(string name, Action run) => tests.Add((name, run));

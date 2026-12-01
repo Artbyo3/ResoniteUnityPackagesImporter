@@ -48,8 +48,6 @@ Use these; do not search for alternatives. Rename or change one only together wi
 | Install to Resonite | `scripts/Install-Mod.ps1` (Resonite closed, then fully restart it) | owner |
 | Station demo | `python scripts/RunStationDemo.py [--port <port>]` | owner |
 
-A wrong or misspelled audit argument currently falls through to the full test run and exits 0: check the audit's own PASS lines, not the exit code.
-
 ## Execution flow
 - Batch related fixes -> Test, Build, applicable audits -> owner installs -> one consolidated owner live test -> adjustments -> owner approves -> ship (one PR).
 - Do not ask for an import, restart, or install after each small fix. Keep working through the known backlog, adding faithful regressions and recording native verification gaps.

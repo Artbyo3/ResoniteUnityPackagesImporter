@@ -4,7 +4,34 @@ Local work on 2026-10-24, based on master a93144b. This ledger is not a release
 announcement or a claim of complete avatar compatibility. No changes in this
 ledger have been confirmed by a live Resonite import.
 
-## Disabled action diagnosis and observability (2026-10-26)
+## Source identity and malformed-value audit fixes (2026-12-01)
+
+Closes the 2026-11-20 audit findings #50, #51, #52, #53 and #97 in the planners.
+VRChat constraint types are now chosen from the constraint assembly script
+fileID (Unity's MD4 class hash, checked against the three IDs already verified
+in code). The old check read the type from `m_EditorClassIdentifier`, which is
+empty in real packages, so real VRC constraints never received a type. A package
+scan of 105 local packages found VRCHeadChop with script fileID `-1888410255`
+and an empty class identifier, so the old name match also never compiled a real
+HeadChop. Modular Avatar MoveTo, World Fixed, World Scale and PB Blocker require
+GUID plus the MonoScript fileID 11500000; name text no longer enables them.
+Unknown constraint script IDs warn and unreadable ones are errors.
+
+PhysBone, PhysBone collider and constraint numeric fields go through one reader:
+an absent field keeps its Unity default, a present unreadable or non-finite
+value rejects that component with a `MALFORMED_NUMBER` error. The MA wardrobe
+reports VRCFury managed-reference diagnostics instead of a catch-all returning
+false. Unknown test-runner arguments now print usage and exit 2.
+
+Evidence from the newest loaded-build log (2026-11-21, build `89B37964`): 4,624
+prefab overrides of `m_Bones.Array.data[N]` on model-backed skinned renderers
+fail with "No compatible object reference", plus `m_RootBone`, `m_ProbeAnchor`
+and `m_DirtyAABB` overrides. Model renderers reached through an FBX prefab
+instance never rebind bones from overrides, so a scene that retargets a model
+mesh to other bones keeps the model's own bones. The fix needs engine-side bone
+rebinding and a package that reproduces it; the local scan found only Shinano,
+whose 930 bone overrides all set null. Not fixed; recorded as open work.
+
 
 The newest retained native gate file from installed `5DE646C0` confirms the graph
 repair executed for S1N: 729 objects, 140 Transform identities, native Ready and
