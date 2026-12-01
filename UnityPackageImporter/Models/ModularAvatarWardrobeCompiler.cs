@@ -121,31 +121,30 @@ public static partial class ModularAvatarInitialAppearance
         if (menuItems.Count == 0 || reactive.Count == 0)
             return Result();
 
-        static bool IsPureVrcFuryArmatureLink(YamlMappingNode body)
+        bool IsPureVrcFuryArmatureLink(Document component)
         {
-            try
+            var graph = VrcFuryManagedReferenceGraph.Read(component.Body);
+            if (!graph.IsValid)
             {
-                var graph = VrcFuryManagedReferenceGraph.Read(body);
-                if (graph.IsValid && graph.ReachableFeatures.Count > 0)
-                {
-                    foreach (var entry in graph.ReachableFeatures)
-                    {
-                        if (Get(entry, "type") is YamlMappingNode type &&
-                            Get(type, "class") is YamlScalarNode cls &&
-                            cls.Value == "ArmatureLink")
-                        {
-                            continue;
-                        }
-                        return false;
-                    }
-                    return true;
-                }
-                return Get(body, "propBone") != null || Get(body, "linkTo") != null;
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
+                foreach (var (code, message) in graph.Diagnostics)
+                    Report(code, message, component.Id);
                 return false;
             }
+            if (graph.ReachableFeatures.Count > 0)
+            {
+                foreach (var entry in graph.ReachableFeatures)
+                {
+                    if (Get(entry, "type") is YamlMappingNode type &&
+                        Get(type, "class") is YamlScalarNode cls &&
+                        cls.Value == "ArmatureLink")
+                    {
+                        continue;
+                    }
+                    return false;
+                }
+                return true;
+            }
+            return Get(component.Body, "propBone") != null || Get(component.Body, "linkTo") != null;
         }
 
         if (!context.ExternalAnimationAndParameterContextVerifiedAbsent && !context.AllowMixedFrameworks)
@@ -160,7 +159,7 @@ public static partial class ModularAvatarInitialAppearance
                 script.Equals(AvatarPackageIndex.BlendshapeSyncScriptGuid, StringComparison.OrdinalIgnoreCase) ||
                 script.Equals(AvatarPhysBonePlanner.ModularAvatarBlockerScriptGuid, StringComparison.OrdinalIgnoreCase) ||
                 script.Equals(AvatarPackageIndex.VrcFuryArmatureLinkScriptGuid, StringComparison.OrdinalIgnoreCase) ||
-                (AvatarPackageIndex.RecognizedVrcFuryScriptGuids.Contains(script) && IsPureVrcFuryArmatureLink(component.Body)));
+                (AvatarPackageIndex.RecognizedVrcFuryScriptGuids.Contains(script) && IsPureVrcFuryArmatureLink(component)));
             bool supportedMa = scriptFileId == 11500000 && maMenuOrReactiveGuids.Contains(script);
             bool descriptor = scriptFileId == AvatarPackageIndex.VrcAvatarDescriptorScriptFileId &&
                 script.Equals(AvatarPackageIndex.VrcAvatarDescriptorScriptGuid, StringComparison.OrdinalIgnoreCase);

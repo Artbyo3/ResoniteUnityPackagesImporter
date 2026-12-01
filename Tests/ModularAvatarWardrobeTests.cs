@@ -269,6 +269,17 @@ internal static class ModularAvatarWardrobeTests
             check(floatDecl.Type == AvatarParameterType.Float, "Shared parameter must declare Float");
         });
 
+        test("MA wardrobe reports a malformed VRCFury reference table instead of swallowing it", () =>
+        {
+            string malformedFury =
+                "--- !u!114 &701\nMonoBehaviour:\n  m_GameObject: {fileID: 2}\n  m_Script: {fileID: 11500000, guid: " + AvatarPackageIndex.VrcFuryScriptGuid + "}\n" +
+                "  config:\n    features: [{rid: 101}]\n  references: 7\n";
+            string yaml = SimpleScene(reactiveComponents: "502,701", extraObjects: ObjectToggle() + malformedFury);
+            var plan = ModularAvatarInitialAppearance.CompileWardrobe(yaml, Context());
+            check(!plan.CanBuild, "Malformed VRCFury references were accepted.");
+            check(plan.Diagnostics.Any(item => item.Code == "MA_WARDROBE_VRCFURY_INVALID_REFERENCE_TABLE" && item.SourceId == 701), Describe(plan));
+        });
+
         test("MA wardrobe permits coexisting VRCFury ArmatureLink structural component", () =>
         {
 
