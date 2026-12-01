@@ -29,24 +29,27 @@ VRCFury reference diagnostics (#53); unknown test-runner arguments exit 2 (#51).
   clips entering the static appearance compiler; see
   [action diagnostics](IMPORT_ACTION_DIAGNOSTICS.md). The next native report must
   carry a replay locator or an explicit capture failure.
-- Build blocked since Resonite moved to .NET 11 (FrooxEngine.dll 2026-12-01,
-  Elements.Core.dll 2026-11-27 reference System.Runtime 11.0). The Build command
-  fails with CS1705; this machine has SDKs 9.0 and 10.0 only. Retargeting needs
-  the .NET 11 SDK and an owner decision; the installed `89B37964` was built for
-  net10.0 and has not been loaded on the new runtime.
+- Owner install and live test of the .NET 11 build (`chore/dotnet11`, merged
+  here). Resonite 2026.11.30.1384 references System.Runtime 11.0, so all
+  projects target net11.0 (SDK 11.0.100). Engine API behavior on 2026.11.30 is
+  unverified; `EngineCompatibilityCheck.LastVerifiedResoniteVersion` and
+  docs/ENGINE_COMPATIBILITY.md stay unchanged until a live import confirms it.
 - Prefab overrides of `m_Bones` on model-backed skinned renderers are rejected
   (4,624 in the 2026-11-21 log) and model renderers never rebind bones from
   overrides. Needs engine-side rebinding and a reproducing package; see ledger.
 - Runtime wing/tail playback is unimplemented and stays a visible limitation.
 
-## Latest automated validation (2026-12-01, identity and malformed-value fixes)
+## Latest automated validation (2026-12-01, .NET 11 retarget merged)
 
-- Test: 1485/1485. Python: 28/28. Docs-site: 94/95; the failure is pre-existing
-  since the 89B37964 install record: `test_local_stage` requires this file to
-  keep the older install hash that the docs-site local snapshot still shows.
+- Build: 0 errors, 79 warnings (same count as the net10.0 baseline). Release DLL
+  SHA-256 `E22C2467F6CC9150E93770E59AB9511AF866523A29A1116EEECD888B73A8A6F2` (not installed).
+- Test: 1485/1485. UI bundle audit: 3/3 PASS. Python: 28/28.
+- Docs-site: 94/95; the failure is pre-existing since the 89B37964 install record:
+  `test_local_stage` requires this file to keep the older install hash that the
+  docs-site local snapshot still shows.
+- `chore/dotnet11` alone on master: Build 0 errors, 76 warnings; Test 813/813;
+  UI bundle audit 3/3; Python and docs-site OK.
 - Wrong runner argument (`--ui-bundel x y`): exit 2 with usage.
-- Build and UI bundle audit not run: Build fails with CS1705 against the
-  .NET 11 Resonite assemblies (environment, not these changes).
 - Not run (engine-bound): ModelUnits, Textures, `--serialized-skin`,
   `--engine-api`/`--dump-type`, RunStationDemo.py, Install-Mod.ps1, in-game checks.
 
