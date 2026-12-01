@@ -6,7 +6,7 @@ An experimental [ResoniteModLoader](https://github.com/resonite-modding-group/Re
 
 ---
 
-Version: **0.0.6**. See the [changelog](CHANGELOG.md).
+Version: **0.0.7**. See the [changelog](CHANGELOG.md).
 
 [Download the latest ZIP](https://github.com/Artbyo3/ResoniteUnityPackagesImporter/releases/latest/download/UnityPackageImporter-testing-build.zip) · [Release notes](https://github.com/Artbyo3/ResoniteUnityPackagesImporter/releases/latest)
 
