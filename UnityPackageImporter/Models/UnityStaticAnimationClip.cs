@@ -453,6 +453,7 @@ internal static class UnityStaticAnimationClip
                     float? value = null;
                     float lastTime = float.NegativeInfinity;
                     bool valid = true;
+                    bool singleKey = keys.Children.Count == 1;
                     foreach (var keyNode in keys)
                     {
                         if (keyNode is not YamlMappingNode key || !Number(key, "time", out float time) || time <= lastTime ||
@@ -471,11 +472,19 @@ internal static class UnityStaticAnimationClip
                         }
                         value = weight;
                         foreach (string tangent in new[] { "inSlope", "outSlope" })
-                            if (Get(key, tangent) != null && (!Number(key, tangent, out float slope) || slope != 0))
+                        {
+                            if (Get(key, tangent) == null) continue;
+                            if (!Slope(key, tangent, out float slope))
                             {
-                                Error("STATIC_CLIP_TIME_VARYING", "Nonzero or non-finite tangents are not a proven constant resting curve.");
+                                Error("STATIC_CLIP_FORMAT", "Keyframe tangents must be numbers or stepped infinities.");
                                 valid = false;
                             }
+                            else if (!singleKey && slope != 0 && !float.IsInfinity(slope))
+                            {
+                                Error("STATIC_CLIP_TIME_VARYING", "Finite nonzero tangents between equal keys are not a proven constant resting curve.");
+                                valid = false;
+                            }
+                        }
                     }
                     if (!valid || !value.HasValue) continue;
                     if (attribute == "m_IsActive" && value.Value is not (0 or 1))
@@ -540,6 +549,9 @@ internal static class UnityStaticAnimationClip
     private static bool ValidPath(string path) => !path.Contains('\\') && (path.Length == 0 || !path.Split('/').Any(segment => segment is "" or "." or ".."));
     private static YamlNode? Get(YamlMappingNode body, string key) => body.Children.TryGetValue(key, out var node) ? node : null;
     private static string Text(YamlMappingNode body, string key) => (Get(body, key) as YamlScalarNode)?.Value ?? "";
+    private static bool Slope(YamlMappingNode body, string key, out float value) =>
+        float.TryParse(Text(body, key), NumberStyles.Float, CultureInfo.InvariantCulture, out value) && !float.IsNaN(value);
+
     private static bool Number(YamlMappingNode body, string key, out float value) =>
         float.TryParse(Text(body, key), NumberStyles.Float, CultureInfo.InvariantCulture, out value) && float.IsFinite(value);
 }
