@@ -160,6 +160,45 @@ internal static class AvatarPhysBoneTests
             check(Math.Abs(plan.Bones[0].Pull - 0.2f) < 0.001f && plan.Bones[0].AllowPosing, "Absent fields lost their defaults.");
         });
 
+        test("PhysBone tuning keeps Immobile direction and anchors VRChat defaults to Resonite chain defaults", () =>
+        {
+            var defaults = PhysBoneTuning.Map(new AvatarPhysBoneDefinition { Pull = 0.2f, Spring = 0.2f, Immobile = 0.867f }, 0.05f);
+            check(Math.Abs(defaults.Elasticity - 100f) < 0.001f, "Pull 0.2 must map to Resonite's default elasticity 100, got " + defaults.Elasticity);
+            check(Math.Abs(defaults.Damping - 2f * 0.74f * 10f) < 0.001f, "Spring 0.2 must map to damping ratio 0.74, got " + defaults.Damping);
+            check(Math.Abs(defaults.Inertia - 0.867f) < 0.0001f, "Immobile must carry root motion (Inertia = Immobile), got " + defaults.Inertia);
+            check(defaults.Stiffness == 0f && defaults.GravityAcceleration == 0f, "Unlimited, weightless chain gained stiffness or gravity.");
+            var bouncy = PhysBoneTuning.Map(new AvatarPhysBoneDefinition { Pull = 0.2f, Spring = 1f }, 0.05f);
+            var rigid = PhysBoneTuning.Map(new AvatarPhysBoneDefinition { Pull = 0.2f, Spring = 0f }, 0.05f);
+            check(bouncy.Damping < defaults.Damping && defaults.Damping < rigid.Damping, "More spring must mean less damping.");
+        });
+
+        test("PhysBone tuning maps angle limits and gravity from measured bone length", () =>
+        {
+            var cone = PhysBoneTuning.Map(new AvatarPhysBoneDefinition { LimitType = 1, MaxAngle = 60f }, 0.05f);
+            check(Math.Abs(cone.Stiffness - 0.5f) < 0.0001f, "A 60 degree cone must allow 2L(1-S) = L of deviation, got " + cone.Stiffness);
+            check(PhysBoneTuning.Map(new AvatarPhysBoneDefinition { LimitType = 1, MaxAngle = 0f }, 0.05f).Stiffness == 1f, "A zero-angle limit must be rigid.");
+            var heavy = PhysBoneTuning.Map(new AvatarPhysBoneDefinition { Pull = 0.2f, Gravity = 1f }, 0.05f);
+            check(Math.Abs(heavy.GravityAcceleration - 5f) < 0.0001f, "Gravity 1 must balance pull at about one radian of sag, got " + heavy.GravityAcceleration);
+            check(PhysBoneTuning.Map(new AvatarPhysBoneDefinition { Pull = 0.2f, Gravity = 1f, GravityFalloff = 1f }, 0.05f).GravityAcceleration == 0f,
+                "Full gravity falloff must leave the rest pose unloaded.");
+            bool rejected = false;
+            try { PhysBoneTuning.Map(new AvatarPhysBoneDefinition(), 0f); }
+            catch (ArgumentOutOfRangeException) { rejected = true; }
+            check(rejected, "An unmeasured bone length was silently defaulted.");
+        });
+
+        test("PhysBone planner reads limits, reports approximations and rejects unknown limit types", () =>
+        {
+            string limited = PhysBone().Replace("  allowPosing: 1\n", "  allowPosing: 1\n  limitType: 3\n  maxAngleX: 40\n" +
+                "  pullCurve:\n    serializedVersion: 2\n    m_Curve:\n    - {time: 0, value: 1}\n");
+            var plan = AvatarPhysBonePlanner.Compile(BaseScene() + limited, 1);
+            check(plan.CanBuild && plan.Bones.Single().LimitType == 3 && plan.Bones.Single().MaxAngle == 40f, Describe(plan));
+            check(plan.Diagnostics.Any(item => item.Code == "PHYSBONE_LIMIT_APPROXIMATED") &&
+                  plan.Diagnostics.Any(item => item.Code == "PHYSBONE_CURVES_IGNORED" && item.Message.Contains("pullCurve")), Describe(plan));
+            var bad = AvatarPhysBonePlanner.Compile(BaseScene() + PhysBone().Replace("  allowPosing: 1\n", "  allowPosing: 1\n  limitType: 7\n"), 1);
+            check(bad.Bones.Count == 0 && bad.Diagnostics.Any(item => item.Code == "PHYSBONE_LIMIT_TYPE"), Describe(bad));
+        });
+
         test("PhysBone compiler scopes chains to avatar root, rejecting foreign bones", () =>
         {
             string outsideScene = BaseScene() +

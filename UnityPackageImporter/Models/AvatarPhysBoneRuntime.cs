@@ -1,6 +1,7 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Elements.Core;
@@ -90,11 +91,6 @@ public static class AvatarPhysBoneRuntime
             }
 
             var chain = rootBoneSlot.AttachComponent<DynamicBoneChain>();
-            chain.Stiffness.Value = boneDef.Stiffness;
-            chain.Elasticity.Value = boneDef.Pull;
-            chain.Damping.Value = Math.Clamp(1.0f - boneDef.Spring, 0.01f, 1.0f);
-            chain.Inertia.Value = Math.Clamp(1.0f - boneDef.Immobile, 0.0f, 1.0f);
-            chain.Gravity.Value = new float3(0f, -boneDef.Gravity * 9.81f, 0f);
             chain.BaseBoneRadius.Value = boneDef.Radius;
             chain.IsGrabbable.Value = boneDef.AllowGrabbing;
             chain.SimulateTerminalBones.Value = true;
@@ -112,6 +108,21 @@ public static class AvatarPhysBoneRuntime
 
 
             chain.SetupFromChildren(rootBoneSlot, false, slot => !ignoredSlots.Contains(slot));
+
+            var boneSlots = chain.Bones.Select(bone => bone.BoneSlot.Target).Where(slot => slot != null).ToHashSet();
+            var lengths = boneSlots.Where(slot => slot.Parent != null && boneSlots.Contains(slot.Parent))
+                .Select(slot => MathX.Distance(slot.GlobalPosition, slot.Parent.GlobalPosition))
+                .Where(length => float.IsFinite(length) && length > 0f)
+                .ToArray();
+            if (lengths.Length == 0 && boneDef.Gravity != 0f)
+                UnityPackageImporter.Warn($"PhysBone {boneDef.ComponentId} has no measurable bone length; its gravity is not applied.");
+            var settings = PhysBoneTuning.Map(boneDef with { Gravity = lengths.Length == 0 ? 0f : boneDef.Gravity },
+                lengths.Length == 0 ? 1f : lengths.Average());
+            chain.Elasticity.Value = settings.Elasticity;
+            chain.Damping.Value = settings.Damping;
+            chain.Inertia.Value = settings.Inertia;
+            chain.Stiffness.Value = settings.Stiffness;
+            chain.Gravity.Value = new float3(0f, -settings.GravityAcceleration, 0f);
         }
 
         await default(ToWorld);

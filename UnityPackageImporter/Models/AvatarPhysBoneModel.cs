@@ -31,6 +31,8 @@ public sealed record AvatarPhysBoneDefinition
     public float Gravity { get; init; }
     public float GravityFalloff { get; init; }
     public float Immobile { get; init; }
+    public int LimitType { get; init; }
+    public float MaxAngle { get; init; } = 45f;
     public float Radius { get; init; }
     public bool AllowCollision { get; init; } = true;
     public IReadOnlyList<long> ColliderIds { get; init; } = Array.Empty<long>();

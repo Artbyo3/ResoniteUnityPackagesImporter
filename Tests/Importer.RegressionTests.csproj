@@ -106,6 +106,7 @@
     <Compile Include="../UnityPackageImporter/Models/AvatarWardrobeGraph.cs" Link="AvatarWardrobeGraph.cs" />
         <Compile Include="../UnityPackageImporter/Models/AvatarWardrobeComposer.cs" Link="AvatarWardrobeComposer.cs" />
     <Compile Include="../UnityPackageImporter/Models/AvatarPhysBoneModel.cs" Link="AvatarPhysBoneModel.cs" />
+    <Compile Include="../UnityPackageImporter/Models/PhysBoneTuning.cs" Link="PhysBoneTuning.cs" />
     <Compile Include="../UnityPackageImporter/Models/AvatarPhysBonePlanner.cs" Link="AvatarPhysBonePlanner.cs" />
     <Compile Include="../UnityPackageImporter/Models/AvatarEyeLookSettings.cs" Link="AvatarEyeLookSettings.cs" />
     <Compile Include="../UnityPackageImporter/Models/AvatarConstraintModel.cs" Link="AvatarConstraintModel.cs" />

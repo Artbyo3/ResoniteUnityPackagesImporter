@@ -228,11 +228,25 @@ public static class AvatarPhysBonePlanner
             bool allowGrabbing = numbers.Int(body, 1, "allowGrabbing") != 0;
             bool allowPosing = numbers.Int(body, 1, "allowPosing") != 0;
             float maxStretch = numbers.Float(body, 0f, "maxStretch");
+            int limitType = numbers.Int(body, 0, "limitType");
+            float maxAngle = Math.Clamp(numbers.Float(body, 45f, "maxAngleX"), 0f, 180f);
             if (numbers.Malformed.Count > 0)
             {
                 Report("MALFORMED_NUMBER", $"PhysBone has unreadable numeric fields ({string.Join(", ", numbers.Malformed)}); the chain was not converted.", compFileId, InitialAppearanceSeverity.Error);
                 continue;
             }
+            if (limitType is < 0 or > 3)
+            {
+                Report("LIMIT_TYPE", $"PhysBone limitType {limitType} is not a known VRChat limit; the chain was not converted.", compFileId, InitialAppearanceSeverity.Error);
+                continue;
+            }
+            if (limitType is 2 or 3)
+                Report("LIMIT_APPROXIMATED", "PhysBone hinge/polar limit is applied as a cone of maxAngleX; Resonite chains have no per-axis limits.", compFileId, InitialAppearanceSeverity.Info);
+            var curves = new[] { "pullCurve", "springCurve", "stiffnessCurve", "gravityCurve", "immobileCurve", "radiusCurve", "limitCurve" }
+                .Where(name => Get(body, name) is YamlMappingNode curve && Get(curve, "m_Curve") is YamlSequenceNode keys && keys.Children.Count > 0)
+                .ToArray();
+            if (curves.Length > 0)
+                Report("CURVES_IGNORED", "PhysBone per-bone curves (" + string.Join(", ", curves) + ") have no Resonite equivalent; the chain uses the base values.", compFileId, InitialAppearanceSeverity.Info);
 
             var referencedColliders = Sequence(body, "colliders")
                 .Select(ReferenceNode)
@@ -253,6 +267,8 @@ public static class AvatarPhysBonePlanner
                 Gravity = gravity,
                 GravityFalloff = gravityFalloff,
                 Immobile = immobile,
+                LimitType = limitType,
+                MaxAngle = maxAngle,
                 Radius = radius,
                 AllowCollision = allowCollision,
                 ColliderIds = referencedColliders.AsReadOnly(),
