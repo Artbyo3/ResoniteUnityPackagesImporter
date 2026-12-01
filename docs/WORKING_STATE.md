@@ -27,7 +27,8 @@ constant clip keys are accepted; PhysBones map to DynamicBoneChain semantics
 
 ## Next actionable dependency
 
-- Owner install and live test of `9E044546` (not installed): Yumeka FX toggles
+- Owner live test of `9E044546`, installed 2026-12-01 at the owner's request
+  (previous `9BF7F9D4` kept with a `.9BF7F9D4.bak` suffix): Yumeka FX toggles
   now get the authored snapshot they need; VRCFury BlendShapeLink at `rid: 0` is
   accepted. Live 2026-12-01 18:13 on `9BF7F9D4`: PhysBones much better; S1N
   Create Avatar enabled with 23/23 operations and 0 errors; Yumeka toggles still
