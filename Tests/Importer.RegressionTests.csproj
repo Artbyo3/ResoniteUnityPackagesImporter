@@ -14,6 +14,7 @@
     <Compile Include="../UnityPackageImporter/Models/UnityBuiltinMeshes.cs" Link="UnityBuiltinMeshes.cs" />
     <EmbeddedResource Include="../UnityPackageImporter/Models/BuiltinMeshes/*.mesh.txt" LogicalName="UnityPackageImporter.Models.BuiltinMeshes.%(Filename)%(Extension)" />
     <Compile Include="../UnityPackageImporter/EngineCompatibilityCheck.cs" Link="EngineCompatibilityCheck.cs" />
+    <Compile Include="../UnityPackageImporter/Models/UnityPackageFiles.cs" Link="UnityPackageFiles.cs" />
     <Compile Remove="ModelUnits/**/*.cs" />
     <Compile Remove="Textures/**/*.cs" />
     <EmbeddedResource Include="../localization/station/*.json" LogicalName="UnityPackageImporter.Localization.%(Filename)%(Extension)" />
