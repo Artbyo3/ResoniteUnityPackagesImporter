@@ -239,7 +239,7 @@ public class UnitySceneImportTask: IUnityStructureImporter
                 if (!ConversionPlan.HasErrors)
                 {
                     await default(ToWorld);
-                    if (Manifest.HasVrcFuryComponents)
+                    if (Manifest.RequiresAuthoredSnapshot)
                         AppearanceSnapshot = AuthoredAppearanceSnapshot.Capture(this);
                     await AvatarBuildPlanExecutor.ExecutePlanAsync(
                         ConversionPlan,

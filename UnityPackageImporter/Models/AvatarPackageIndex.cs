@@ -146,6 +146,7 @@ public sealed class AvatarPackageManifest
 
     public bool IsAvatarPrefab => Avatars.Count > 0;
     public bool HasVrcFuryComponents => VrcFuryComponents.Count > 0;
+    public bool RequiresAuthoredSnapshot => HasVrcFuryComponents || Avatars.Any(avatar => avatar.CustomFxController != null);
     public IReadOnlyList<VrcFuryArmatureLinkDefinition> AllVrcFuryArmatureLinks =>
         VrcFuryComponents.SelectMany(c => c.ArmatureLinks).ToList();
     public int UnsupportedVrcFuryFeatureCount =>

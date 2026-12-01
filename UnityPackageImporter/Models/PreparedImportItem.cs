@@ -119,6 +119,7 @@ internal sealed class PreparedImportItem
         {
             ConversionPlan.AddDiagnostic(AvatarOperationSeverity.Warning, "The descriptor FX controller is not in this package; expression toggles stay disabled.",
                 sourceId, "FX_CONTROLLER_MISSING");
+            UnityPackageImporter.Warn("FX toggles were not built for '" + root.Name + "': the descriptor FX controller " + controller.Guid + " is not in this package.");
             return Unbound;
         }
         var token = Project.Session?.Token ?? default;
@@ -141,7 +142,14 @@ internal sealed class PreparedImportItem
         foreach (var diagnostic in scopeDiagnostics.Concat(plan.Diagnostics))
             ConversionPlan.AddDiagnostic(diagnostic.Severity == InitialAppearanceSeverity.Info ? AvatarOperationSeverity.Info : AvatarOperationSeverity.Warning,
                 diagnostic.Message, diagnostic.SourceId.ToString(System.Globalization.CultureInfo.InvariantCulture), diagnostic.Code);
-        if (!plan.CanBuild || scopeDiagnostics.Any(item => item.Severity == InitialAppearanceSeverity.Error)) return Unbound;
+        var blocking = scopeDiagnostics.Concat(plan.Diagnostics).Where(item => item.Severity == InitialAppearanceSeverity.Error).ToArray();
+        if (!plan.CanBuild || blocking.Length > 0)
+        {
+            UnityPackageImporter.Warn("FX toggles were not built for '" + root.Name + "': " + (blocking.Length == 0
+                ? "no FX layer compiled."
+                : blocking.Length + " blocking diagnostics, first " + blocking[0].Code + ": " + blocking[0].Message));
+            return Unbound;
+        }
         var bind = await VrcFxRuntime.BuildAsync(plan, root, existingIUnityObjects, token, AuthoredAppearanceSnapshot.For(source));
         ConversionPlan.AddDiagnostic(AvatarOperationSeverity.Info,
             "Built native FX toggles for " + plan.CompiledLayers.Count + " layers: " + string.Join(", ", plan.CompiledLayers) + ".",

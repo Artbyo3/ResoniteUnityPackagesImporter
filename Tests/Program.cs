@@ -893,6 +893,9 @@ Test("Custom FX controller requires customized layers and a non-default FX entry
         "Customized non-default FX controller was not selected.");
     Check(AvatarPackageIndex.ParseText(Descriptor(1, 1), "a.prefab").Avatars.Single().CustomFxController == null, "A default FX layer controller was used.");
     Check(AvatarPackageIndex.ParseText(Descriptor(0, 0), "a.prefab").Avatars.Single().CustomFxController == null, "FX controller used without customized layers.");
+    Check(AvatarPackageIndex.ParseText(Descriptor(1, 0), "a.prefab").RequiresAuthoredSnapshot,
+        "A custom FX avatar without VRCFury must capture the authored snapshot that resolves stripped model objects.");
+    Check(!AvatarPackageIndex.ParseText(Descriptor(1, 1), "a.prefab").RequiresAuthoredSnapshot, "A default-layer avatar without VRCFury requested a snapshot.");
 });
 
 Test("Detect supported Modular Avatar component metadata", () =>

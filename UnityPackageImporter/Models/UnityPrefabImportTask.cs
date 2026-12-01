@@ -218,7 +218,7 @@ internal class UnityPrefabImportTask : IUnityStructureImporter
                 else if (!ConversionPlan.HasErrors)
                 {
                     await default(ToWorld);
-                    if (avatarManifest.HasVrcFuryComponents)
+                    if (avatarManifest.RequiresAuthoredSnapshot)
                         AppearanceSnapshot = AuthoredAppearanceSnapshot.Capture(this);
                     await AvatarBuildPlanExecutor.ExecutePlanAsync(
                         ConversionPlan,
