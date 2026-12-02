@@ -104,8 +104,6 @@ internal static class TemplateBindingContractTests
                 "SetLocalizedRaw" or "SetLocalized" or "Locale" or "ApplyRawText" or
                 "setLocalizedKey" or "setLocalized")) continue;
 
-            if (method == "Bind" && i >= 2 && tokens[i - 1].Text == "." &&
-                tokens[i - 2].Text == "InitialToggleBinding") continue;
             int next = i + 1;
             bool generic = next < tokens.Count && tokens[next].Text == "<";
             if (generic)

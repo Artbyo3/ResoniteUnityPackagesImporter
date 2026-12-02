@@ -66,7 +66,6 @@
     <Compile Include="../UnityPackageImporter/UnityPackageExtractor.cs" Link="UnityPackageExtractor.cs" />
     <Compile Include="../UnityPackageImporter/Models/AsyncImportCache.cs" Link="AsyncImportCache.cs" />
     <Compile Include="../UnityPackageImporter/Models/PendingAssetAssignments.cs" Link="PendingAssetAssignments.cs" />
-    <Compile Include="../UnityPackageImporter/Models/InitialToggleBinding.cs" Link="InitialToggleBinding.cs" />
     <Compile Include="../UnityPackageImporter/Models/AccordionState.cs" Link="AccordionState.cs" />
     <Compile Include="../UnityPackageImporter/Models/ImportLifetime.cs" Link="ImportLifetime.cs" />
     <Compile Include="../UnityPackageImporter/Models/BoundedTaskScheduler.cs" Link="BoundedTaskScheduler.cs" />
@@ -76,7 +75,6 @@
     <Compile Include="../UnityPackageImporter/Models/ModelScaleHelper.cs" Link="ModelScaleHelper.cs" />
     <Compile Include="../UnityPackageImporter/Models/RgbaPng.cs" Link="RgbaPng.cs" />
     <Compile Include="../UnityPackageImporter/Models/ExpressionMenuParser.cs" Link="ExpressionMenuParser.cs" />
-    <Compile Include="../UnityPackageImporter/Models/AvatarStateReconstructor.cs" Link="AvatarStateReconstructor.cs" />
     <Compile Include="../UnityPackageImporter/Models/AvatarPackageIndex.cs" Link="AvatarPackageIndex.cs" />
     <Compile Include="../UnityPackageImporter/Models/ModularAvatarMergePlanner.cs" Link="ModularAvatarMergePlanner.cs" />
     <Compile Include="../UnityPackageImporter/Models/BoneAttachmentPlan.cs" Link="BoneAttachmentPlan.cs" />

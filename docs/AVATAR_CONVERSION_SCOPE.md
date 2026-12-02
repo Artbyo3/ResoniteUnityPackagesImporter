@@ -150,7 +150,7 @@ Primary references (tables also use inspection of pinned source and local code):
 
 | Area | Local evidence | Limit |
 | --- | --- | --- |
-| Composition/ownership | AvatarStateReconstructor, AvatarOwnershipValidator, AvatarPlanComposer | Referenced assets/unambiguous ownership required, not Unity build processing. |
+| Composition/ownership | UnityPrefabComposer, AvatarOwnershipValidator, AvatarPlanComposer | Referenced assets/unambiguous ownership required, not Unity build processing. |
 | Native creation/viewpoint | NativeAvatarCreation, AvatarPackageIndex | Complete single humanoid rig/IK and readiness, not descriptor parity. |
 | MA structure | ModularAvatarPlanAdapter | Merge Armature/Bone Proxy supported subset. |
 | VRCFury structure | VrcFuryPlanAdapter, VrcFuryArmatureSemantics | Armature Link subset; unsupported versions/options diagnosed. |
@@ -161,8 +161,7 @@ Primary references (tables also use inspection of pinned source and local code):
 | Unity RotationConstraint | FrooxEngineRepresentation/GameObjectTypes/RotationConstraint.cs | Parsed/traversed; code explicitly does not translate rotation/source weights. Not runtime support. |
 
 Recognition/indexing is not runtime conversion. No support percentage follows from
-counting component names. See [prior readiness audit](INITIAL_APPEARANCE_READINESS.md)
-for earlier evidence/limits; it is not live proof for expanded scope.
+counting component names.
 
 ## 1. Base VRChat: descriptor, rig, expressions and animation
 
