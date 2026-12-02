@@ -83,6 +83,6 @@ Use these; do not search for alternatives. Rename or change one only together wi
 - No empty or bare catch blocks, no catch-all `catch (Exception)`, and no catch used as control flow or to return a fallback. Catch only the specific exception you handle; cleanup catches roll back and rethrow.
 - No reflection into engine internals outside `FrooxInternalBridge.cs`; record the verified Resonite version in `docs/ENGINE_COMPATIBILITY.md`.
 - Engine-free logic goes in classes the test project compiles, with unit tests; keep UI controllers thin. Add a reproducing regression for every behavior fix the harness can express.
-## Verified baseline (2026-11-20, `feature/avatar-conversion-scope` at 992c506)
-- Build: 0 errors, 79 nullable warnings; 76 pre-existing, 3 added on this branch (`AvatarWardrobeRuntime.cs`, `ImportReportService.cs`).
-- Resonite-free suites pass: 1471/1471 C#, 28/28 Python, 95/95 docs-site, 3/3 UI bundle audit.
+## Verified baseline (2026-12-01, `chore/repo-lean-cleanup` off `master` 2a022a3)
+- Build: 0 errors, 79 nullable warnings.
+- Resonite-free suites pass: 1491/1491 C#, 28/28 Python, 95/95 docs-site, 3/3 UI bundle audit.

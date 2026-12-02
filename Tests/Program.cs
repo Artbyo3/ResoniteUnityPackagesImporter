@@ -1301,101 +1301,6 @@ Test("Load only the menu and parameters referenced by one avatar", () => InTemp(
     Check(!parameters.ContainsKey("Wrong"), "Parameters leaked from another avatar");
 }));
 
-Test("Parse AnimationClip m_IsActive curves for avatar state", () => InTemp(root =>
-{
-    var animFile = Path.Combine(root, "Jacket_OFF.anim");
-    File.WriteAllText(animFile, @"%YAML 1.1
-%TAG !u! tag:unity3d.com,2011:
---- !u!74 &7400000
-AnimationClip:
-  m_Name: Jacket_OFF
-  m_FloatCurves:
-  - curve:
-      serializedVersion: 2
-      m_Curve:
-      - serializedVersion: 3
-        time: 0
-        value: 0
-    attribute: m_IsActive
-    path: Avatar_Jacket_Mesh
-    classID: 1
-  - curve:
-      serializedVersion: 2
-      m_Curve:
-      - serializedVersion: 3
-        time: 0
-        value: 100
-    attribute: blendShape.Jacket_Shrink
-    path: Body
-    classID: 137
-");
-    var clip = AvatarStateReconstructor.ParseAnimationClip(animFile);
-    Check(clip != null, "Clip must parse");
-    Check(clip.Name == "Jacket_OFF", "Clip name must be Jacket_OFF");
-    Check(clip.Curves.Count == 2, $"Expected 2 curves, got {clip.Curves.Count}");
-    Check(clip.Curves[0].Path == "Avatar_Jacket_Mesh", "Curve 0 path must be Avatar_Jacket_Mesh");
-    Check(clip.Curves[0].Attribute == "m_IsActive", "Curve 0 attribute must be m_IsActive");
-    Check(clip.Curves[0].Value == 0f, "Curve 0 value must be 0");
-    Check(clip.Curves[1].Attribute == "blendShape.Jacket_Shrink", "Curve 1 attribute must be blendShape");
-}));
-
-Test("ResolveSlotNamesForControl direct and synonym matching", () =>
-{
-    var urukiCandidateSlots = new List<string>
-    {
-        "Hair_Ahoge", "Hair_Back", "Hair_Base", "Hair_Front", "Hair_Side", "Hair_SideTails",
-        "BodyVag", "BodyLP", "Body_ChinChinLP", "Face_Main", "BodyTail",
-        "C_tights", "C_arm_belt", "C_underwear_top", "C_pouch", "C_shoes",
-        "C_hairpin", "C_skirt", "C_earring", "C_warmers_bottom", "C_nipless",
-        "C_bat", "C_underwear_bottom", "C_waist_Strap", "Face_Bandaid", "C_top",
-        "C_warmers_top", "C_top_Sleeve"
-    };
-
-    var clips = new Dictionary<string, AnimClipData>();
-
-
-    var skirtSlots = AvatarStateReconstructor.ResolveSlotNamesForControl("Skirt", "C_7", clips, urukiCandidateSlots);
-    Check(skirtSlots.Contains("C_skirt"), "Skirt must resolve to C_skirt");
-
-    var tailSlots = AvatarStateReconstructor.ResolveSlotNamesForControl("Tail", "C_1", clips, urukiCandidateSlots);
-    Check(tailSlots.Contains("BodyTail"), "Tail must resolve to BodyTail");
-
-    var armBeltSlots = AvatarStateReconstructor.ResolveSlotNamesForControl("Arm Belt", "C_2", clips, urukiCandidateSlots);
-    Check(armBeltSlots.Contains("C_arm_belt"), "Arm Belt must resolve to C_arm_belt");
-
-    var pouchSlots = AvatarStateReconstructor.ResolveSlotNamesForControl("Pouch", "C_3", clips, urukiCandidateSlots);
-    Check(pouchSlots.Contains("C_pouch"), "Pouch must resolve to C_pouch");
-
-
-    var armWarmerSlots = AvatarStateReconstructor.ResolveSlotNamesForControl("Arm Warmer", "C_15", clips, urukiCandidateSlots);
-    Check(armWarmerSlots.Contains("C_warmers_top"), "Arm Warmer must resolve to C_warmers_top");
-    Check(!armWarmerSlots.Contains("C_warmers_bottom"), "Arm Warmer must not resolve to C_warmers_bottom");
-
-    var legWarmerSlots = AvatarStateReconstructor.ResolveSlotNamesForControl("Leg Warmer", "C_16", clips, urukiCandidateSlots);
-    Check(legWarmerSlots.Contains("C_warmers_bottom"), "Leg Warmer must resolve to C_warmers_bottom");
-    Check(!legWarmerSlots.Contains("C_warmers_top"), "Leg Warmer must not resolve to C_warmers_top");
-
-    var chestBeltSlots = AvatarStateReconstructor.ResolveSlotNamesForControl("Chest Belt", "C_17", clips, urukiCandidateSlots);
-    Check(chestBeltSlots.Contains("C_waist_Strap"), "Chest Belt must resolve to C_waist_Strap");
-});
-
-Test("ResolveSlotNamesForControl fuzzy animation clip matching", () =>
-{
-    var candidateSlots = new List<string> { "C_warmers_top", "C_warmers_bottom", "Body" };
-    var clip = new AnimClipData
-    {
-        Name = "C_Warmers_arm",
-        Curves = new List<AnimToggleCurve>
-        {
-            new AnimToggleCurve { Path = "RootNode/C_warmers_top", Attribute = "m_IsActive", Value = 0f }
-        }
-    };
-    var clips = new Dictionary<string, AnimClipData> { { clip.Name, clip } };
-
-    var resolved = AvatarStateReconstructor.ResolveSlotNamesForControl("Arm Warmer", "C_15", clips, candidateSlots);
-    Check(resolved.Count == 1 && resolved[0] == "C_warmers_top", "Arm Warmer must resolve to C_warmers_top via fuzzy clip match");
-});
-
 Test("Bundled UI rejects corrupted assets and unsafe cache paths", () => InTemp(root =>
 {
     byte[] payload = Encoding.UTF8.GetBytes("approved native package fixture");
@@ -1583,7 +1488,6 @@ AnonymousReportDiagnosticsTests.Register(Test);
 ImportActionDiagnosticsTests.Register(Test, Check);
 ReusableDecisionPromptTests.Register(Test);
 LocalizationManagerTests.Register(Test);
-InitialToggleBindingTests.Register(Test);
 AccordionStateTests.Register(Test);
 
 AvatarViewpointTests.Register(Test);

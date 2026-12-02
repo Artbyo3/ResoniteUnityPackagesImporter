@@ -45,18 +45,14 @@ cards and pinned release evidence; neither source inventory nor release baseline
 is rewritten by local preview generation. `serve.py` serves the most recent build.
 
 Local previews also show the current development stage on the documentation
-overview, project-status page and compatibility reader, with a Japanese summary
-on the Japanese overview and compatibility page. The October 26, 2026 summary
-distinguishes installed checkpoint DF35C43D, automated validation and unresolved
-native acceptance. It covers source-graph repair, runtime-only clip classification,
-bounded serialized skin reconstruction, and private exact-input replay diagnostics.
-Runtime playback and whole-avatar success are not claimed. Ordinary release builds
-omit this summary and remain tied to `release-baseline.json`; the issue feed is
-still a separate maintainer-approved source, not a mirror of local work.
+overview, project-status page, and compatibility reader, with a Japanese summary
+on the Japanese overview and compatibility page. Ordinary release builds omit
+this summary and remain tied to `release-baseline.json`; the issue feed is a
+separate maintainer-approved source, not a mirror of local work.
 
 When updating the checkpoint, maintain both `local-stage/en.html` and
 `local-stage/ja.html` from evidence in `docs/WORKING_STATE.md` and the domain docs.
-Keep test results dated and separate implemented, validated, installed and
+Keep test results dated and separate implemented, validated, installed, and
 user-live-verified status. Never infer release availability from a local install.
 
 ## GitHub-connected project activity
@@ -304,5 +300,5 @@ moving branch. The installation download uses the same release archive.
 exists in that commit; the commit must be available in the local Git checkout.
 It makes no network requests and does not establish semantic or live correctness.
 Updating the baseline requires reviewing the actual release, its asset layout,
-component claims and evidence, then updating the download and verification
-record together. See `RELEASE_CHECKLIST.md` for the remaining live-test gate.
+component claims, and evidence, then updating the download and verification
+record together.

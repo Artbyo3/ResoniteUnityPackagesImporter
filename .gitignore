@@ -341,7 +341,6 @@ healthchecksdb
 
 # Local diagnostic dumps and session scripts
 scripts/*
-!scripts/Install-PreparedMod.ps1
 !scripts/Install-Mod.ps1
 !scripts/Package-Release.ps1
 !scripts/Prepare-ResoluteManifest.py
