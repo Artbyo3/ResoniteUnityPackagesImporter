@@ -158,8 +158,8 @@ Implemented offline and compiled (not yet installed or live-verified in Resonite
   paths (`//RootNode/root` + `FindSlotPath(...)`) for `SkinnedMeshRenderer` and
   static `MeshRenderer` identities instead of flat `//RootNode/root/<name>`,
   delegating resolution to `UnityModelFileIdHelper`. Remaining FBX node-hierarchy
-  differences in `GoBone`/`S1N` beyond nested renderer paths and
-  `internalIDToNameTable` remain open for live/FBX verification.
+  differences beyond nested renderer paths and `internalIDToNameTable` remain
+  open for live/FBX verification.
 - Stripped FBX transform resolution: `UnityTransformScope` resolves stripped
   transforms across `PrefabInstance` (`m_Modification.m_TransformParent`) and
   `AuthoredAppearanceHierarchy`, and `RuntimeSlotResolver` resolves stripped
