@@ -17,19 +17,22 @@ internal static class ModelTexturePathResolverTests
 
         test("ModelTexturePathResolver checks disk existence for rooted and relative paths", () =>
         {
-            string modelPath = Path.Combine("C:", "work", "Props", "Prop.fbx");
+            string root = Path.GetPathRoot(Path.GetTempPath()) ?? Path.DirectorySeparatorChar.ToString();
+            string modelPath = Path.Combine(root, "work", "Props", "Prop.fbx");
+            string existingRooted = Path.Combine(root, "shared", "Present.png");
+            string missingRooted = Path.Combine(root, "missing", "Missing.png");
             var existing = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
             {
-                Path.Combine("C:", "work", "Props", "Textures", "Albedo.png"),
-                Path.Combine("C:", "shared", "Present.png")
+                Path.Combine(root, "work", "Props", "Textures", "Albedo.png"),
+                existingRooted
             };
             bool Exists(string p) => existing.Contains(p);
 
             check(ModelTexturePathResolver.IsResolvableTexturePath(modelPath, "Textures/Albedo.png", 0, Exists), "Existing relative texture should resolve.");
             check(ModelTexturePathResolver.IsResolvableTexturePath(modelPath, "Some/Author/Folder/Albedo.png", 0, Exists), "Existing sibling Textures folder fallback should resolve.");
-            check(ModelTexturePathResolver.IsResolvableTexturePath(modelPath, Path.Combine("C:", "shared", "Present.png"), 0, Exists), "Existing rooted texture should resolve.");
+            check(ModelTexturePathResolver.IsResolvableTexturePath(modelPath, existingRooted, 0, Exists), "Existing rooted texture should resolve.");
             check(!ModelTexturePathResolver.IsResolvableTexturePath(modelPath, "Author/Sub/Missing_roughness.tif", 0, Exists), "Missing relative texture must not resolve.");
-            check(!ModelTexturePathResolver.IsResolvableTexturePath(modelPath, Path.Combine("D:", "missing", "Missing.png"), 0, Exists), "Missing rooted texture must not resolve.");
+            check(!ModelTexturePathResolver.IsResolvableTexturePath(modelPath, missingRooted, 0, Exists), "Missing rooted texture must not resolve.");
             check(!ModelTexturePathResolver.IsResolvableTexturePath(modelPath, "", 0, Exists), "Empty path must not resolve.");
             check(!ModelTexturePathResolver.IsResolvableTexturePath(modelPath, "bad\0path.png", 0, Exists), "Invalid path chars must not resolve.");
         });
