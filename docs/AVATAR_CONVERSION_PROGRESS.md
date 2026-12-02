@@ -4,7 +4,32 @@ Local work on 2026-10-24, based on master a93144b. This ledger is not a release
 announcement or a claim of complete avatar compatibility. No changes in this
 ledger have been confirmed by a live Resonite import.
 
-## Standalone addon deferral, `m_Bones` overrides, and PhysBone fidelity (`fix/live-test-addons-mbones-physbones`, 2026-12-02)
+## `4BC449D2` live verification, paused runtime colliders, and embedded FBX materials (`fix/live-test-addons-mbones-physbones`, 2026-12-02)
+
+Live test of `4BC449D2` across 4 packages (`2026.11.30.1384`, 0 mod `[ERROR]`
+lines) confirmed that standalone addon deferral, `m_Bones` override mapping,
+harmless override filtering, and PhysBone virtual endpoints eliminated all
+corresponding warnings and false Error Report popups. Follow-up fixes added on
+the branch (verified against 1,530 C# regression tests; not yet installed):
+
+- Paused runtime PhysBone colliders and self-collision
+  (`AvatarPhysBoneRuntime`, `PreparedImportItem`): added optional
+  `attachColliders = false` parameter on `BuildAsync`, set
+  `CollideWithOwnBody = false`, and logged `PHYSBONE_COLLIDERS_SKIPPED` when
+  colliders are present so `DynamicBoneChain` physics keep clean armatures
+  without converted colliders shoving bones out of place (planner parsing and
+  diagnostics stay active for future fidelity improvements).
+- Preserved native materials for embedded `.fbx` material GUIDs and supported
+  trailing `.mat` YAML documents (`UnityMaterialData`, `SkinnedMeshRenderer`,
+  `FileImportTaskScene`, `UnityProjectImporter`): added
+  `UnityMaterialData.IsYamlMaterialPath` so non-`.mat` references (such as
+  embedded model materials pointing to `.fbx` GUIDs) retain the model's
+  already-imported native material instead of failing YAML parsing with
+  `Did not find expected <document end>.`, and updated `UnityMaterialData.Parse`
+  to locate the single `Material:` document when trailing editor extension
+  documents are present.
+
+## Standalone addon deferral, `m_Bones` overrides, and PhysBone fidelity (`fix/real-avatar-runtime-bugs` / `fix/live-test-addons-mbones-physbones`, 2026-12-02)
 
 Based on the `8B130B63` live test log (Resonite `2026.11.30.1384`, 5 imported
 packages, 0 mod `[ERROR]` lines) and owner feedback on inconsistent PhysBone

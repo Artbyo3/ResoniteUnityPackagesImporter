@@ -324,7 +324,8 @@ public class UnityProjectImporter
                 var fallbackSource = TasksMaterials.FirstOrDefault(task => !task.ismissing && !string.IsNullOrEmpty(task.MaterialGuid) && task.finalMaterial == material);
                 matGuid = fallbackSource?.MaterialGuid;
             }
-            if (string.IsNullOrEmpty(matGuid) || !AssetIDDict.TryGetValue(matGuid, out string sourceFile)) continue;
+            if (string.IsNullOrEmpty(matGuid) || !AssetIDDict.TryGetValue(matGuid, out string sourceFile) ||
+                !UnityMaterialData.IsYamlMaterialPath(sourceFile)) continue;
             var task = new FileImportHelperTaskMaterial(matGuid, sourceFile, this, true);
             var converted = await task.runImportFileMaterialsAsync();
             await default(ToWorld);

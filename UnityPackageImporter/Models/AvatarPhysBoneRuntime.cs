@@ -20,7 +20,8 @@ public static class AvatarPhysBoneRuntime
         IReadOnlyDictionary<ulong, IUnityObject> unityObjects,
         UnityProjectImporter project,
         CancellationToken token = default,
-        AuthoredAppearanceSnapshot? authoredSnapshot = null)
+        AuthoredAppearanceSnapshot? authoredSnapshot = null,
+        bool attachColliders = false)
     {
         ArgumentNullException.ThrowIfNull(plan);
         ArgumentNullException.ThrowIfNull(avatarRoot);
@@ -28,7 +29,7 @@ public static class AvatarPhysBoneRuntime
         ArgumentNullException.ThrowIfNull(project);
         token.ThrowIfCancellationRequested();
 
-        if (!plan.CanBuild || (plan.Bones.Count == 0 && plan.Colliders.Count == 0)) return;
+        if (!plan.CanBuild || plan.Bones.Count == 0) return;
 
         await default(ToWorld);
         token.ThrowIfCancellationRequested();
@@ -40,44 +41,47 @@ public static class AvatarPhysBoneRuntime
 
         var createdColliders = new Dictionary<long, List<DynamicBoneSphereCollider>>();
 
-        foreach (var colDef in plan.Colliders)
+        if (attachColliders)
         {
-            token.ThrowIfCancellationRequested();
-            if (colDef.InsideBounds || colDef.ShapeType == 2) continue;
-            Slot? targetSlot = ResolveSlot(colDef.RootTransformId) ?? ResolveSlot(colDef.GameObjectId);
-            if (targetSlot == null || targetSlot.IsDestroyed) continue;
-
-            Slot colliderHolder = targetSlot;
-            bool hasPosition = Math.Abs(colDef.Position.X) > 0.0001f ||
-                               Math.Abs(colDef.Position.Y) > 0.0001f ||
-                               Math.Abs(colDef.Position.Z) > 0.0001f;
-            floatQ normalizedRotation = NormalizeRotation(colDef.Rotation);
-            bool hasRotation = Math.Abs(normalizedRotation.w) < 0.9999f ||
-                               Math.Abs(normalizedRotation.x) > 0.0001f ||
-                               Math.Abs(normalizedRotation.y) > 0.0001f ||
-                               Math.Abs(normalizedRotation.z) > 0.0001f;
-
-            if (hasPosition || hasRotation)
+            foreach (var colDef in plan.Colliders)
             {
-                colliderHolder = targetSlot.AddSlot("PhysBoneColliderOffset", false);
-                colliderHolder.LocalPosition = new float3(colDef.Position.X, colDef.Position.Y, colDef.Position.Z);
-                colliderHolder.LocalRotation = normalizedRotation;
-            }
+                token.ThrowIfCancellationRequested();
+                if (colDef.InsideBounds || colDef.ShapeType == 2) continue;
+                Slot? targetSlot = ResolveSlot(colDef.RootTransformId) ?? ResolveSlot(colDef.GameObjectId);
+                if (targetSlot == null || targetSlot.IsDestroyed) continue;
 
-            float[] offsets = colDef.ShapeType == 1
-                ? PhysBoneTuning.CapsuleSphereOffsets(colDef.Radius, colDef.Height)
-                : new[] { 0f };
-            var spheres = new List<DynamicBoneSphereCollider>(offsets.Length);
-            foreach (float yOffset in offsets)
-            {
-                Slot sphereSlot = offsets.Length == 1
-                    ? colliderHolder
-                    : AddChildOffsetSlot(colliderHolder, "PhysBoneCapsuleSegment", new float3(0f, yOffset, 0f));
-                var sphere = sphereSlot.AttachComponent<DynamicBoneSphereCollider>();
-                sphere.Radius.Value = colDef.Radius;
-                spheres.Add(sphere);
+                Slot colliderHolder = targetSlot;
+                bool hasPosition = Math.Abs(colDef.Position.X) > 0.0001f ||
+                                   Math.Abs(colDef.Position.Y) > 0.0001f ||
+                                   Math.Abs(colDef.Position.Z) > 0.0001f;
+                floatQ normalizedRotation = NormalizeRotation(colDef.Rotation);
+                bool hasRotation = Math.Abs(normalizedRotation.w) < 0.9999f ||
+                                   Math.Abs(normalizedRotation.x) > 0.0001f ||
+                                   Math.Abs(normalizedRotation.y) > 0.0001f ||
+                                   Math.Abs(normalizedRotation.z) > 0.0001f;
+
+                if (hasPosition || hasRotation)
+                {
+                    colliderHolder = targetSlot.AddSlot("PhysBoneColliderOffset", false);
+                    colliderHolder.LocalPosition = new float3(colDef.Position.X, colDef.Position.Y, colDef.Position.Z);
+                    colliderHolder.LocalRotation = normalizedRotation;
+                }
+
+                float[] offsets = colDef.ShapeType == 1
+                    ? PhysBoneTuning.CapsuleSphereOffsets(colDef.Radius, colDef.Height)
+                    : new[] { 0f };
+                var spheres = new List<DynamicBoneSphereCollider>(offsets.Length);
+                foreach (float yOffset in offsets)
+                {
+                    Slot sphereSlot = offsets.Length == 1
+                        ? colliderHolder
+                        : AddChildOffsetSlot(colliderHolder, "PhysBoneCapsuleSegment", new float3(0f, yOffset, 0f));
+                    var sphere = sphereSlot.AttachComponent<DynamicBoneSphereCollider>();
+                    sphere.Radius.Value = colDef.Radius;
+                    spheres.Add(sphere);
+                }
+                createdColliders[colDef.ComponentId] = spheres;
             }
-            createdColliders[colDef.ComponentId] = spheres;
         }
 
         var allRootSlots = plan.Bones
@@ -124,15 +128,17 @@ public static class AvatarPhysBoneRuntime
             chain.IsGrabbable.Value = boneDef.AllowGrabbing;
             chain.SimulateTerminalBones.Value = true;
             chain.DynamicPlayerCollision.Value = boneDef.AllowCollision;
-            chain.CollideWithOwnBody.Value = boneDef.AllowCollision;
+            chain.CollideWithOwnBody.Value = false;
 
-
-            foreach (long colId in boneDef.ColliderIds)
+            if (attachColliders)
             {
-                if (createdColliders.TryGetValue(colId, out var colliderComps))
+                foreach (long colId in boneDef.ColliderIds)
                 {
-                    foreach (var sphereCol in colliderComps)
-                        chain.StaticColliders.Add(sphereCol);
+                    if (createdColliders.TryGetValue(colId, out var colliderComps))
+                    {
+                        foreach (var sphereCol in colliderComps)
+                            chain.StaticColliders.Add(sphereCol);
+                    }
                 }
             }
 

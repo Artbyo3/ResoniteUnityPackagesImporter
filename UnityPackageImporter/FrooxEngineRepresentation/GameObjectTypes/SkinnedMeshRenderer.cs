@@ -372,15 +372,32 @@ public partial class SkinnedMeshRenderer : IUnityObject
                         await default(ToWorld);
                         importer.unityProjectImporter.ClearMissingMaterial(FoundMesh, i);
                         string filemat = importer.unityProjectImporter.AssetIDDict[material.guid];
-                        if (MaterialSlotAssignment.ReplacesExistingSlot(i, materials.Count))
+                        if (UnityMaterialData.IsYamlMaterialPath(filemat))
                         {
-                            materials[i] = new FileImportHelperTaskMaterial(material.guid, filemat, importer.unityProjectImporter);
-                            UnityPackageImporter.Msg("Imported a material at index \"" + i + "\" on skinnedmeshrenderer named \"" + FoundMesh.Slot.Name + "\" by replacing one of the indices");
+                            if (MaterialSlotAssignment.ReplacesExistingSlot(i, materials.Count))
+                            {
+                                materials[i] = new FileImportHelperTaskMaterial(material.guid, filemat, importer.unityProjectImporter);
+                                UnityPackageImporter.Msg("Imported a material at index \"" + i + "\" on skinnedmeshrenderer named \"" + FoundMesh.Slot.Name + "\" by replacing one of the indices");
+                            }
+                            else
+                            {
+                                materials.Add(new FileImportHelperTaskMaterial(material.guid, filemat, importer.unityProjectImporter));
+                                UnityPackageImporter.Msg("Imported a material at index \"" + i + "\" on skinnedmeshrenderer named \"" + FoundMesh.Slot.Name + "\" by tacking onto the end.");
+                            }
+                        }
+                        else if (MaterialSlotAssignment.ReplacesExistingSlot(i, materials.Count))
+                        {
+                            if (materials[i].ismissing && i < FoundMesh.Materials.Count && FoundMesh.Materials[i] != null)
+                                materials[i] = new FileImportHelperTaskMaterial(importer.unityProjectImporter, FoundMesh.Materials[i]);
+                            UnityPackageImporter.Msg("Preserved native material at index \"" + i + "\" on skinnedmeshrenderer named \"" + FoundMesh.Slot.Name + "\" for non-.mat asset reference.");
                         }
                         else
                         {
-                            materials.Add(new FileImportHelperTaskMaterial(material.guid, filemat, importer.unityProjectImporter));
-                            UnityPackageImporter.Msg("Imported a material at index \"" + i + "\" on skinnedmeshrenderer named \"" + FoundMesh.Slot.Name + "\" by tacking onto the end.");
+                            var preserved = i < FoundMesh.Materials.Count && FoundMesh.Materials[i] != null
+                                ? new FileImportHelperTaskMaterial(importer.unityProjectImporter, FoundMesh.Materials[i])
+                                : new FileImportHelperTaskMaterial(importer.unityProjectImporter);
+                            materials.Add(preserved);
+                            UnityPackageImporter.Msg("Preserved native material at index \"" + i + "\" on skinnedmeshrenderer named \"" + FoundMesh.Slot.Name + "\" for non-.mat asset reference.");
                         }
 
                         await default(ToBackground);
