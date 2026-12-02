@@ -58,24 +58,40 @@ internal static class PoiyomiSettings
                 Encode(Channel("SpecularMask", 4), "_MochieSpecularMaskInvert"));
     }
 
+    internal static PoiyomiMatcapResult Matcap(UnityMaterialData data)
+    {
+        if (!data.Enabled("_MatcapEnable"))
+            return new(false, 0f, null);
+        if (data.Texture("_MatcapMask") != null)
+            return new(false, 0f, "Poiyomi masked MatCap cannot be restricted natively on XiexeToonMaterial and was skipped to avoid tinting the whole surface.");
+        bool hasModeFlags = data.Numbers.ContainsKey("_MatcapAdd") ||
+            data.Numbers.ContainsKey("_MatcapMultiply") ||
+            data.Numbers.ContainsKey("_MatcapReplace");
+        if (!hasModeFlags)
+            return new(true, 1f, null);
+        float add = Math.Clamp(data.Number("_MatcapAdd"), 0f, 1f);
+        if (add <= 0f)
+            return new(false, 0f, "Non-additive Poiyomi MatCap (multiply/replace) cannot be reproduced as additive on XiexeToonMaterial and was skipped.");
+        string note = (data.Number("_MatcapMultiply") > 0f || data.Number("_MatcapReplace") > 0f)
+            ? "Poiyomi MatCap multiply/replace blending is approximated using its additive weight on XiexeToonMaterial."
+            : null;
+        return new(true, add, note);
+    }
+
     internal static IEnumerable<string> Warnings(UnityMaterialData data, bool pbs)
     {
         if (!data.Numbers.ContainsKey("_LightingMode") || !data.Numbers.ContainsKey("_ShadingEnabled"))
             yield return "Poiyomi lighting settings are incomplete; using default lighting. Shader defaults cannot be recovered from a missing or stripped shader.";
         if (!Enum.IsDefined(typeof(PoiyomiLighting), Lighting(data)))
             yield return "This Poiyomi lighting mode is unknown; using basic toon lighting.";
-        if (pbs && (data.Enabled("_EnableOutlines") || data.Enabled("_EnableRimLighting") || data.Enabled("_MatcapEnable") || data.Enabled("_SubsurfaceScattering")))
+        if (pbs && (data.Enabled("_EnableOutlines") || data.Enabled("_EnableRimLighting") || data.Enabled("_MatcapEnable") || data.Enabled("_Matcap2Enable") || data.Enabled("_SubsurfaceScattering")))
             yield return "The SDK-compatible PBS path cannot reproduce toon outlines, rim lighting, MatCap or subsurface effects.";
+        if (!pbs && data.Enabled("_Matcap2Enable"))
+            yield return "Poiyomi second MatCap layer is not natively supported by XiexeToonMaterial.";
         if (data.Enabled("_AlphaDithering") || data.Enabled("_AlphaDistanceFade") || data.Enabled("_AlphaToCoverage"))
             yield return "Advanced Poiyomi alpha effects are approximated with alpha blending.";
-        if (data.Enabled("_MainColorAdjustToggle"))
-            yield return "Main color adjustment is limited to toon saturation; hue, masks and other color adjustments are not baked.";
-        if (data.Enabled("_DetailEnabled") && !pbs)
-            yield return "Detail layers are not supported by the toon conversion.";
         if (data.Enabled("_VertexManipulationsEnabled"))
             yield return "Vertex manipulation is not reproduced; the PBS path only approximates height displacement.";
-        if (data.Enabled("_EnableEmission1") || data.Enabled("_EnableEmission2") || data.Enabled("_EnableEmission3"))
-            yield return "Additional emission layers are not converted.";
         if (data.Enabled("_ScrollingEmission") || data.Enabled("_EmissionScrollingEnabled") || data.Enabled("_EmissionBlinkingEnabled") || data.Enabled("_EnableGITDEmission"))
             yield return "Dynamic emission scrolling, blinking and lighting-dependent strength are not reproduced by static texture composition.";
         if (data.Enabled("_EnableDissolve") || data.Enabled("_DissolveEnabled") || data.Enabled("_EnableAudioLink"))
@@ -84,3 +100,5 @@ internal static class PoiyomiSettings
             yield return "Invalid subsurface spread was clamped to keep the resulting material finite.";
     }
 }
+
+internal readonly record struct PoiyomiMatcapResult(bool Supported, float IntensityScale, string Warning);

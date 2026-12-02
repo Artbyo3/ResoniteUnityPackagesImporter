@@ -132,6 +132,17 @@ public class FileImportHelperTaskMaterial
             await default(ToWorld);
             importer.Session?.Check();
             var pbs = matslot.GetComponentOrAttach<PBS_Metallic>();
+            pbs.BlendMode.Value = StandardMaterialSettings.Blend(data) switch
+            {
+                StandardBlend.Cutout => BlendMode.Cutout,
+                StandardBlend.Alpha => BlendMode.Alpha,
+                StandardBlend.Transparent => BlendMode.Transparent,
+                _ => BlendMode.Opaque
+            };
+            pbs.AlphaCutoff.Value = data.Number("_Cutoff", 0.5f);
+            pbs.OffsetFactor.Value = data.Number("_OffsetFactor");
+            pbs.OffsetUnits.Value = data.Number("_OffsetUnits");
+            pbs.RenderQueue.Value = data.RenderQueue;
             finalMaterial = pbs;
             await default(ToBackground);
             importer.Session?.Check();
@@ -165,7 +176,8 @@ public class FileImportHelperTaskMaterial
                 importer.Session?.Check();
             }
 
-            string emissionGuid = GetTexGuid(textures, "_EmissionMap");
+            bool emissionOn = StandardMaterialSettings.EmissionEnabled(data);
+            string emissionGuid = emissionOn ? GetTexGuid(textures, "_EmissionMap") : null;
             if (emissionGuid != null)
             {
                 await AssignTextureAsync(emissionGuid, pbs.EmissiveMap, requiredForCompletion: false);
@@ -181,20 +193,40 @@ public class FileImportHelperTaskMaterial
                 importer.Session?.Check();
             }
 
+            string detailAlbedoGuid = GetTexGuid(textures, "_DetailAlbedoMap");
+            if (detailAlbedoGuid != null)
+            {
+                var detailData = GetTexData(textures, "_DetailAlbedoMap");
+                await AssignTextureAsync(detailAlbedoGuid, pbs.DetailAlbedoTexture, requiredForCompletion: false);
+                await default(ToWorld);
+                importer.Session?.Check();
+                pbs.DetailTextureScale.Value = new float2(detailData.sx, detailData.sy);
+                pbs.DetailTextureOffset.Value = new float2(detailData.ox, detailData.oy);
+                await default(ToBackground);
+                importer.Session?.Check();
+            }
+
+            string detailNormalGuid = GetTexGuid(textures, "_DetailNormalMap");
+            if (detailNormalGuid != null)
+            {
+                await AssignTextureAsync(detailNormalGuid, pbs.DetailNormalMap, normalMap: true, requiredForCompletion: false);
+                await default(ToBackground);
+                importer.Session?.Check();
+            }
+
             await default(ToWorld);
             importer.Session?.Check();
             if (floats.TryGetValue("_Metallic", out float metallic)) pbs.Metallic.Value = metallic;
-            if (floats.TryGetValue("_Smoothness", out float smoothness)) pbs.Smoothness.Value = smoothness;
+            pbs.Smoothness.Value = StandardMaterialSettings.Smoothness(data, metallicGuid != null);
             if (floats.TryGetValue("_BumpScale", out float bumpScale)) pbs.NormalScale.Value = bumpScale;
+            if (floats.TryGetValue("_DetailNormalMapScale", out float detailNormalScale)) pbs.DetailNormalScale.Value = detailNormalScale;
 
-            if (colors.TryGetValue("_Color", out var col))
-            {
-                pbs.AlbedoColor.Value = new colorX(col.r, col.g, col.b, col.a);
-            }
-            if (colors.TryGetValue("_EmissionColor", out var emCol))
-            {
-                pbs.EmissiveColor.Value = new colorX(emCol.r, emCol.g, emCol.b, emCol.a);
-            }
+            var col = StandardMaterialSettings.AlbedoColor(data);
+            pbs.AlbedoColor.Value = new colorX(col.r, col.g, col.b, col.a, ColorProfile.sRGB);
+            if (emissionOn && colors.TryGetValue("_EmissionColor", out var emCol))
+                pbs.EmissiveColor.Value = new colorX(emCol.r, emCol.g, emCol.b, emCol.a, ColorProfile.Linear);
+            else
+                pbs.EmissiveColor.Value = colorX.Black;
             await default(ToBackground);
             importer.Session?.Check();
         }
