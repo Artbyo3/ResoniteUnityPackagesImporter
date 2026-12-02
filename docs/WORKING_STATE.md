@@ -65,13 +65,13 @@ Branch `fix/real-avatar-runtime-bugs` (branched from `master` at `9190383`):
 
 ## Next actionable dependency
 
-- Build and install the updated `fix/real-avatar-runtime-bugs` branch via
-  `scripts/Install-Mod.ps1` (superseding installed `F7DC5362` once owner
-  requests install with Resonite closed), then run a live test in Resonite to
-  verify **Create Avatar** enablement, standalone `.asset` humanoid rigs,
-  missing-texture FBX material import, Yumeka FX toggles, Costume selector, and
-  physbone/constraint behavior.
-- Wait: remaining offline package audit items (outside the current 5-fix batch):
+- Owner live test of installed checkpoint `98DB9CEA` (from
+  `fix/real-avatar-runtime-bugs`, installed 2026-12-01 with Resonite closed;
+  ready for live test, not yet live-verified): confirm **Create Avatar**
+  enablement across VRCFury scaling/legacy Auto outfits and standalone
+  `Avatar` `.asset` prefabs, missing-texture FBX material import, Yumeka FX
+  toggles, Costume selector, and physbone/constraint behavior.
+- Remaining offline package audit items (outside the current 5-fix batch):
   1 remaining structural `planErr` and 4 remaining `composeErr` items (`3x`
   unresolvable `m_RemovedComponents` / `m_RemovedGameObjects`, `1x`
   `m_ConstrainProportionsScale`) in 1 of 17 cached packages.
@@ -98,14 +98,14 @@ Branch `fix/real-avatar-runtime-bugs` (branched from `master` at `9190383`):
   `colliders` 990, `constraints` 16, `behaviors` 6, `fxLayers` 5).
 - Not run (engine-bound): `Tests/ModelUnits`, `Tests/Textures`,
   `--serialized-skin`, `--engine-api`/`--dump-type`, `scripts/RunStationDemo.py`,
-  `scripts/Install-Mod.ps1`, and all in-game checks.
+  and all in-game checks.
 
 ## Installed versus live-verified
 
 - Installed 2026-12-01 (via `scripts/Install-Mod.ps1` on owner request, with
   Resonite closed): ResoniteModLoader 5.0.4, Harmony 3.0.0, and
-  UnityPackageImporter `F7DC5362` (SHA-256
-  `F7DC5362FC4FC1C193049B6D33B02CAE1B5955557293615EA64C938EE89C25F0`, from
+  UnityPackageImporter `98DB9CEA` (SHA-256
+  `98DB9CEABA23F50D24544013EE331DDA58035D8998990439B81DD4384432B6E9`, from
   `fix/real-avatar-runtime-bugs`; ready for live test, not yet live-verified).
 - No whole-avatar live acceptance yet. The consolidated acceptance checklist
   lives in [AVATAR_CONVERSION_PROGRESS.md](AVATAR_CONVERSION_PROGRESS.md).
