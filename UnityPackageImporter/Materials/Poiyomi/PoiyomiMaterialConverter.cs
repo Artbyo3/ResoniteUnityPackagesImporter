@@ -26,11 +26,16 @@ internal sealed class PoiyomiMaterialConverter
         bool pbs = !forceToon && PoiyomiSettings.UsesPbs(data);
         foreach (var warning in PoiyomiSettings.Warnings(data, pbs))
         {
-            string msg = Path.GetFileName(owner.SourceFile) + ": " + warning;
-            UnityPackageImporter.Warn(msg);
-            owner.importer?.RegisterMaterialWarning(owner.MaterialGuid, msg);
+            converter.Warn(warning);
         }
         return pbs ? await converter.Pbs() : await converter.Toon();
+    }
+
+    private void Warn(string message)
+    {
+        string msg = Path.GetFileName(owner.SourceFile) + ": " + message;
+        UnityPackageImporter.Warn(msg);
+        owner.importer?.RegisterMaterialWarning(owner.MaterialGuid, msg);
     }
 
     private float N(string key, float fallback = 0) => data.Number(key, fallback);
@@ -62,6 +67,85 @@ internal sealed class PoiyomiMaterialConverter
         }
     }
 
+    private bool HasAnyEmission() =>
+        On("_EnableEmission") || On("_EnableEmission1") || On("_EnableEmission2") || On("_EnableEmission3");
+
+    private async Task AssignEmissionAsync(
+        AssetRef<ITexture2D> targetMap,
+        Sync<colorX> targetColor,
+        bool requireMainUv0,
+        float albedoScaleX,
+        float albedoScaleY,
+        float albedoOffsetX,
+        float albedoOffsetY,
+        Sync<float2> scaleField = null,
+        Sync<float2> offsetField = null,
+        Sync<int> uvField = null)
+    {
+        bool onlyBase = On("_EnableEmission") && !On("_EnableEmission1") && !On("_EnableEmission2") && !On("_EnableEmission3");
+        if (onlyBase)
+        {
+            var emissionPlan = PoiyomiEmissionPlan.Create(data);
+            bool pbsTransformMismatch = requireMainUv0 && emissionPlan.Inputs.Any(i =>
+                i.Uv != 0 || i.ScaleX != albedoScaleX || i.ScaleY != albedoScaleY ||
+                i.OffsetX != albedoOffsetX || i.OffsetY != albedoOffsetY);
+            if (emissionPlan.UnsupportedReason == null && !pbsTransformMismatch)
+            {
+                await EmissionTextureImporter.AssignAsync(owner, emissionPlan, targetMap,
+                    ready => targetColor.Value = ready ? Color(PoiyomiSettings.Emission(data), true) : colorX.Black);
+                await default(ToWorld);
+                owner.importer.Session?.Check();
+                if (uvField != null) uvField.Value = emissionPlan.Uv;
+                var input = emissionPlan.Inputs.Count == 0 ? null : emissionPlan.Inputs[0];
+                if (scaleField != null) scaleField.Value = input == null ? new float2(1, 1) : new float2(input.ScaleX, input.ScaleY);
+                if (offsetField != null) offsetField.Value = input == null ? new float2(0, 0) : new float2(input.OffsetX, input.OffsetY);
+                return;
+            }
+        }
+
+        var multiPlan = MultiEmissionPlan.CreatePoiyomi(data, requireMainUv0);
+        foreach (string warning in multiPlan.Warnings) Warn(warning);
+        if (requireMainUv0 && multiPlan.RequiresBake &&
+            (MathF.Abs(albedoScaleX - 1f) > 1e-5f || MathF.Abs(albedoScaleY - 1f) > 1e-5f ||
+             MathF.Abs(albedoOffsetX) > 1e-5f || MathF.Abs(albedoOffsetY) > 1e-5f))
+        {
+            Warn("PBS emission cannot separate its UV0 transform from the tiled albedo transform and was skipped.");
+            targetMap.Target = null;
+            targetColor.Value = colorX.Black;
+            return;
+        }
+        if (multiPlan.RequiresBake)
+        {
+            var hdr = multiPlan.OutputHdrScale;
+            await BakedTextureImporter.AssignAsync(
+                owner,
+                multiPlan.RequiredGuids,
+                multiPlan.Key,
+                (paths, destination, check) => TextureCompositionBaker.BakeMultiEmission(multiPlan, paths, destination, check),
+                targetMap,
+                "Baked Poiyomi multi-layer emission",
+                setReady: ready => targetColor.Value = ready
+                    ? Color((hdr.r, hdr.g, hdr.b, 1), true)
+                    : colorX.Black);
+            await default(ToWorld);
+            owner.importer.Session?.Check();
+            if (uvField != null) uvField.Value = multiPlan.Uv;
+            if (scaleField != null) scaleField.Value = new float2(1, 1);
+            if (offsetField != null) offsetField.Value = new float2(0, 0);
+        }
+        else if (multiPlan.HasEmission)
+        {
+            targetMap.Target = null;
+            var hdr = multiPlan.OutputHdrScale;
+            targetColor.Value = Color((hdr.r, hdr.g, hdr.b, 1), true);
+        }
+        else
+        {
+            targetMap.Target = null;
+            targetColor.Value = colorX.Black;
+        }
+    }
+
     private async Task<PBS_Metallic> Pbs()
     {
         await default(ToWorld);
@@ -77,18 +161,43 @@ internal sealed class PoiyomiMaterialConverter
         p.NormalScale.Value = N("_BumpScale", 1);
         p.Metallic.Value = On("_MochieBRDF") ? N("_MochieMetallicMultiplier", 1) : 0;
         p.Smoothness.Value = On("_MochieBRDF") ? N("_MochieRoughnessMultiplier", 1) : 0;
-        await Texture("_MainTex", p.AlbedoTexture, p.TextureScale, p.TextureOffset);
+
+        var mainPlan = MainTextureBakePlan.CreatePoiyomi(data, pbs: true);
+        foreach (string warning in mainPlan.Warnings) Warn(warning);
+        float albedoSx = 1f, albedoSy = 1f, albedoOx = 0f, albedoOy = 0f;
+        if (mainPlan.NeedsBake && mainPlan.RequiredGuids.Count > 0)
+        {
+            await BakedTextureImporter.AssignAsync(
+                owner,
+                mainPlan.RequiredGuids,
+                mainPlan.Key,
+                (paths, destination, check) => TextureCompositionBaker.BakeMain(mainPlan, paths, destination, check),
+                p.AlbedoTexture,
+                "Baked Poiyomi PBS albedo",
+                fallbackGuid: mainPlan.BaseTextureGuid);
+            await default(ToWorld);
+            owner.importer.Session?.Check();
+            albedoSx = mainPlan.OutputScaleX;
+            albedoSy = mainPlan.OutputScaleY;
+            albedoOx = mainPlan.OutputOffsetX;
+            albedoOy = mainPlan.OutputOffsetY;
+            p.TextureScale.Value = new float2(albedoSx, albedoSy);
+            p.TextureOffset.Value = new float2(albedoOx, albedoOy);
+            if (mainPlan.BakeBaseColor) p.AlbedoColor.Value = colorX.White;
+        }
+        else
+        {
+            await Texture("_MainTex", p.AlbedoTexture, p.TextureScale, p.TextureOffset);
+            if (data.Textures.TryGetValue("_MainTex", out var mainUv))
+            {
+                albedoSx = mainUv.sx; albedoSy = mainUv.sy; albedoOx = mainUv.ox; albedoOy = mainUv.oy;
+            }
+        }
+
         await Texture("_BumpMap", p.NormalMap, normal: true);
         await Texture("_LightingAOMaps", p.OcclusionMap);
-        if (On("_EnableEmission"))
-        {
-            var emissionPlan = PoiyomiEmissionPlan.Create(data);
-            var main = data.Textures.TryGetValue("_MainTex", out var uv) ? uv : (guid: (string)null, sx: 1f, sy: 1f, ox: 0f, oy: 0f);
-            if (emissionPlan.Inputs.Any(i => i.Uv != 0 || i.ScaleX != main.sx || i.ScaleY != main.sy || i.OffsetX != main.ox || i.OffsetY != main.oy))
-                emissionPlan = new TextureCompositionPlan(emissionPlan.Inputs, "PBS emission requires the same UV0 transform as the albedo");
-            await EmissionTextureImporter.AssignAsync(owner, emissionPlan, p.EmissiveMap,
-                ready => p.EmissiveColor.Value = ready ? Color(PoiyomiSettings.Emission(data), true) : colorX.Black);
-        }
+        if (HasAnyEmission())
+            await AssignEmissionAsync(p.EmissiveMap, p.EmissiveColor, true, albedoSx, albedoSy, albedoOx, albedoOy);
         if (On("_MochieBRDF")) await Texture("_MochieMetallicMaps", p.MetallicMap, transform: PoiyomiSettings.MetallicTransform(data, true));
         if (On("_DetailEnabled"))
         {
@@ -122,7 +231,6 @@ internal sealed class PoiyomiMaterialConverter
         t.ColorMask.Value = (ColorMask)(int)N("_ColorMask", 15);
         t.RenderQueue.Value = data.RenderQueue;
         t.Color.Value = C("_Color", (1, 1, 1, 1));
-        t.Saturation.Value = On("_MainColorAdjustToggle") ? 1 + N("_Saturation") : 1;
         t.AlbedoUV.Value = (int)N("_MainTexUV");
         t.UseVertexColors.Value = On("_MainVertexColoringEnabled") && N("_MainVertexColoring") >= 0.5f;
         t.VertexColorInterpolationSpace.Value = On("_MainVertexColoringLinearSpace") ? ColorProfile.Linear : ColorProfile.sRGB;
@@ -145,22 +253,61 @@ internal sealed class PoiyomiMaterialConverter
         t.OcclusionColor.Value = colorX.Black;
         t.OcclusionUV.Value = (int)N("_LightingAOMapsUV");
 
-        await Texture("_MainTex", t.MainTexture, t.MainTextureScale, t.MainTextureOffset);
-        await Texture("_BumpMap", t.NormalMap, t.NormalMapScale, t.NormalMapOffset, normal: true);
-        await Texture("_LightingAOMaps", t.OcclusionMap, t.OcclusionMapScale, t.OcclusionMapOffset);
-        await Reflections(t);
-        if (On("_EnableEmission"))
+        var mainPlan = MainTextureBakePlan.CreatePoiyomi(data, pbs: false);
+        foreach (string warning in mainPlan.Warnings) Warn(warning);
+        t.Saturation.Value = !mainPlan.ColorAdjustBaked && On("_MainColorAdjustToggle") ? 1 + N("_Saturation") : 1;
+
+        if (mainPlan.NeedsBake && mainPlan.RequiredGuids.Count > 0)
         {
-            var emissionPlan = PoiyomiEmissionPlan.Create(data);
-            await EmissionTextureImporter.AssignAsync(owner, emissionPlan, t.EmissionMap,
-                ready => t.EmissionColor.Value = ready ? Color(PoiyomiSettings.Emission(data), true) : colorX.Black);
+            await BakedTextureImporter.AssignAsync(
+                owner,
+                mainPlan.RequiredGuids,
+                mainPlan.Key,
+                (paths, destination, check) => TextureCompositionBaker.BakeMain(mainPlan, paths, destination, check),
+                t.MainTexture,
+                "Baked Poiyomi toon albedo",
+                fallbackGuid: mainPlan.BaseTextureGuid);
             await default(ToWorld);
             owner.importer.Session?.Check();
-            t.EmissionUV.Value = emissionPlan.Uv;
-            var input = emissionPlan.Inputs.Count == 0 ? null : emissionPlan.Inputs[0];
-            t.EmissionMapScale.Value = input == null ? new float2(1, 1) : new float2(input.ScaleX, input.ScaleY);
-            t.EmissionMapOffset.Value = input == null ? new float2(0, 0) : new float2(input.OffsetX, input.OffsetY);
+            t.MainTextureScale.Value = new float2(mainPlan.OutputScaleX, mainPlan.OutputScaleY);
+            t.MainTextureOffset.Value = new float2(mainPlan.OutputOffsetX, mainPlan.OutputOffsetY);
+            if (mainPlan.BakeBaseColor) t.Color.Value = colorX.White;
         }
+        else
+        {
+            await Texture("_MainTex", t.MainTexture, t.MainTextureScale, t.MainTextureOffset);
+        }
+
+        var normalPlan = NormalMapBlendPlan.CreatePoiyomiToon(data);
+        foreach (string warning in normalPlan.Warnings) Warn(warning);
+        if (normalPlan.NeedsBake)
+        {
+            await BakedTextureImporter.AssignAsync(
+                owner,
+                normalPlan.RequiredGuids,
+                normalPlan.Key,
+                (paths, destination, check) => TextureCompositionBaker.BakeNormal(normalPlan, paths, destination, check),
+                t.NormalMap,
+                "Blended Poiyomi detail normal map",
+                isNormalMap: true,
+                linear: true,
+                fallbackGuid: normalPlan.FallbackGuid);
+            await default(ToWorld);
+            owner.importer.Session?.Check();
+            t.NormalScale.Value = 1f;
+            t.NormalMapScale.Value = new float2(1, 1);
+            t.NormalMapOffset.Value = new float2(0, 0);
+            t.NormalUV.Value = normalPlan.Uv;
+        }
+        else
+        {
+            await Texture("_BumpMap", t.NormalMap, t.NormalMapScale, t.NormalMapOffset, normal: true);
+        }
+
+        await Texture("_LightingAOMaps", t.OcclusionMap, t.OcclusionMapScale, t.OcclusionMapOffset);
+        await Reflections(t);
+        if (HasAnyEmission())
+            await AssignEmissionAsync(t.EmissionMap, t.EmissionColor, false, 1f, 1f, 0f, 0f, t.EmissionMapScale, t.EmissionMapOffset, t.EmissionUV);
         if (On("_MatcapEnable"))
         {
             await Texture("_Matcap", t.Matcap, alphaRgb: true);
@@ -259,7 +406,16 @@ internal sealed class PoiyomiMaterialConverter
 
     private async Task Shadows(XiexeToonMaterial t)
     {
-        if (N("_ShadingEnabled", 1) == 0) return;
+        if (N("_ShadingEnabled", 1) == 0 || PoiyomiSettings.Lighting(data) == PoiyomiLighting.Flat)
+        {
+            await default(ToBackground);
+            owner.importer.Session?.Check();
+            var flat = await owner.ImportLocalTextureFile(LilToonRamp.GetWhiteFile(RampDirectory), "Poiyomi flat shadow ramp", clamp: true, mipmaps: false);
+            await default(ToWorld);
+            owner.importer.Session?.Check();
+            t.ShadowRamp.Target = flat;
+            return;
+        }
         switch (PoiyomiSettings.Lighting(data))
         {
             case PoiyomiLighting.TextureRamp:

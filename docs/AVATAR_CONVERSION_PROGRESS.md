@@ -4,6 +4,37 @@ Local work on 2026-10-24, based on master a93144b. This ledger is not a release
 announcement or a claim of complete avatar compatibility. No changes in this
 ledger have been confirmed by a live Resonite import.
 
+## Phase 3 shader and material visual fidelity (`feat/material-shader-fidelity`, 2026-12-02)
+
+Implemented offline on `feat/material-shader-fidelity` off `master` (`68e0b09`) and
+verified against 1,538 C# regression tests (not yet installed or live-verified in
+Resonite):
+
+- Engine-free baking and UV plans (`LayerUvTransform`, `MainTextureBakePlan`,
+  `NormalMapBlendPlan`, `MultiEmissionPlan`, `MetallicGlossPackPlan`,
+  `TextureCompositionBaker`, `BakedTextureImporter`):
+  - Baked lilToon `_MainTexHSVG`, `_MainGradationTex`, 2nd/3rd main overlays
+    (blend/alpha modes, masks, decal clamp, static rotation), and `_AlphaMask`
+    modes, plus Poiyomi `_MainColorAdjustToggle` (hue, saturation, brightness,
+    min brightness, mask), Toon `_DetailEnabled` albedo, and decals 0–3 (position,
+    scale, static rotation, tiling, blend modes, masks) into cached RGBA PNGs with
+    companion-package recovery (`MissingTextureAssignments.RegisterMany`).
+  - Blended lilToon `_BumpMap` + `_Bump2ndMap` (+ `_Bump2ndScaleMask`) and Poiyomi
+    Toon `_BumpMap` + `_DetailNormalMap` via tangent-space Reoriented Normal
+    Mapping (RNM).
+  - Combined static multi-layer emission for lilToon (`_UseEmission` +
+    `_UseEmission2nd`) and Poiyomi (`_EnableEmission` + `_EnableEmission1`–`3`) with
+    per-channel HDR multiplier normalization.
+- Native material property mappings (`LilToonSettings`, `LilToonRamp`,
+  `LilToonMaterialConverter`, `PoiyomiSettings`, `PoiyomiMaterialConverter`):
+  - Added lilToon `_UseRim` / `_UseBacklight`, `_UseReflection` (+
+    `_MetallicMap` / `_SmoothnessTex` packing), unmasked Additive/Screen MatCap
+    approximation, and averaged `_ShadowColorTex` / `_Shadow2ndColorTex` /
+    `_Shadow3rdColorTex` / `_OutlineTex` tinting.
+  - Mapped `PoiyomiLighting.Flat` / disabled shading to a flat white ramp and
+    updated Poiyomi warnings to stop flagging now-baked color adjust, toon detail,
+    and emission layers while retaining honest warnings for Tier 3 engine limits.
+
 ## `4BC449D2` live verification, paused runtime colliders, and embedded FBX materials (`fix/live-test-addons-mbones-physbones`, 2026-12-02)
 
 Live test of `4BC449D2` across 4 packages (`2026.11.30.1384`, 0 mod `[ERROR]`

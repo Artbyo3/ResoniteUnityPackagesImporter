@@ -50,6 +50,11 @@
     <Compile Include="../UnityPackageImporter/Materials/EmissionPlanInputs.cs" Link="Materials/EmissionPlanInputs.cs" />
     <Compile Include="../UnityPackageImporter/Materials/Poiyomi/PoiyomiEmissionPlan.cs" Link="Materials/Poiyomi/PoiyomiEmissionPlan.cs" />
     <Compile Include="../UnityPackageImporter/Materials/LilToon/LilToonEmissionPlan.cs" Link="Materials/LilToon/LilToonEmissionPlan.cs" />
+    <Compile Include="../UnityPackageImporter/Materials/LayerUvTransform.cs" Link="Materials/LayerUvTransform.cs" />
+    <Compile Include="../UnityPackageImporter/Materials/MainTextureBakePlan.cs" Link="Materials/MainTextureBakePlan.cs" />
+    <Compile Include="../UnityPackageImporter/Materials/NormalMapBlendPlan.cs" Link="Materials/NormalMapBlendPlan.cs" />
+    <Compile Include="../UnityPackageImporter/Materials/MultiEmissionPlan.cs" Link="Materials/MultiEmissionPlan.cs" />
+    <Compile Include="../UnityPackageImporter/Materials/MetallicGlossPackPlan.cs" Link="Materials/MetallicGlossPackPlan.cs" />
     <Compile Include="../UnityPackageImporter/Models/LilToonRamp.cs" Link="LilToonRamp.cs" />
     <Compile Include="../UnityPackageImporter/Models/SkinBoneMapping.cs" Link="SkinBoneMapping.cs" />
     <Compile Include="../UnityPackageImporter/Models/HandCalibration.cs" Link="HandCalibration.cs" />

@@ -1,22 +1,18 @@
 # lilToon
 
-A supported subset of lilToon properties is converted to native Resonite materials. **This is an approximation, not a complete recreation of the Unity shader.**
+A supported subset of lilToon properties is converted to native Resonite materials (`XiexeToonMaterial`). **This is an approximation, not a complete recreation of the Unity shader.**
 
-## Static first-layer emission
+## What transfers
 
-Compatible emission maps and blend masks use the same texture-composition baker as Poiyomi. The conversion preserves lilToon's RGB-and-alpha mask multiplication and includes the main texture transform in the mask coordinates.
-
-Inputs must share a representable UV set and transform. Missing compound inputs can recover across separate companion imports. If required material data is missing, the station may request a companion package.
+- **Base albedo & baked layers:** `_MainTex` + `_Color`, HSVG color adjustment (`_MainTexHSVG`), gradation mapping (`_MainGradationTex`), 2nd and 3rd main texture overlays (`_UseMain2ndTex`, `_UseMain3rdTex` with blend modes, alpha modes, decal bounds, static rotation, and blend masks), and `_AlphaMask` modes are baked into the main RGBA texture.
+- **Normals:** Single normal maps and dual normal maps (`_UseBumpMap` + `_UseBump2ndMap`, including `_Bump2ndScaleMask`) are blended via Reoriented Normal Mapping (RNM).
+- **Static multi-layer emission:** First and second static emission layers (`_UseEmission` + `_UseEmission2nd`) are composited with RGB+alpha blend masks, main texture transforms, fluorescence scaling, and HDR color normalization.
+- **Lighting, reflections & rims:** 3-band shadow ramps (including averaged `_ShadowColorTex` / `_Shadow2ndColorTex` / `_Shadow3rdColorTex` tinting), outlines (including averaged `_OutlineTex` tinting), rim lighting (`_UseRim`) and backlight approximation (`_UseBacklight`), metallic/smoothness/specular reflections (`_UseReflection` with packed `_MetallicGlossMap` or separate `_MetallicMap` / `_SmoothnessTex`), and unmasked Additive/Screen MatCap.
 
 ## What is not handled by this path
 
-- Animated coordinates, gradients, blinking and parallax.
-- Non-additive blending and emission blended with the fully shaded base color.
-- Incompatible wrapping and HDR input textures.
-- Additional emission layers and other shader masks remain partial or unsupported.
+- Animated scrolling/rotating UVs, blinking, audio-reactive effects (`_UseAudioLink`), glitter, parallax, non-additive emission blending, and emission blended with shaded base color.
+- Cross-UV 2nd/3rd layers or 2nd normal maps that rely on a separate UV channel other than UV0.
+- Masked MatCap layers and 2nd MatCap layers (skipped with a warning rather than blowing out the whole surface).
 
-Unsupported emission contributions are disabled with a warning rather than imported without their masks. Advanced and animated lilToon effects may also be missing.
-
-## Where to check the result
-
-Limitations appear on the item's unified import status, on the station tablet, and in its in-world receipt. Visual limitations alone do not block avatar creation; structural readiness is checked separately.
+Unsupported or approximated features appear on the item's unified import status, on the station tablet, and in its in-world receipt. Visual limitations alone do not block avatar creation; structural readiness is checked separately.

@@ -64,18 +64,16 @@ internal static class PoiyomiSettings
             yield return "Poiyomi lighting settings are incomplete; using default lighting. Shader defaults cannot be recovered from a missing or stripped shader.";
         if (!Enum.IsDefined(typeof(PoiyomiLighting), Lighting(data)))
             yield return "This Poiyomi lighting mode is unknown; using basic toon lighting.";
-        if (pbs && (data.Enabled("_EnableOutlines") || data.Enabled("_EnableRimLighting") || data.Enabled("_MatcapEnable") || data.Enabled("_SubsurfaceScattering")))
+        if (pbs && (data.Enabled("_EnableOutlines") || data.Enabled("_EnableRimLighting") || data.Enabled("_MatcapEnable") || data.Enabled("_Matcap2Enable") || data.Enabled("_SubsurfaceScattering")))
             yield return "The SDK-compatible PBS path cannot reproduce toon outlines, rim lighting, MatCap or subsurface effects.";
+        if (!pbs && data.Enabled("_Matcap2Enable"))
+            yield return "Poiyomi second MatCap layer is not natively supported by XiexeToonMaterial.";
+        if (!pbs && data.Enabled("_MatcapEnable") && data.Texture("_MatcapMask") != null)
+            yield return "Poiyomi MatCap mask cannot be applied natively on XiexeToonMaterial; the primary MatCap applies across the surface.";
         if (data.Enabled("_AlphaDithering") || data.Enabled("_AlphaDistanceFade") || data.Enabled("_AlphaToCoverage"))
             yield return "Advanced Poiyomi alpha effects are approximated with alpha blending.";
-        if (data.Enabled("_MainColorAdjustToggle"))
-            yield return "Main color adjustment is limited to toon saturation; hue, masks and other color adjustments are not baked.";
-        if (data.Enabled("_DetailEnabled") && !pbs)
-            yield return "Detail layers are not supported by the toon conversion.";
         if (data.Enabled("_VertexManipulationsEnabled"))
             yield return "Vertex manipulation is not reproduced; the PBS path only approximates height displacement.";
-        if (data.Enabled("_EnableEmission1") || data.Enabled("_EnableEmission2") || data.Enabled("_EnableEmission3"))
-            yield return "Additional emission layers are not converted.";
         if (data.Enabled("_ScrollingEmission") || data.Enabled("_EmissionScrollingEnabled") || data.Enabled("_EmissionBlinkingEnabled") || data.Enabled("_EnableGITDEmission"))
             yield return "Dynamic emission scrolling, blinking and lighting-dependent strength are not reproduced by static texture composition.";
         if (data.Enabled("_EnableDissolve") || data.Enabled("_DissolveEnabled") || data.Enabled("_EnableAudioLink"))

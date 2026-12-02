@@ -1470,6 +1470,7 @@ MaterialConversionTests.Register(Test);
 PoiyomiConversionTests.Register(Test, Check);
 MaterialSlotAssignmentTests.Register(Test, Check);
 TextureCompositionTests.Register(Test, Check);
+MaterialFidelityTests.Register(Test, Check);
 NativeSkinBindingTests.Register(Test);
 ClothingFoundationTests.Register(Test);
 MaterialRecoveryTests.Register(Test);
