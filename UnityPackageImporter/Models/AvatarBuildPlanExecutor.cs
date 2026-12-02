@@ -129,11 +129,28 @@ public static class AvatarBuildPlanExecutor
         if (!ValidateResolvedSlots(merge, avatarRootSlot, sourceSlot, targetSlot)) return;
 
         float scaleFactor = 1;
-        if (merge.UseAutomaticRootScaleRatio &&
-            !VrcFuryArmatureSemantics.TryAutomaticRootScaleRatio(sourceSlot.GlobalScale.x, targetSlot.GlobalScale.x, out scaleFactor))
+        bool applyScaleMultiplier = false;
+        if (!merge.ForceOneWorldScale)
         {
-            merge.AddDiagnostic(AvatarOperationSeverity.Error, "Automatic armature scaling requires finite nonzero source and target root scales and a representable positive ratio.", "VRCFURY_INVALID_AUTOMATIC_SCALE");
-            return;
+            if (merge.UseAutomaticRootScaleRatio)
+            {
+                if (!VrcFuryArmatureSemantics.TryAutomaticRootScaleRatio(sourceSlot.GlobalScale.x, targetSlot.GlobalScale.x, merge.QuantizeAutomaticScaleToPowersOfTen, out scaleFactor))
+                {
+                    merge.AddDiagnostic(AvatarOperationSeverity.Error, "Automatic armature scaling requires finite nonzero source and target root scales and a representable positive ratio.", "VRCFURY_INVALID_AUTOMATIC_SCALE");
+                    return;
+                }
+                applyScaleMultiplier = true;
+            }
+            else if (merge.AlignScale && merge.ExplicitScaleFactor != 1f)
+            {
+                if (!float.IsFinite(merge.ExplicitScaleFactor) || merge.ExplicitScaleFactor <= 0)
+                {
+                    merge.AddDiagnostic(AvatarOperationSeverity.Error, "Explicit armature scale factor must be positive and finite.", "VRCFURY_INVALID_AUTOMATIC_SCALE");
+                    return;
+                }
+                scaleFactor = merge.ExplicitScaleFactor;
+                applyScaleMultiplier = true;
+            }
         }
 
         UnityPackageImporter.Msg($"Merging armature from '{sourceSlot.Name}' into '{targetSlot.Name}' (Source: {merge.Source.Framework})");
@@ -165,8 +182,8 @@ public static class AvatarBuildPlanExecutor
             pair => (Position: pair.Source.GlobalPosition, Rotation: pair.Source.GlobalRotation, Scale: pair.Source.GlobalScale));
         var targetTransforms = transfer.ToDictionary(pair => pair.Source,
             pair => (Position: pair.Target.GlobalPosition, Rotation: pair.Target.GlobalRotation,
-                Scale: merge.UseAutomaticRootScaleRatio ? pair.Target.GlobalScale * scaleFactor : pair.Target.GlobalScale));
-        if (merge.UseAutomaticRootScaleRatio && targetTransforms.Values.Any(transform =>
+                Scale: applyScaleMultiplier ? pair.Target.GlobalScale * scaleFactor : pair.Target.GlobalScale));
+        if (applyScaleMultiplier && targetTransforms.Values.Any(transform =>
             !float.IsFinite(transform.Scale.x) || !float.IsFinite(transform.Scale.y) || !float.IsFinite(transform.Scale.z) ||
             transform.Scale.x == 0 || transform.Scale.y == 0 || transform.Scale.z == 0))
         {
@@ -177,8 +194,8 @@ public static class AvatarBuildPlanExecutor
         {
             cancellationToken.ThrowIfCancellationRequested();
             var desired = VrcFuryArmatureSemantics.SelectWorldTransform(originalTransforms[source],
-                merge.UseAutomaticRootScaleRatio ? targetTransforms[source] : (target.GlobalPosition, target.GlobalRotation, target.GlobalScale),
-                merge.AlignPosition, merge.AlignRotation, merge.AlignScale);
+                applyScaleMultiplier ? targetTransforms[source] : (target.GlobalPosition, target.GlobalRotation, target.GlobalScale),
+                merge.AlignPosition, merge.AlignRotation, merge.AlignScale, merge.ForceOneWorldScale, float3.One);
             source.GlobalPosition = desired.Position;
             source.GlobalRotation = desired.Rotation;
             source.GlobalScale = desired.Scale;
@@ -224,7 +241,7 @@ public static class AvatarBuildPlanExecutor
         var desired = VrcFuryArmatureSemantics.SelectWorldTransform(
             (sourceSlot.GlobalPosition, sourceSlot.GlobalRotation, sourceSlot.GlobalScale),
             (targetSlot.GlobalPosition, targetSlot.GlobalRotation, targetSlot.GlobalScale),
-            attach.AlignPosition, attach.AlignRotation, attach.AlignScale);
+            attach.AlignPosition, attach.AlignRotation, attach.AlignScale, attach.ForceOneWorldScale, float3.One);
         sourceSlot.GlobalPosition = desired.Position;
         sourceSlot.GlobalRotation = desired.Rotation;
         sourceSlot.GlobalScale = desired.Scale;
@@ -304,17 +321,26 @@ public static class AvatarBuildPlanExecutor
             UnitySceneImportTask scene => scene.ComposedYaml,
             _ => File.ReadAllText(importer.ID.Value)
         };
-        var declarations = new List<(long RootId, string Guid, ParsedModelMeta Metadata)>();
+        var declarations = new List<(long RootId, string Guid, ParsedModelMeta Metadata, ParsedAvatarAsset AvatarAsset)>();
         foreach (var avatar in avatars)
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (!AuthoredHumanoidTargets.ReadAvatarGuid(yaml, avatar.GameObjectFileId, out string guid)) continue;
             ParsedModelMeta metadata = null;
+            ParsedAvatarAsset avatarAsset = null;
             if (guid != null && !importer.unityProjectImporter.ConflictedGuids.Contains(guid, StringComparer.OrdinalIgnoreCase) &&
                 importer.unityProjectImporter.AssetIDDict.TryGetValue(guid, out string path) &&
                 string.Equals(Path.GetExtension(path), ".fbx", StringComparison.OrdinalIgnoreCase) && File.Exists(path))
                 metadata = ModelMetaParser.ParseFile(path + UnityPackageImporter.UNITY_META_EXTENSION);
-            declarations.Add((avatar.GameObjectFileId, guid, metadata));
+            else if (guid == null && AuthoredHumanoidTargets.ReadAvatarAssetReference(yaml, avatar.GameObjectFileId, out string assetGuid, out long inlineFileId))
+            {
+                if (assetGuid != null && !importer.unityProjectImporter.ConflictedGuids.Contains(assetGuid, StringComparer.OrdinalIgnoreCase) &&
+                    importer.unityProjectImporter.AssetIDDict.TryGetValue(assetGuid, out string assetPath) && File.Exists(assetPath))
+                    avatarAsset = UnityAvatarAssetParser.ParseAssetOrModelMeta(assetPath);
+                else if (inlineFileId != 0)
+                    avatarAsset = UnityAvatarAssetParser.ParseInlineAvatar(yaml, inlineFileId);
+            }
+            declarations.Add((avatar.GameObjectFileId, guid, metadata, avatarAsset));
         }
         await default(ToWorld);
         foreach (var declaration in declarations)
@@ -324,9 +350,26 @@ public static class AvatarBuildPlanExecutor
             if (root == null || root.IsDestroyed || unityObjects.Values
                 .OfType<FrooxEngineRepresentation.GameObjectTypes.PrefabInstance>()
                 .Any(instance => instance.ImportRoot?.frooxEngineSlot == root)) continue;
-            var targets = declaration.Metadata == null ? new Dictionary<string, Slot>() :
-                AuthoredHumanoidTargets.Resolve(root, declaration.Guid, declaration.Metadata,
+            IReadOnlyDictionary<string, Slot> targets;
+            if (declaration.Metadata != null)
+            {
+                targets = AuthoredHumanoidTargets.Resolve(root, declaration.Guid, declaration.Metadata,
                     slot => slot.Children.Where(child => !child.IsDestroyed), slot => slot.Name);
+            }
+            else if (declaration.AvatarAsset != null && declaration.AvatarAsset.HumanBones.Count > 0)
+            {
+                var candidateObjects = root.GetAllChildren()
+                    .Where(slot => slot != null && !slot.IsDestroyed &&
+                        slot.GetComponent<FrooxEngine.SkinnedMeshRenderer>() == null &&
+                        slot.GetComponent<FrooxEngine.MeshRenderer>() == null)
+                    .ToArray();
+                targets = UnityAvatarAssetParser.ResolveBones(root, declaration.AvatarAsset,
+                    slot => slot.Children.Where(child => !child.IsDestroyed), slot => slot.Name, candidateObjects);
+            }
+            else
+            {
+                targets = new Dictionary<string, Slot>();
+            }
             var mapped = new Dictionary<BodyNode, Slot>();
             foreach (var target in targets)
             {

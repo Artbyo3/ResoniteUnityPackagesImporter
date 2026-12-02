@@ -18,7 +18,8 @@ public static class AvatarPhysBonePlanner
     public const long PhysBoneColliderScriptFileId = -1631200402;
     public const string ModularAvatarBlockerScriptGuid = "a5bf908a199a4648845ebe2fd3b5a4bd";
 
-    public static AvatarPhysBonePlan Compile(string yaml, long avatarRootId, CancellationToken token = default)
+    public static AvatarPhysBonePlan Compile(string yaml, long avatarRootId, CancellationToken token = default,
+        AuthoredAppearanceHierarchy? authoredHierarchy = null)
     {
         token.ThrowIfCancellationRequested();
         var diagnostics = new List<InitialAppearanceDiagnostic>();
@@ -44,12 +45,7 @@ public static class AvatarPhysBonePlanner
 
         token.ThrowIfCancellationRequested();
 
-
-        var gameObjects = new Dictionary<long, YamlMappingNode>();
-        var transformToGameObject = new Dictionary<long, long>();
-        var gameObjectToTransform = new Dictionary<long, long>();
-        var transformParents = new Dictionary<long, long>();
-        var transformChildren = new Dictionary<long, List<long>>();
+        var scope = new UnityTransformScope(stream.Documents, avatarRootId, authoredHierarchy);
         var components = new List<(long Id, int ClassId, YamlMappingNode Body)>();
 
         foreach (var doc in stream.Documents)
@@ -62,46 +58,11 @@ public static class AvatarPhysBonePlanner
             long fileId = ParseHeaderId(rootNode);
             int classId = ParseClassId(tag, entry.Key);
 
-            if (classId == 1)
-            {
-                gameObjects[fileId] = body;
-            }
-            else if (classId == 4)
-            {
-                long goId = ReferenceNode(Get(body, "m_GameObject"));
-                transformToGameObject[fileId] = goId;
-                if (goId != 0) gameObjectToTransform[goId] = fileId;
-
-                long father = ReferenceNode(Get(body, "m_Father"));
-                if (father != 0) transformParents[fileId] = father;
-
-                var children = Sequence(body, "m_Children")
-                    .Select(ReferenceNode)
-                    .Where(id => id != 0)
-                    .ToList();
-                transformChildren[fileId] = children;
-            }
-            else if (classId == 114)
+            if (classId == 114)
             {
                 components.Add((fileId, classId, body));
             }
         }
-
-
-        bool Descends(long childTrans, long ancestorTrans)
-        {
-            if (childTrans == 0 || ancestorTrans == 0) return false;
-            long cur = childTrans;
-            while (cur != 0)
-            {
-                if (cur == ancestorTrans) return true;
-                cur = transformParents.GetValueOrDefault(cur);
-            }
-            return false;
-        }
-
-        long avatarRootTransform = gameObjectToTransform.GetValueOrDefault(avatarRootId);
-
 
         var colliders = new List<AvatarPhysBoneColliderDefinition>();
         var colliderIds = new HashSet<long>();
@@ -118,12 +79,11 @@ public static class AvatarPhysBonePlanner
             if (!isPhysBoneCollider) continue;
 
             long goId = ReferenceNode(Get(body, "m_GameObject"));
-            long transId = gameObjectToTransform.GetValueOrDefault(goId);
+            long transId = scope.ResolveTransformId(goId);
             long rootTransId = ReferenceNode(Get(body, "rootTransform"));
             if (rootTransId == 0) rootTransId = transId;
 
-
-            if (avatarRootTransform != 0 && rootTransId != 0 && !Descends(rootTransId, avatarRootTransform))
+            if (!scope.IsOwnedTarget(goId, rootTransId))
                 continue;
 
             var numbers = new SourceNumberReader();
@@ -168,8 +128,8 @@ public static class AvatarPhysBonePlanner
                 ParseLong(Text(script, "fileID")) == AvatarPackageIndex.MonoScriptFileId)
             {
                 long goId = ReferenceNode(Get(body, "m_GameObject"));
-                long transId = gameObjectToTransform.GetValueOrDefault(goId);
-                if (transId != 0 && (avatarRootTransform == 0 || Descends(transId, avatarRootTransform)))
+                long transId = scope.ResolveTransformId(goId);
+                if (transId != 0 && scope.IsOwnedTarget(goId, transId))
                 {
                     blockerTransforms.Add(transId);
                 }
@@ -191,12 +151,11 @@ public static class AvatarPhysBonePlanner
             if (!isPhysBone || colliderIds.Contains(compFileId)) continue;
 
             long goId = ReferenceNode(Get(body, "m_GameObject"));
-            long transId = gameObjectToTransform.GetValueOrDefault(goId);
+            long transId = scope.ResolveTransformId(goId);
             long rootTransId = ReferenceNode(Get(body, "rootTransform"));
             if (rootTransId == 0) rootTransId = transId;
 
-
-            if (avatarRootTransform != 0 && rootTransId != 0 && !Descends(rootTransId, avatarRootTransform))
+            if (!scope.IsOwnedTarget(goId, rootTransId))
                 continue;
 
             var ignores = Sequence(body, "ignoreTransforms")
@@ -204,11 +163,9 @@ public static class AvatarPhysBonePlanner
                 .Where(id => id != 0)
                 .ToList();
 
-
-
             foreach (var blockerTrans in blockerTransforms)
             {
-                if (blockerTrans != rootTransId && Descends(blockerTrans, rootTransId) && !ignores.Contains(blockerTrans))
+                if (blockerTrans != rootTransId && scope.Descends(blockerTrans, rootTransId) && !ignores.Contains(blockerTrans))
                 {
                     ignores.Add(blockerTrans);
                 }

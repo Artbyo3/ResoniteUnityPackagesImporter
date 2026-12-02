@@ -4,6 +4,180 @@ Local work on 2026-10-24, based on master a93144b. This ledger is not a release
 announcement or a claim of complete avatar compatibility. No changes in this
 ledger have been confirmed by a live Resonite import.
 
+## Deferred missing-prefab alias handoff for initial appearance (`fix/real-avatar-runtime-bugs`, 2026-12-02)
+
+Implemented offline and verified against 1,523 C# regression tests (not yet
+installed or live-verified in Resonite):
+
+- Initial-appearance alias deferral (`ModularAvatarInitialAppearance`,
+  `VrcFuryInitialAppearance`, `AvatarWardrobeComposer`,
+  `InitialAppearanceReplay`, `UnityPrefabImportTask`, `UnitySceneImportTask`,
+  `UnityStructureComposition`, `VrcFuryInitialAppearanceAdapter`,
+  `PreparedImportItem`, `OfflinePackageAuditor`): added `DeferredMissingAliases`
+  to `InitialAppearanceContext` (and backward-compatible serialization to
+  `InitialAppearanceReplay`), populated it from
+  `PrefabCompositionDiagnostics.DeferredMissingAliases`, and skipped proven
+  unreferenced stripped Transform aliases without `m_GameObject` in
+  `VrcFuryInitialAppearance.ReadHierarchy`, preserving
+  `VRCFURY_INITIAL_SOURCE_GRAPH_INCOMPLETE` for every non-deferred unresolved
+  alias.
+
+## Universal scene-ownership and FBX skeleton path fixes (`fix/real-avatar-runtime-bugs`, 2026-12-02)
+
+Implemented offline and verified against 1,521 C# regression tests (not yet
+installed or live-verified in Resonite):
+
+- Multi-avatar scene sibling ownership (`PreparedImportItem`,
+  `ImportResultAdapter`): `IsScopedToOtherAvatar` previously read
+  `item.Manifest.Avatars`, which had already been narrowed by
+  `AvatarImportSelection.Scope` to the single selected avatar, and
+  `ResolveSlot` fell back to `ResolveGameObject` (which rejected slots outside
+  `CurrentStructureRootSlot`). Added `UnscopedManifest` and
+  `ResolveSceneGameObject` so sibling avatar roots and snapshot-backed sibling
+  objects resolve accurately across the whole scene, preventing false
+  `OwnershipUnresolved` blockers when an avatar scene contains multiple avatar
+  descriptors.
+- Model `.meta` skeleton path disambiguation (`AuthoredHumanoidTargets`,
+  `UnityAvatarAssetParser`): extracted `BuildHumanoidSkeletonPaths` so
+  unrelated duplicate non-humanoid accessory/mesh nodes in a model `.meta`
+  skeleton no longer abort humanoid path construction (while keeping strict
+  uniqueness checks on every humanoid bone and its ancestor chain), and updated
+  `UnityAvatarAssetParser.FromModelMeta` / `ParseAssetOrModelMeta` to retain
+  those root-relative skeleton paths for disambiguating duplicate bone names.
+
+## `98DB9CEA` live-session blocker fixes (`fix/real-avatar-runtime-bugs`, 2026-12-02)
+
+Implemented offline and verified against 1,518 C# regression tests and the
+offline `--audit-packages` sweep across 21 local extracted package directories
+(not yet installed or live-verified in Resonite):
+
+- Viseme link access (`AvatarVisemeRuntime`): replaced non-public
+  `FieldDrive<float>.IsLinkGranted` property accesses (blocked under .NET 11
+  publicizer runtime rules with `MethodAccessException` during
+  **Create Avatar**) with public `ILinkable.ActiveLink` reference checks.
+- Prefab composition and index (`UnityPrefabComposer`,
+  `UnityStructureComposition`, `OfflinePackageAuditor`, `AvatarPackageIndex`,
+  `AvatarImportSelection`): skipped editor-only `m_ConstrainProportionsScale`
+  overrides, added diagnostic-gated skipping for orphaned same-GUID
+  `m_RemovedComponents`/`m_RemovedGameObjects`, switched composed `Ref(...)`
+  output to flow-style `{fileID: ...}` YAML and extended `ReadReferenceAt`
+  for block-style references, indexed inline `m_Avatar` references with
+  `SourcePath`, and retained scoped `Animators` in `AvatarImportSelection.Scope`.
+  Across 21 local extracted cache directories (`154` prefabs, `17` scenes,
+  `59` avatars, `151/151` meshes), both `composeErr` and `planErr` reached `0`.
+- Deferred missing-source aliases (`AuthoredAppearanceSnapshot`): skipped
+  stripped aliases owned by `PrefabInstance` entries already marked
+  `HasMissingSource`, preserving strict errors on present prefab instances.
+- Authored `Avatar` bone resolution (`UnityAvatarAssetParser`,
+  `AuthoredHumanoidTargets`, `AvatarBuildPlanExecutor`, `HumanoidRigSetup`,
+  `PreparedImportItem`, `MetaDataFile`): added `ReadAvatarAssetReference` for
+  standalone `.asset` (`type: 2`) and inline (`!u!90`) `Avatar` documents,
+  wired both into rig setup and build-plan bone resolution, and scoped
+  `MetaDataFile.ScanFile` slots strictly to `ModelRootSlot` with skeleton-path
+  disambiguation for shared-FBX fallbacks.
+
+## Live-test blocker fixes (`fix/real-avatar-runtime-bugs`, 2026-12-01)
+
+Implemented offline and verified against 1,511 C# regression tests and the
+offline `--audit-packages` sweep across 17 local extracted package directories
+(not yet installed or live-verified in Resonite):
+
+- VRCFury `ArmatureLink` scaling and legacy `Auto` (`VrcFuryArmatureSemantics`,
+  `AvatarPackageIndex`, `AvatarConversionOperations`, `VrcFuryPlanAdapter`,
+  `AvatarBuildPlanExecutor`): implemented `scalingFactorPowersOf10Only` (log10
+  power-of-10 quantization), `forceOneWorldScale` (forced unit world scale),
+  positive explicit `skinRewriteScalingFactor`, and legacy `Auto` (`version < 7,
+  linkMode == 4`) descendant `SkinnedMeshRenderer.m_Bones` analysis; plan
+  errors dropped from 26 to 1 across all 17 cached packages and
+  `VRCFURY_AUTO_REQUIRES_SKIN_ANALYSIS` dropped from 18 to 0.
+- Standalone `Avatar` `.asset` humanoid rig setup (`UnityAvatarAssetParser`,
+  `AvatarPackageIndex`, `HumanoidRigSetup`, `PreparedImportItem`): extracted
+  `Animator` (class 95) `m_Avatar` references and `Avatar` `.asset`
+  `m_HumanDescription.m_Human` / `m_TOS` mappings so non-FBX prefab avatars
+  build `BipedRig` / `VRIK` rigs without falling back to FBX `.meta` only.
+- Missing external FBX texture cleanup (`ModelTexturePathResolver`,
+  `FileImportTaskScene`): strips non-existent external FBX texture slots
+  before `ModelImportSettings.PBS` material mapping so FrooxEngine does not
+  throw `NullReferenceException` when converting unbundled external texture
+  paths during model import.
+- Prefab composition array growth and orphaned overrides (`UnityPrefabComposer`,
+  `UnityStructureComposition`, `OfflinePackageAuditor`): promoted empty-sequence
+  growth elements (`YamlScalarNode("0")`) to structured mappings for nested
+  curve/array overrides (e.g., `ParticleSystem.startDelay.maxCurve`) and
+  allowed unambiguous same-GUID missing override targets to be skipped and
+  logged only when a `PrefabCompositionDiagnostics` sink is provided (keeping
+  strict no-diagnostics composition unchanged). `composeErr` dropped from 10 to
+  4 across the 17 cached packages (16/17 packages at 0 composition errors and
+  0 plan errors).
+- Multi-avatar scene ownership scope (`ImportResult`, `ImportResultAdapter`):
+  added unique sibling-avatar containment checks (`IsScopedToOtherAvatar`) so
+  implicit-target operations proven to live inside a sibling avatar root
+  resolve to `ImportOwnership.Other` instead of raising `OwnershipUnresolved`
+  on unaffected avatars.
+
+## Offline audit top-blocker fixes (`fix/real-avatar-runtime-bugs`, 2026-12-01)
+
+Implemented offline and verified against 1,502 C# regression tests and the
+offline `--audit-packages` sweep across 17 local extracted package directories
+(not yet installed or live-verified in Resonite):
+
+- Constraint offsets (`SourceNumberReader`, `AvatarConstraintPlanner`):
+  added `Vector3OrSequence` and `Vector4OrSequence` accepting sequence-encoded
+  `m_TranslationOffsets` / `m_RotationOffsets`, singular `m_TranslationOffset` /
+  `m_RotationOffset`, and 3-component Euler offsets (`w` defaults to 1);
+  `CONSTRAINT_MALFORMED_NUMBER` dropped from 16 to 0 and compiled constraints
+  rose from 0 to 16.
+- Modular Avatar stripped transforms (`ModularAvatarInitialAppearance`,
+  `ModularAvatarWardrobeCompiler`, `AvatarPackageIndex`): shared
+  `BuildHierarchy` and `OrderScopedObjects` now skip stripped FBX transforms
+  without `m_GameObject` when `AuthoredHierarchy` is absent and resolve
+  inherited transforms when present; `RequiresAuthoredSnapshot` now also covers
+  avatars with Modular Avatar components. `MA_WARDROBE_HIERARCHY` duplicate
+  Transform ownership dropped from 693 to 0.
+- VRChat FX `Bool`-as-`Float` parameters (`VrcFxLayerCompiler`): compiled
+  `Bool` expression parameters mapped to `Float` controller parameters via
+  in-range `Greater`/`Less` transition thresholds; `FX_PARAMETER_TYPE` dropped
+  from 129 to 0.
+- Diagnostic-tolerant expression parameters (`ExpressionMenuParser`,
+  `PreparedImportItem`): added `ParseParameterYamlWithDiagnostics` so blank
+  slots, identical duplicates, conflicting duplicates, and out-of-range
+  defaults produce per-entry diagnostics without aborting valid sibling
+  parameters (`MENU_LOAD_FAILED` dropped to 0).
+- Serialized skin decoding (`UnitySerializedMesh`, `UnitySerializedSkinData`):
+  added 1-bone rigid skin decoding (`ch12.dim == 0` with `ch13.dim == 1`) and
+  identity normalization for unused bones with all-zero `m_BindPose` matrices;
+  parsed serialized meshes across the local extracted cache rose from 124/151
+  to 151/151.
+
+## Real-avatar runtime bug fixes (`fix/real-avatar-runtime-bugs`, 2026-12-01)
+
+Implemented offline and compiled (not yet installed or live-verified in Resonite):
+
+- Model fileID resolution: `ModelMetaParser` and `MetaDataFile` now parse Unity
+  `internalIDToNameTable`; `FileImportTaskScene` now hashes full nested slot
+  paths (`//RootNode/root` + `FindSlotPath(...)`) for `SkinnedMeshRenderer` and
+  static `MeshRenderer` identities instead of flat `//RootNode/root/<name>`,
+  delegating resolution to `UnityModelFileIdHelper`. Remaining FBX node-hierarchy
+  differences beyond nested renderer paths and `internalIDToNameTable` remain
+  open for live/FBX verification.
+- Stripped FBX transform resolution: `UnityTransformScope` resolves stripped
+  transforms across `PrefabInstance` (`m_Modification.m_TransformParent`) and
+  `AuthoredAppearanceHierarchy`, and `RuntimeSlotResolver` resolves stripped
+  transform slots at runtime using `Transform.parentHashedGameObj` and
+  `AuthoredAppearanceSnapshot` for `AvatarPhysBonePlanner`,
+  `AvatarConstraintPlanner`, `AvatarPhysBoneRuntime`, `AvatarConstraintRuntime`,
+  and `AvatarBehaviorRuntime`.
+- Constraint rest-offset preservation and `AvatarBehaviorRuntime` safety fixes:
+  `Position`/`Rotation`/`Parent` constraints and `BoneConstraint` now preserve
+  authored rest offsets via child proxy slots under the source bone and skip
+  already-driven fields; `Breathing` blendshape weights now scale from 0–100 to
+  0–1; `BoneConstraint` and `MoveTo` now map Unity `HumanBodyBones` through
+  `ModularAvatarAttachmentInstaller.MapUnityHumanoidBone` instead of casting to
+  `BodyNode`; and unwired runtime stubs (`Talking`, `VisemeBindings`,
+  `WorldConstraint`, `WorldFixedObject`, `Blinking`, `VisibleInFirstPerson`) now
+  emit warnings instead of attaching null-sourced drivers or reparenting parts
+  off the avatar.
+
 ## Log review of the `9BF7F9D4` live session (2026-12-01 18:13)
 
 Owner: PhysBone motion is much better (not yet judged final). The session imported

@@ -141,6 +141,8 @@ public static partial class VrcFuryInitialAppearance
                         Report("SOURCE_GRAPH_CONFLICT", "Stripped Transform fields conflict with the exact resolved model instance.", transform.Id);
                     continue;
                 }
+                if (Get(transform.Body, "m_GameObject") == null && context.DeferredMissingAliases.Contains(transform.Id))
+                    continue;
                 Report("SOURCE_GRAPH_INCOMPLETE", "Stripped model Transform needs resolved source owner and parent metadata before appearance scope can be verified; the alias alone is not a malformed hierarchy.", transform.Id);
                 continue;
             }

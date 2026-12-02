@@ -41,9 +41,9 @@ internal static class ImportResultAdapter
                 ? ImportReportService.Object(obj, value.Ownership, includeNames: includeNames, sourceKey: item.SourcePath)
                 : new ReportObjectFailure(ReportObjectType.Other, null, unchecked((long)value.Id), Ownership: value.Ownership, SourceKey: item.SourcePath)).ToArray();
         var operations = item.ConversionPlan?.Operations.Where(op => !item.IsScopedSceneItem ||
-            ImportResultScope.Operation(op, item.SourcePath, id => Scope(item, id)) != ImportOwnership.Other)
+            ImportResultScope.Operation(op, item.SourcePath, id => Scope(item, id), id => IsScopedToOtherAvatar(item, id)) != ImportOwnership.Other)
             .Take(24).Select(op => new ReportOperation(op.Kind, op.ExecutionState,
-                item.IsScopedSceneItem ? ImportResultScope.Operation(op, item.SourcePath, id => Scope(item, id)) : ImportOwnership.Owned,
+                item.IsScopedSceneItem ? ImportResultScope.Operation(op, item.SourcePath, id => Scope(item, id), id => IsScopedToOtherAvatar(item, id)) : ImportOwnership.Owned,
                 op.Source.ComponentFileId, op.Source.GameObjectFileId, op.Diagnostics.Select(d => d.Code).Distinct().Take(8).ToArray(),
                 includeNames ? op.Source.GameObjectName : null,
                 op.ExecutionState == AvatarOperationExecutionState.DeferredNestedPrefab && item.NestedPrefabs?.ContainsSource(op.Source.SourcePath) == true,
@@ -96,7 +96,7 @@ internal static class ImportResultAdapter
             available && project != null ? project.GetMissingMaterialSummary(item.CurrentStructureRootSlot).MissingAssetCount : 0,
             unsupported, failed, item.ConversionPlan,
             op => item.IsScopedSceneItem
-                ? ImportResultScope.Operation(op, item.SourcePath, id => Scope(item, id))
+                ? ImportResultScope.Operation(op, item.SourcePath, id => Scope(item, id), id => IsScopedToOtherAvatar(item, id))
                 : ImportOwnership.Owned,
             unresolved, item.OptionalControlsFailed,
             materialWarnings, missingMeshes, unsupportedNestedPrefabs,
@@ -115,8 +115,31 @@ internal static class ImportResultAdapter
 
     private static ImportOwnership Scope(PreparedImportItem item, long id)
     {
-        if (!item.existingIUnityObjects.TryGetValue(unchecked((ulong)id), out var obj)) return ImportOwnership.Unknown;
-        Slot slot = obj switch
+        Slot slot = ResolveSlot(item, id);
+        if (slot == null || slot.IsDestroyed) return ImportOwnership.Unknown;
+        return PreparedImportItem.Contains(item.CurrentStructureRootSlot, slot) ? ImportOwnership.Owned : ImportOwnership.Other;
+    }
+
+    private static bool IsScopedToOtherAvatar(PreparedImportItem item, long id)
+    {
+        Slot slot = ResolveSlot(item, id);
+        var avatars = item.UnscopedManifest?.Avatars;
+        if (slot == null || slot.IsDestroyed || avatars == null || avatars.Count == 0)
+            return false;
+        var avatarRoots = avatars
+            .Select(avatar => item.ResolveSceneGameObject(avatar.GameObjectFileId))
+            .Where(root => root != null && !root.IsDestroyed)
+            .Distinct()
+            .ToArray();
+        var owners = avatarRoots.Where(root => PreparedImportItem.Contains(root, slot)).ToArray();
+        return owners.Length == 1 && owners[0] != item.CurrentStructureRootSlot;
+    }
+
+    private static Slot ResolveSlot(PreparedImportItem item, long id)
+    {
+        if (!item.existingIUnityObjects.TryGetValue(unchecked((ulong)id), out var obj))
+            return item.ResolveSceneGameObject(id);
+        return obj switch
         {
             UnityTypes.GameObject go => go.frooxEngineSlot,
             UnityTypes.Transform transform => transform.parentHashedGameObj?.frooxEngineSlot ?? GameObjectSlot(item, transform.m_GameObjectID),
@@ -127,8 +150,6 @@ internal static class ImportResultAdapter
             UnityTypes.RotationConstraint constraint => GameObjectSlot(item, constraint.m_GameObject),
             _ => null
         };
-        if (slot == null || slot.IsDestroyed) return ImportOwnership.Unknown;
-        return PreparedImportItem.Contains(item.CurrentStructureRootSlot, slot) ? ImportOwnership.Owned : ImportOwnership.Other;
     }
 
     private static Slot GameObjectSlot(PreparedImportItem item, Dictionary<string, ulong> reference) =>

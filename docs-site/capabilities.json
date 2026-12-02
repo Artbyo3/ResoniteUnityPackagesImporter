@@ -228,8 +228,8 @@
       "name": "Armature Link",
       "type": "ArmatureLink",
       "status": "limited",
-      "outcome": "Supported recursive merges and single-bone attachments transfer.",
-      "reason": "Target bones, offset paths and supported transform options must resolve.",
+      "outcome": "Supported recursive merges, legacy Auto descendant-skin resolution, and single-bone attachments transfer.",
+      "reason": "Target bones, offset paths and supported transform/scale options (forceOneWorldScale, power-of-10 quantization, positive explicit scale) must resolve.",
       "legacy": false,
       "work": "unplanned",
       "issue": null,
@@ -240,9 +240,11 @@
       },
       "evidence": [
         "UnityPackageImporter/Frameworks/VrcFury/VrcFuryPlanAdapter.cs",
-        "Tests/AvatarStructuralConversionTests.cs"
+        "UnityPackageImporter/Models/VrcFuryArmatureSemantics.cs",
+        "Tests/AvatarStructuralConversionTests.cs",
+        "Tests/VrcFuryArmatureSemanticsTests.cs"
       ],
-      "summary": "Supported bone merge and attachment modes."
+      "summary": "Supported bone merge, legacy Auto skin-bone analysis, and attachment/scaling modes."
     },
     {
       "id": "vrcfury-blendshapelink",

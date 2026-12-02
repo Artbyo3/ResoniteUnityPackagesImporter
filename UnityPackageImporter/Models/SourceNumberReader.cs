@@ -27,10 +27,7 @@ internal sealed class SourceNumberReader
             malformed.Add(key);
             return default;
         }
-        int before = malformed.Count;
-        var result = new UnityPosition(Float(vector, 0f, "x"), Float(vector, 0f, "y"), Float(vector, 0f, "z"));
-        Qualify(before, key);
-        return result;
+        return ReadVector3Node(vector, key);
     }
 
     public (float X, float Y, float Z, float W) Vector4(YamlMappingNode? map, params string[] keys)
@@ -41,6 +38,67 @@ internal sealed class SourceNumberReader
             malformed.Add(key);
             return (0f, 0f, 0f, 1f);
         }
+        return ReadVector4Node(vector, key);
+    }
+
+    public UnityPosition Vector3OrSequence(YamlMappingNode? map, params string[] keys)
+    {
+        if (Node(map, keys, out string key) is not { } node) return default;
+        if (node is YamlMappingNode vector) return ReadVector3Node(vector, key);
+        if (node is YamlSequenceNode seq)
+        {
+            UnityPosition first = default;
+            for (int i = 0; i < seq.Children.Count; i++)
+            {
+                string elemKey = key + "[" + i.ToString(CultureInfo.InvariantCulture) + "]";
+                if (seq.Children[i] is not YamlMappingNode item)
+                {
+                    malformed.Add(elemKey);
+                    continue;
+                }
+                var parsed = ReadVector3Node(item, elemKey);
+                if (i == 0) first = parsed;
+            }
+            return first;
+        }
+        malformed.Add(key);
+        return default;
+    }
+
+    public (float X, float Y, float Z, float W) Vector4OrSequence(YamlMappingNode? map, params string[] keys)
+    {
+        if (Node(map, keys, out string key) is not { } node) return (0f, 0f, 0f, 1f);
+        if (node is YamlMappingNode vector) return ReadVector4Node(vector, key);
+        if (node is YamlSequenceNode seq)
+        {
+            var first = (0f, 0f, 0f, 1f);
+            for (int i = 0; i < seq.Children.Count; i++)
+            {
+                string elemKey = key + "[" + i.ToString(CultureInfo.InvariantCulture) + "]";
+                if (seq.Children[i] is not YamlMappingNode item)
+                {
+                    malformed.Add(elemKey);
+                    continue;
+                }
+                var parsed = ReadVector4Node(item, elemKey);
+                if (i == 0) first = parsed;
+            }
+            return first;
+        }
+        malformed.Add(key);
+        return (0f, 0f, 0f, 1f);
+    }
+
+    private UnityPosition ReadVector3Node(YamlMappingNode vector, string key)
+    {
+        int before = malformed.Count;
+        var result = new UnityPosition(Float(vector, 0f, "x"), Float(vector, 0f, "y"), Float(vector, 0f, "z"));
+        Qualify(before, key);
+        return result;
+    }
+
+    private (float X, float Y, float Z, float W) ReadVector4Node(YamlMappingNode vector, string key)
+    {
         int before = malformed.Count;
         var result = (Float(vector, 0f, "x"), Float(vector, 0f, "y"), Float(vector, 0f, "z"), Float(vector, 1f, "w"));
         Qualify(before, key);

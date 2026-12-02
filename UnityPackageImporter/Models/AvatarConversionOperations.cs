@@ -146,6 +146,9 @@ public sealed class ArmatureMergeOperation : AvatarBuildOperation
     public bool AlignScale { get; init; }
     public bool AutoScaleFactor { get; init; } = true;
     public bool UseAutomaticRootScaleRatio { get; init; }
+    public bool ForceOneWorldScale { get; init; }
+    public bool QuantizeAutomaticScaleToPowersOfTen { get; init; }
+    public float ExplicitScaleFactor { get; init; } = 1f;
 
     public List<MergeBoneMapping> Mappings { get; init; } = new();
     public List<RetainedBoneRoot> RetainedRoots { get; init; } = new();
@@ -168,6 +171,7 @@ public sealed class BoneAttachmentOperation : AvatarBuildOperation
     public bool AlignRotation { get; init; }
     public bool AlignScale { get; init; }
     public bool AutoScaleFactor { get; init; }
+    public bool ForceOneWorldScale { get; init; }
     public bool KeepOffsets { get; init; } = true;
 }
 

@@ -374,6 +374,27 @@ internal static class VrcFuryInitialAppearanceTests
             var variable = VrcFuryInitialAppearance.Evaluate(yaml, Context(), (_, id) => UnityStaticAnimationClip.Parse(Clip("Body", 1, "m_IsActive", 0).Replace("m_Curve: [{time: 0, value: 0}]", "m_Curve: [{time: 0, value: 0}, {time: 1, value: 1}]", StringComparison.Ordinal), id));
             check(!missing.CanApply && !variable.CanApply && missing.Writes.Count == 0 && variable.Writes.Count == 0, Describe(variable));
         });
+        test("VRCF ignores proven deferred missing-prefab Transform aliases while rejecting unresolved ones", () =>
+        {
+            string missingAlias = "--- !u!4 &5001 stripped\nTransform:\n  m_CorrespondingSourceObject: {fileID: 4000, guid: missingmissingmissingmissing0000}\n  m_PrefabInstance: {fileID: 9999}\n";
+            string yaml = Scene(Graph()) + missingAlias;
+            var withoutDeferral = VrcFuryInitialAppearance.Evaluate(yaml, Context());
+            check(!withoutDeferral.CanApply && withoutDeferral.Diagnostics.Any(d => d.Code == "VRCFURY_INITIAL_SOURCE_GRAPH_INCOMPLETE" && d.SourceId == 5001),
+                "Expected SOURCE_GRAPH_INCOMPLETE when alias is not deferred.");
+            var deferredContext = new InitialAppearanceContext
+            {
+                AvatarRootId = 1,
+                Renderers = Context().Renderers,
+                DeferredMissingAliases = new HashSet<long> { 5001 }
+            };
+            var withDeferral = VrcFuryInitialAppearance.Evaluate(yaml, deferredContext);
+            check(withDeferral.CanApply && !withDeferral.Diagnostics.Any(d => d.SourceId == 5001), Describe(withDeferral));
+
+            string secondAlias = "--- !u!4 &5002 stripped\nTransform:\n  m_CorrespondingSourceObject: {fileID: 4001, guid: missingmissingmissingmissing0000}\n  m_PrefabInstance: {fileID: 9999}\n";
+            var nonDeferred = VrcFuryInitialAppearance.Evaluate(yaml + secondAlias, deferredContext);
+            check(!nonDeferred.CanApply && nonDeferred.Diagnostics.Any(d => d.Code == "VRCFURY_INITIAL_SOURCE_GRAPH_INCOMPLETE" && d.SourceId == 5002),
+                "Non-deferred stripped alias must remain blocking.");
+        });
     }
 
     private static InitialAppearanceResult ClipEvaluate(string path, int classId, string attribute, float value) =>

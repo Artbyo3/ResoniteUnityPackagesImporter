@@ -17,6 +17,37 @@ internal static class AuthoredHumanoidTargets
     internal static bool ReadAvatarGuid(string yaml, long rootId, out string? guid)
     {
         guid = null;
+        if (!TryFindSingleAnimator(yaml, rootId, out var avatar)) return false;
+        if (avatar == null || Number(avatar, "fileID") != 9000000 || Number(avatar, "type") != 3) return true;
+        string candidate = Text(avatar, "guid");
+        if (candidate.Length == 32 && System.Guid.TryParseExact(candidate, "N", out var parsed) && parsed != System.Guid.Empty)
+            guid = candidate;
+        return true;
+    }
+
+    internal static bool ReadAvatarAssetReference(string yaml, long rootId, out string? guid, out long localFileId)
+    {
+        guid = null;
+        localFileId = 0;
+        if (!TryFindSingleAnimator(yaml, rootId, out var avatar)) return false;
+        if (avatar == null) return true;
+        long fileId = Number(avatar, "fileID");
+        if (fileId == 0) return true;
+        if (Local(avatar))
+        {
+            localFileId = fileId;
+            return true;
+        }
+        if (Number(avatar, "type") != 2) return true;
+        string candidate = Text(avatar, "guid");
+        if (candidate.Length == 32 && System.Guid.TryParseExact(candidate, "N", out var parsed) && parsed != System.Guid.Empty)
+            guid = candidate;
+        return true;
+    }
+
+    private static bool TryFindSingleAnimator(string yaml, long rootId, out YamlMappingNode? avatar)
+    {
+        avatar = null;
         var headers = Header.Matches(yaml).Cast<Match>().ToArray();
         var animators = new List<(long Id, YamlMappingNode Body)>();
         YamlMappingNode? root = null;
@@ -46,47 +77,74 @@ internal static class AuthoredHumanoidTargets
         var selected = owners[0];
         if (Get(selected.Body, "m_GameObject") is not YamlMappingNode localOwner || !Local(localOwner) || Number(localOwner, "fileID") != rootId ||
             components.Children.Count(item => item is YamlMappingNode component &&
-                Get(component, "component") is YamlMappingNode reference && Local(reference) && Number(reference, "fileID") == selected.Id) != 1 ||
-            Get(selected.Body, "m_Avatar") is not YamlMappingNode avatar || Number(avatar, "fileID") != 9000000 ||
-            Number(avatar, "type") != 3) return true;
-        string candidate = Text(avatar, "guid");
-        if (candidate.Length == 32 && System.Guid.TryParseExact(candidate, "N", out var parsed) && parsed != System.Guid.Empty)
-            guid = candidate;
+                Get(component, "component") is YamlMappingNode reference && Local(reference) && Number(reference, "fileID") == selected.Id) != 1)
+            return true;
+        avatar = Get(selected.Body, "m_Avatar") as YamlMappingNode;
         return true;
     }
 
     internal static IReadOnlyDictionary<string, T?> Resolve<T>(T avatarRoot, string avatarGuid, ParsedModelMeta metadata,
         Func<T, IEnumerable<T>> children, Func<T, string> nameOf) where T : class
     {
-        var result = new Dictionary<string, T?>(StringComparer.Ordinal);
-        if (!metadata.IsAuthoredHumanoid || !string.Equals(metadata.Guid, avatarGuid, StringComparison.OrdinalIgnoreCase) ||
-            metadata.Skeleton.Count == 0 || metadata.HumanBones.Count == 0) return result;
+        if (!metadata.IsAuthoredHumanoid || !string.Equals(metadata.Guid, avatarGuid, StringComparison.OrdinalIgnoreCase))
+            return new Dictionary<string, T?>(StringComparer.Ordinal);
+        return ResolveSkeleton(avatarRoot, metadata, children, nameOf);
+    }
+
+    internal static IReadOnlyDictionary<string, string[]> BuildHumanoidSkeletonPaths(ParsedModelMeta? metadata)
+    {
+        var empty = new Dictionary<string, string[]>(StringComparer.Ordinal);
+        if (metadata == null || metadata.Skeleton.Count == 0 || metadata.HumanBones.Count == 0) return empty;
         var skeleton = new Dictionary<string, string>(StringComparer.Ordinal);
+        var duplicated = new HashSet<string>(StringComparer.Ordinal);
+        int rootCount = 0;
+        string rootName = "";
         foreach (var entry in metadata.Skeleton)
-            if (string.IsNullOrEmpty(entry.Name) || entry.Name.Contains('/') || entry.Name.Contains('\\') ||
-                !skeleton.TryAdd(entry.Name, entry.ParentName)) return result;
-        var roots = skeleton.Where(entry => entry.Value.Length == 0).Select(entry => entry.Key).ToArray();
-        if (roots.Length != 1) return result;
+        {
+            if (string.IsNullOrEmpty(entry.Name) || entry.Name.Contains('/') || entry.Name.Contains('\\'))
+                return empty;
+            if (entry.ParentName.Length == 0)
+            {
+                rootCount++;
+                rootName = entry.Name;
+            }
+            if (!skeleton.TryAdd(entry.Name, entry.ParentName))
+                duplicated.Add(entry.Name);
+        }
+        if (rootCount != 1 || string.IsNullOrEmpty(rootName) || duplicated.Contains(rootName)) return empty;
+        var humanNames = new HashSet<string>(StringComparer.Ordinal);
+        var boneNames = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var bone in metadata.HumanBones)
+            if (string.IsNullOrEmpty(bone.HumanName) || string.IsNullOrEmpty(bone.BoneName) ||
+                !humanNames.Add(bone.HumanName) || !boneNames.Add(bone.BoneName) ||
+                duplicated.Contains(bone.BoneName) || !skeleton.ContainsKey(bone.BoneName))
+                return empty;
         var paths = new Dictionary<string, string[]>(StringComparer.Ordinal);
-        foreach (string boneName in skeleton.Keys)
+        foreach (var bone in metadata.HumanBones)
         {
             var path = new List<string>();
             var visited = new HashSet<string>(StringComparer.Ordinal);
-            string current = boneName;
-            while (current != roots[0])
+            string current = bone.BoneName;
+            while (current != rootName)
             {
-                if (!visited.Add(current) || !skeleton.TryGetValue(current, out string? parent) || parent.Length == 0)
-                    return result;
+                if (duplicated.Contains(current) || !visited.Add(current) ||
+                    !skeleton.TryGetValue(current, out string? parent) || parent.Length == 0)
+                    return empty;
                 path.Add(current);
                 current = parent;
             }
             path.Reverse();
-            paths.Add(boneName, path.ToArray());
+            paths.Add(bone.BoneName, path.ToArray());
         }
-        var humanNames = new HashSet<string>(StringComparer.Ordinal);
-        var boneNames = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var bone in metadata.HumanBones)
-            if (!humanNames.Add(bone.HumanName) || !boneNames.Add(bone.BoneName) || !paths.ContainsKey(bone.BoneName)) return result;
+        return paths;
+    }
+
+    internal static IReadOnlyDictionary<string, T?> ResolveSkeleton<T>(T avatarRoot, ParsedModelMeta metadata,
+        Func<T, IEnumerable<T>> children, Func<T, string> nameOf) where T : class
+    {
+        var result = new Dictionary<string, T?>(StringComparer.Ordinal);
+        var paths = BuildHumanoidSkeletonPaths(metadata);
+        if (paths.Count == 0) return result;
         foreach (var bone in metadata.HumanBones)
         {
             T? target = avatarRoot;

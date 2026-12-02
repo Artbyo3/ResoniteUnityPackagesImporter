@@ -39,7 +39,7 @@ internal sealed class VrcFxPlan
 
 internal static class VrcFxLayerCompiler
 {
-    private const int IfMode = 1, IfNotMode = 2, EqualsMode = 6, NotEqualMode = 7;
+    private const int IfMode = 1, IfNotMode = 2, GreaterMode = 3, LessMode = 4, EqualsMode = 6, NotEqualMode = 7;
     private sealed record Document(long Id, int ClassId, YamlMappingNode Body);
     private sealed record Condition(int Mode, string Parameter, double Threshold);
     private sealed record Transition(long Destination, IReadOnlyList<Condition> Conditions, bool Exits, bool Muted);
@@ -88,7 +88,9 @@ internal static class VrcFxLayerCompiler
         {
             var type = parameter.ValueType switch { 0 => AvatarParameterType.Int, 1 => AvatarParameterType.Float, 2 => AvatarParameterType.Bool, _ => (AvatarParameterType?)null };
             if (type == null) { Report("PARAMETER", "Expression parameter '" + name + "' has an unknown value type."); continue; }
-            if (controllerTypes.TryGetValue(name, out var declared) && declared != type)
+            if (controllerTypes.TryGetValue(name, out var declared) &&
+                declared != type &&
+                !(type == AvatarParameterType.Bool && declared == AvatarParameterType.Float))
             {
                 Report("PARAMETER_TYPE", "Expression parameter '" + name + "' is " + type + " but the FX controller declares " + declared + "; layers using it are not compiled.");
                 continue;
@@ -239,6 +241,16 @@ internal static class VrcFxLayerCompiler
         {
             var type = userParameters[condition.Parameter];
             var id = Parameter(avatar, condition.Parameter);
+            if (type == AvatarParameterType.Bool &&
+                controllerTypes.TryGetValue(condition.Parameter, out var ctrlType) &&
+                ctrlType == AvatarParameterType.Float)
+            {
+                if (condition.Mode == GreaterMode && double.IsFinite(condition.Threshold) && condition.Threshold >= 0.0 && condition.Threshold < 1.0)
+                    return new(id, AvatarParameterComparison.Equal, 1);
+                if (condition.Mode == LessMode && double.IsFinite(condition.Threshold) && condition.Threshold > 0.0 && condition.Threshold <= 1.0)
+                    return new(id, AvatarParameterComparison.Equal, 0);
+                return null;
+            }
             return (type, condition.Mode) switch
             {
                 (AvatarParameterType.Bool, IfMode) => new(id, AvatarParameterComparison.Equal, 1),

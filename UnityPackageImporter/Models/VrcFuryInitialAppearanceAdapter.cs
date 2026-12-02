@@ -76,6 +76,7 @@ public static class VrcFuryInitialAppearanceAdapter
                 AvatarRootId = root.Avatar.GameObjectFileId,
                 AuthoredHierarchy = AuthoredAppearanceSnapshot.For(importer)?.Hierarchy,
                 Renderers = InitialAppearanceRuntime.CaptureRenderers(unityObjects, avatarRoot),
+                DeferredMissingAliases = UnityStructureComposition.DeferredMissingAliasesFor(importer),
                 ExternalAnimationAndParameterContextVerifiedAbsent = !hasRuntimeContext
             };
             await default(ToBackground);

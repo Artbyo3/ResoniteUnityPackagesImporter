@@ -312,5 +312,24 @@ internal static class AvatarWardrobeStateTests
             Cancel(() => AvatarWardrobeGraph.FromIndependentControls(avatar, Array.Empty<AvatarWardrobeControl>(), cancelled.Token));
             Cancel(() => ExpressionMenuParser.ParseParameterYaml(ParameterYaml(validRecord), cancelled.Token));
         });
+        test("Expression parameter diagnostic parser skips blank or out-of-range entries and resolves duplicates", () =>
+        {
+            string mixed = ParameterYaml(
+                "  - {name: '', valueType: 0, defaultValue: 0}\n" +
+                "  - {name: BadBool, valueType: 2, defaultValue: 0.3}\n" +
+                "  - {name: VRCEmote, valueType: 0, defaultValue: 0}\n" +
+                "  - {name: VRCEmote, valueType: 0, defaultValue: 0}\n" +
+                "  - {name: Clashing, valueType: 2, defaultValue: 0}\n" +
+                "  - {name: Clashing, valueType: 2, defaultValue: 1}\n" +
+                "  - {name: Coat, valueType: 2, defaultValue: 1}\n");
+            var diags = new List<string>();
+            var parsed = ExpressionMenuParser.ParseParameterYamlWithDiagnostics(mixed, (code, _) => diags.Add(code));
+            check(parsed.ContainsKey("Coat") && parsed["Coat"].DefaultValue == 1f, "Valid sibling parameter must load.");
+            check(parsed.ContainsKey("VRCEmote") && parsed["VRCEmote"].ValueType == 0, "Identical duplicate must remain.");
+            check(!parsed.ContainsKey("BadBool") && !parsed.ContainsKey("Clashing") && !parsed.ContainsKey(""), "Bad or conflicting parameters must be omitted.");
+            check(diags.Contains("EXPRESSION_PARAM_EMPTY") && diags.Contains("EXPRESSION_PARAM_DEFAULT") &&
+                  diags.Contains("EXPRESSION_PARAM_DUPLICATE") && diags.Contains("EXPRESSION_PARAM_CONFLICT"),
+                "Missing expected diagnostics: " + string.Join(", ", diags));
+        });
     }
 }

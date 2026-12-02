@@ -26,6 +26,9 @@ internal static class AvatarVisemeRuntime
         return result;
     }
 
+    private static bool IsLinkGranted(FieldDrive<float> drive) =>
+        drive.Target is ILinkable linkable && ReferenceEquals(linkable.ActiveLink, drive);
+
     internal static void Apply(PreparedImportItem item, BipedRig rig, Slot envelope,
         IReadOnlySet<DirectVisemeDriver> previousDrivers, IReadOnlySet<VisemeAnalyzer> previousAnalyzers,
         IReadOnlySet<Slot> previousHeadSlots, IReadOnlyDictionary<IField<float>, float> authoredWeights,
@@ -76,9 +79,9 @@ internal static class AvatarVisemeRuntime
                 for (int channel = 0; channel <= (int)Viseme.Laughter; channel++)
                 {
                     var drive = driver[(Viseme)channel];
-                    if (drive.Target != null && !drive.IsLinkGranted)
+                    if (drive.Target != null && !IsLinkGranted(drive))
                         throw new InvalidDataException("A native heuristic viseme target has conflicting ownership.");
-                    if (drive.Target != null && drive.IsLinkGranted)
+                    if (drive.Target != null && IsLinkGranted(drive))
                     {
                         if (!authoredWeights.ContainsKey(drive.Target))
                             throw new InvalidDataException("A heuristic viseme destination has no pre-creation appearance snapshot.");
@@ -92,7 +95,7 @@ internal static class AvatarVisemeRuntime
                 if (index < 0 || index >= skin.createdMeshRenderer.BlendShapeWeights.Count)
                     throw new InvalidDataException("The exact authored viseme is unavailable on the native mesh: " + binding.Shape);
                 IField<float> field = skin.createdMeshRenderer.BlendShapeWeights.GetElement(index);
-                if ((field.IsDriven || field.IsLinked) && !oldLinks.Any(link => ReferenceEquals(link.Field, field) && link.Drive.IsLinkGranted))
+                if ((field.IsDriven || field.IsLinked) && !oldLinks.Any(link => ReferenceEquals(link.Field, field) && IsLinkGranted(link.Drive)))
                     throw new InvalidDataException("An authored viseme field is already owned by another native driver: " + binding.Shape);
                 targets.Add((binding.Channel, field));
             }
@@ -118,10 +121,10 @@ internal static class AvatarVisemeRuntime
         foreach (var link in oldLinks)
             rollback.Track(() =>
             {
-                if (!link.Drive.IsLinkGranted && (link.Field.IsDriven || link.Field.IsLinked))
+                if (!IsLinkGranted(link.Drive) && (link.Field.IsDriven || link.Field.IsLinked))
                     throw new InvalidOperationException("Foreign field ownership prevents restoring an original viseme link.");
-                if (!link.Drive.IsLinkGranted) link.Drive.ForceLink(link.Field);
-                if (!link.Drive.IsLinkGranted || !ReferenceEquals(link.Drive.Target, link.Field))
+                if (!IsLinkGranted(link.Drive)) link.Drive.ForceLink(link.Field);
+                if (!IsLinkGranted(link.Drive) || !ReferenceEquals(link.Drive.Target, link.Field))
                     throw new InvalidOperationException("The original native viseme link could not be restored.");
             });
         foreach (var field in oldLinks.Select(link => link.Field).Concat(targets.Select(target => target.Field)).Distinct())
@@ -129,7 +132,7 @@ internal static class AvatarVisemeRuntime
             float before = field.Value;
             rollback.Track(() =>
             {
-                if (oldLinks.Any(link => ReferenceEquals(link.Field, field) && link.Drive.IsLinkGranted)) return;
+                if (oldLinks.Any(link => ReferenceEquals(link.Field, field) && IsLinkGranted(link.Drive))) return;
                 if (field.IsDriven || field.IsLinked)
                     throw new InvalidOperationException("A viseme field acquired foreign ownership during rollback.");
                 field.Value = before;
@@ -165,7 +168,7 @@ internal static class AvatarVisemeRuntime
                 if (target.Field.IsDriven || target.Field.IsLinked)
                     throw new InvalidOperationException("Native viseme target ownership changed during binding.");
                 exact[(Viseme)target.Channel].ForceLink(target.Field);
-                if (!exact[(Viseme)target.Channel].IsLinkGranted)
+                if (!IsLinkGranted(exact[(Viseme)target.Channel]))
                     throw new InvalidOperationException("The authored viseme drive did not acquire its exact target.");
             }
             Report("Bound " + bindings.Count + " exact authored viseme channels. Jaw/parameter-only modes, duplicate-target mixing and VRChat analyzer equivalence remain pending.",

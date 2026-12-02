@@ -21,6 +21,7 @@ public class MetaDataFile
     public Dictionary<string, SourceObj> externalObjects = new Dictionary<string, SourceObj>();
     public Dictionary<BodyNode, Slot> storagebones = new Dictionary<BodyNode, Slot>();
     public Dictionary<long, string> fileIDToRecycleName = new Dictionary<long, string>();
+    public List<(int ClassId, long FileId, string Name)> internalIDToNameTable = new List<(int ClassId, long FileId, string Name)>();
     public MetaDataFile() { }
 
     private static readonly IDeserializer SharedDeserializer =
@@ -59,6 +60,7 @@ public class MetaDataFile
 
         storagebones.Clear();
         fileIDToRecycleName.Clear();
+        internalIDToNameTable.Clear();
         externalObjects.Clear();
         GlobalScale = 1f;
         UnitScaleFactor = 100f;
@@ -78,6 +80,8 @@ public class MetaDataFile
             fileIDToRecycleName[kvp.Key] = kvp.Value;
         }
 
+        internalIDToNameTable.AddRange(parsed.InternalIdToNameTable);
+
         foreach (var kvp in parsed.ExternalObjects)
         {
             externalObjects[kvp.Key] = new SourceObj(kvp.Value.FileId, kvp.Value.Guid, kvp.Value.Type);
@@ -88,12 +92,26 @@ public class MetaDataFile
             await default(ToWorld);
             var owned = task.FILEID_To_Slot_Pairs.Values
                 .OfType<FrooxEngineRepresentation.GameObjectTypes.GameObject>()
-                .Select(gameObject => gameObject.frooxEngineSlot).Where(slot => slot != null && !slot.IsDestroyed).Distinct().ToArray();
-            var modelObjects = owned.Length > 0 ? owned : ModelRootSlot.GetAllChildren().ToArray();
+                .Select(gameObject => gameObject.frooxEngineSlot)
+                .Where(slot => slot != null && !slot.IsDestroyed && (slot == ModelRootSlot || slot.IsChildOf(ModelRootSlot)))
+                .Distinct().ToArray();
+            var skeletonTargets = owned.Length == 0 && parsed.Skeleton.Count > 0
+                ? AuthoredHumanoidTargets.ResolveSkeleton(ModelRootSlot, parsed,
+                    slot => slot.Children.Where(c => !c.IsDestroyed), slot => slot.Name)
+                : null;
+            var fallbackObjects = owned.Length > 0
+                ? owned
+                : ModelRootSlot.GetAllChildren()
+                    .Where(slot => slot != null && !slot.IsDestroyed &&
+                        slot.GetComponent<FrooxEngine.SkinnedMeshRenderer>() == null &&
+                        slot.GetComponent<FrooxEngine.MeshRenderer>() == null)
+                    .ToArray();
             foreach (var (boneName, humanName) in parsed.HumanBones)
             {
                 UnityPackageImporter.Msg("finding bone: " + boneName);
-                Slot boneSlot = ModelBoneIndex<Slot>.FindOwned(modelObjects, boneName, slot => slot.Name);
+                Slot boneSlot = skeletonTargets != null && skeletonTargets.TryGetValue(humanName, out var exact) && exact != null
+                    ? exact
+                    : ModelBoneIndex<Slot>.FindOwned(fallbackObjects, boneName, slot => slot.Name);
                 BodyNode bodyNodeType = HumanoidNameToEnum(humanName);
 
                 if (bodyNodeType != BodyNode.NONE && boneSlot != null && !storagebones.ContainsKey(bodyNodeType))

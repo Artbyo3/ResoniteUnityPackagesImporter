@@ -855,10 +855,11 @@
           "name": "ArmatureLink",
           "status": "partial",
           "source": "Runtime/Model/Feature/ArmatureLink.cs",
-          "reason": "Supported staged structural attachment/merge subset; other link/scaling modes pending.",
+          "reason": "Supported staged structural attachment/merge subset including forceOneWorldScale, power-of-10 scale quantization, explicit positive scaling, and legacy Auto descendant skin resolution; non-aligned scale modifiers and remaining link modes pending.",
           "runtime": false,
           "evidence": [
-            "UnityPackageImporter/Frameworks/VrcFury/VrcFuryPlanAdapter.cs"
+            "UnityPackageImporter/Frameworks/VrcFury/VrcFuryPlanAdapter.cs",
+            "UnityPackageImporter/Models/VrcFuryArmatureSemantics.cs"
           ],
           "tests": [
             "Tests/VrcFuryArmatureSemanticsTests.cs"

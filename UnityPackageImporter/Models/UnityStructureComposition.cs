@@ -16,6 +16,13 @@ internal static class UnityStructureComposition
         _ => null
     };
 
+    internal static IReadOnlySet<long> DeferredMissingAliasesFor(IUnityStructureImporter source) => source switch
+    {
+        UnityPrefabImportTask prefab => prefab.DeferredMissingAliasIds,
+        UnitySceneImportTask scene => scene.DeferredMissingAliasIds,
+        _ => new HashSet<long>()
+    };
+
     internal static string Read(string path, UnityProjectImporter project, PrefabCompositionDiagnostics diagnostics)
     {
         var models = project.SharedImportedFBXScenes.ToDictionary(pair => pair.Key,
@@ -29,7 +36,12 @@ internal static class UnityStructureComposition
             model.TryAdd(919132149155446097, 1);
             model.TryAdd(-8679921383154817045, 4);
         }
-        return UnityPrefabComposer.Compose(File.ReadAllText(path), project.ListOfPrefabs, models, diagnostics);
+        string composed = UnityPrefabComposer.Compose(File.ReadAllText(path), project.ListOfPrefabs, models, diagnostics);
+        if (diagnostics != null && diagnostics.SkippedOrphanedOverrides.Count > 0)
+            UnityPackageImporter.Warn($"Skipped {diagnostics.SkippedOrphanedOverrides.Count} orphaned prefab override target(s) in '{Path.GetFileName(path)}'.");
+        if (diagnostics != null && diagnostics.SkippedOrphanedRemovals.Count > 0)
+            UnityPackageImporter.Warn($"Skipped {diagnostics.SkippedOrphanedRemovals.Count} orphaned prefab removal(s) in '{Path.GetFileName(path)}'.");
+        return composed;
     }
 
     private static int ClassId(IUnityObject value) => value switch

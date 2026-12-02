@@ -160,6 +160,28 @@ MonoBehaviour:
                 "Scene expansion hid an absent dependency or omitted its included sibling.");
         }, ("native", Native)));
 
+        test("Native prefab overrides grow empty sequences into structured elements and skip orphaned targets", () => Sources(paths =>
+        {
+            string instance =
+                "--- !u!1001 &100\nPrefabInstance:\n  m_Modification:\n    m_TransformParent: {fileID: 0}\n    m_Modifications:\n" +
+                Change(3, "startDelay.maxCurve.m_Curve.Array.size", "2", guid: "particle") +
+                Change(3, "startDelay.maxCurve.m_Curve.Array.data[0].inWeight", "0.33", guid: "particle") +
+                Change(3, "startDelay.maxCurve.m_Curve.Array.data[1].time", "1", guid: "particle") +
+                Change(9999, "m_IsActive", "0", guid: "particle") +
+                "    m_RemovedComponents: []\n    m_RemovedGameObjects: []\n    m_AddedGameObjects: []\n    m_AddedComponents: []\n  m_SourcePrefab: {fileID: 100100000, guid: particle, type: 3}\n";
+            var diagnostics = new PrefabCompositionDiagnostics();
+            string output = UnityPrefabComposer.Compose(instance, paths, diagnostics: diagnostics);
+            var ps = Documents(output).Values.Single(body => body.Children.ContainsKey("startDelay"));
+            var curve = (YamlSequenceNode)((YamlMappingNode)((YamlMappingNode)ps["startDelay"])["maxCurve"])["m_Curve"];
+            check(curve.Children.Count == 2, "Empty curve sequence was not grown to 2.");
+            check(((YamlScalarNode)((YamlMappingNode)curve.Children[0])["inWeight"]).Value == "0.33" &&
+                ((YamlScalarNode)((YamlMappingNode)curve.Children[1])["time"]).Value == "1", "Grown curve keyframe properties were lost.");
+            check(diagnostics.SkippedOrphanedOverrides.Contains(9999), "Orphaned same-GUID override target should be recorded as skipped.");
+        }, ("particle",
+            "--- !u!1 &1\nGameObject:\n  m_Name: Emitter\n  m_Component:\n  - component: {fileID: 2}\n  - component: {fileID: 3}\n" +
+            "--- !u!4 &2\nTransform:\n  m_GameObject: {fileID: 1}\n  m_Father: {fileID: 0}\n  m_Children: []\n" +
+            "--- !u!198 &3\nParticleSystem:\n  m_GameObject: {fileID: 1}\n  startDelay:\n    maxCurve:\n      m_Curve: []\n")));
+
         test("Native prefab overrides retain scalars external references and array paths", () => Sources(paths =>
         {
             string changes = Change(1, "m_Name", "Dressed Avatar") + Change(3, "settings.Array.data[0].enabled", "0") +
@@ -283,6 +305,36 @@ MonoBehaviour:
             check(UnityPrefabComposer.Compose(yaml, paths) == UnityPrefabComposer.Compose(yaml, paths), "Composition identities depend on prior calls.");
             Reject(() => UnityPrefabComposer.Compose(Native + Native, paths));
         }, ("native", Native)));
+
+        test("Native prefab composition skips m_ConstrainProportionsScale and diagnostics-gated orphaned removals", () => Sources(paths =>
+        {
+            string scaleYaml = Instance(10, "native", Change(2, "m_ConstrainProportionsScale", "1")) + Alias(102, 4, 2, 10, "native");
+            string scaleOut = UnityPrefabComposer.Compose(scaleYaml, paths);
+            check(Documents(scaleOut).ContainsKey(102), "m_ConstrainProportionsScale override failed.");
+
+            string staleRemoval = Instance(10, "native").Replace("m_RemovedComponents: []", "m_RemovedComponents:\n    - {fileID: 999999, guid: native, type: 3}");
+            Reject(() => UnityPrefabComposer.Compose(staleRemoval, paths));
+            var diagnostics = new PrefabCompositionDiagnostics();
+            UnityPrefabComposer.Compose(staleRemoval, paths, diagnostics: diagnostics);
+            check(diagnostics.SkippedOrphanedRemovals.Contains(999999), "Orphaned same-GUID removal was not recorded.");
+
+            string foreignRemoval = Instance(10, "native").Replace("m_RemovedComponents: []", "m_RemovedComponents:\n    - {fileID: 3, guid: foreign, type: 3}");
+            Reject(() => UnityPrefabComposer.Compose(foreignRemoval, paths, diagnostics: new PrefabCompositionDiagnostics()));
+        }, ("native", Native)));
+
+        test("Nested prefab m_AddedComponents on stripped alias preserves m_GameObject ownership", () => Sources(paths =>
+        {
+            string outer = Instance(100, "inner") + Alias(102, 4, 12, 100, "inner");
+            string output = UnityPrefabComposer.Compose(outer, paths);
+            var manifest = AvatarPackageIndex.ParseText(output, "scene.unity");
+            var proxy = manifest.ModularAvatarComponents.SingleOrDefault(c => c.Kind == ModularAvatarComponentKind.BoneProxy);
+            check(proxy != null && proxy.GameObjectFileId != 0, "Nested added component lost its owning GameObjectFileId.");
+        },
+        ("base", "--- !u!1 &1\nGameObject:\n  m_Name: Base\n  m_IsActive: 1\n  m_Component:\n  - component: {fileID: 2}\n--- !u!4 &2\nTransform:\n  m_GameObject: {fileID: 1}\n  m_Father: {fileID: 0}\n  m_Children: []\n"),
+        ("inner", Instance(10, "base").Replace("m_AddedComponents: []",
+            "m_AddedComponents:\n    - targetCorrespondingSourceObject: {fileID: 1, guid: base, type: 3}\n      insertIndex: -1\n      addedObject: {fileID: 20}") +
+            Alias(11, 1, 1, 10, "base") + Alias(12, 4, 2, 10, "base") +
+            "--- !u!114 &20\nMonoBehaviour:\n  m_GameObject: {fileID: 11}\n  m_Script: {fileID: 11500000, guid: 42581d8044b64899834d3d515ab3a144, type: 3}\n  boneReference: 55\n  subPath: $$AVATAR\n")));
 
         test("Avatar conversion scope never borrows another avatar or picks an ambiguous bone", () =>
         {

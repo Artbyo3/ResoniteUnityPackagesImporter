@@ -23,6 +23,8 @@ public class UnitySceneImportTask: IUnityStructureImporter
     internal NestedPrefabDeferrals NestedPrefabs { get; } = new();
     internal HashSet<ulong> UnsupportedNestedPrefabInstances { get; } = new();
     private readonly HashSet<ulong> deferredMissingAliases = new();
+    private readonly HashSet<long> deferredMissingAliasIds = new();
+    internal IReadOnlySet<long> DeferredMissingAliasIds => deferredMissingAliasIds;
     internal string ComposedYaml { get; private set; }
     internal AuthoredAppearanceSnapshot AppearanceSnapshot { get; private set; }
     internal IReadOnlyDictionary<long, InitialAppearanceRenderer> AuthoredAppearanceRenderers { get; private set; } =
@@ -123,6 +125,7 @@ public class UnitySceneImportTask: IUnityStructureImporter
             var compositionDiagnostics = new PrefabCompositionDiagnostics();
             ComposedYaml = UnityStructureComposition.Read(ID.Value, unityProjectImporter, compositionDiagnostics);
             deferredMissingAliases.UnionWith(compositionDiagnostics.DeferredMissingAliases.Select(id => unchecked((ulong)id)));
+            deferredMissingAliasIds.UnionWith(compositionDiagnostics.DeferredMissingAliases);
             if (compositionDiagnostics.MaterializedLocalObjects.Count > 0)
                 UnityPackageImporter.Warn($"Reconstructing {compositionDiagnostics.MaterializedLocalObjects.Count} fully serialized local scene objects whose source-prefab assets are unavailable; source warnings are retained.");
             this.Manifest = AvatarPackageIndex.ParseText(ComposedYaml, ID.Value);

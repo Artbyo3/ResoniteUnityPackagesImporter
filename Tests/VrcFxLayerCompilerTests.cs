@@ -211,5 +211,31 @@ internal static class VrcFxLayerCompilerTests
             var plan = VrcFxLayerCompiler.Compile(fx, Scope(), Parameters(("Jacket", 2, 1)), Resolve);
             check(!plan.CanBuild && plan.Diagnostics.Any(item => item.Code == "FX_PARAMETER_TYPE"), Describe(plan));
         });
+
+        test("FX compiles Bool expression parameters synced as Float controller parameters using Greater/Less thresholds", () =>
+        {
+            var floatToggle = new Layer("Jacket", 1000, 1001,
+                new[] { new State(1001, "Off"), new State(1002, "On", "11111111111111111111111111111111") },
+                new[]
+                {
+                    new Transition(1003, 1001, 1002, 3, "Jacket", 0.5),
+                    new Transition(1004, 1002, 1001, 4, "Jacket", 0.5)
+                },
+                Array.Empty<Transition>());
+            var plan = VrcFxLayerCompiler.Compile(Controller(new[] { ("Jacket", 1) }, floatToggle), Scope(), Parameters(("Jacket", 2, 0)), Resolve);
+            check(plan.CanBuild && plan.CompiledLayers.SequenceEqual(new[] { "Jacket" }), Describe(plan));
+            check(!Evaluate(plan)[jacketActive].Active && Evaluate(plan, ("Jacket", 1))[jacketActive].Active, "Bool-as-Float FX toggle did not evaluate.");
+
+            var badThreshold = new Layer("Bad", 2000, 2001,
+                new[] { new State(2001, "Off"), new State(2002, "On", "11111111111111111111111111111111") },
+                new[]
+                {
+                    new Transition(2003, 2001, 2002, 3, "Jacket", 1.5),
+                    new Transition(2004, 2002, 2001, 4, "Jacket", 0.5)
+                },
+                Array.Empty<Transition>());
+            var badPlan = VrcFxLayerCompiler.Compile(Controller(new[] { ("Jacket", 1) }, badThreshold), Scope(), Parameters(("Jacket", 2, 0)), Resolve);
+            check(!badPlan.CanBuild, "Out-of-range Float threshold for Bool expression parameter must reject.");
+        });
     }
 }

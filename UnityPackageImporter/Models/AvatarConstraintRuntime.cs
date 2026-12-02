@@ -14,11 +14,12 @@ namespace UnityPackageImporter.Models;
 
 public static class AvatarConstraintRuntime
 {
-    public static async Task BuildAsync(
+    internal static async Task BuildAsync(
         AvatarConstraintPlan plan,
         Slot avatarRoot,
         IReadOnlyDictionary<ulong, IUnityObject> unityObjects,
-        CancellationToken token = default)
+        CancellationToken token = default,
+        AuthoredAppearanceSnapshot? authoredSnapshot = null)
     {
         ArgumentNullException.ThrowIfNull(plan);
         ArgumentNullException.ThrowIfNull(avatarRoot);
@@ -30,20 +31,8 @@ public static class AvatarConstraintRuntime
         await default(ToWorld);
         token.ThrowIfCancellationRequested();
 
-        Slot? ResolveSlot(long fileId)
-        {
-            if (fileId == 0) return null;
-            if (unityObjects.TryGetValue(unchecked((ulong)fileId), out var obj))
-            {
-                if (obj is UnityGameObject go && go.frooxEngineSlot != null && !go.frooxEngineSlot.IsDestroyed)
-                    return go.frooxEngineSlot;
-                if (obj is FrooxEngineRepresentation.GameObjectTypes.Transform trans && trans.m_GameObjectID != 0 &&
-                    unityObjects.TryGetValue(trans.m_GameObjectID, out var goObj) && goObj is UnityGameObject go2 &&
-                    go2.frooxEngineSlot != null && !go2.frooxEngineSlot.IsDestroyed)
-                    return go2.frooxEngineSlot;
-            }
-            return null;
-        }
+        Slot? ResolveSlot(long fileId) =>
+            RuntimeSlotResolver.ResolveOwnedSlot(fileId, avatarRoot, unityObjects, authoredSnapshot);
 
         foreach (var constraint in plan.Constraints)
         {
@@ -66,10 +55,21 @@ public static class AvatarConstraintRuntime
                 case AvatarConstraintType.Rotation:
                 case AvatarConstraintType.Parent:
                 {
+                    bool drivePos = constraint.Type is AvatarConstraintType.Position or AvatarConstraintType.Parent;
+                    bool driveRot = constraint.Type is AvatarConstraintType.Rotation or AvatarConstraintType.Parent;
+                    if ((drivePos && (targetSlot.Position_Field.IsDriven || targetSlot.Position_Field.IsLinked)) ||
+                        (driveRot && (targetSlot.Rotation_Field.IsDriven || targetSlot.Rotation_Field.IsLinked)))
+                    {
+                        UnityPackageImporter.Warn($"Skipping {constraint.Type} constraint on '{targetSlot.Name}' because its transform field is already driven.");
+                        continue;
+                    }
+                    var offsetProxy = sourceSlot.AddSlot("ConstraintOffset_" + targetSlot.Name, false);
+                    offsetProxy.GlobalPosition = targetSlot.GlobalPosition;
+                    offsetProxy.GlobalRotation = targetSlot.GlobalRotation;
                     var copy = targetSlot.AttachComponent<CopyGlobalTransform>();
-                    copy.Source.Target = sourceSlot;
-                    copy.DrivePosition = constraint.Type is AvatarConstraintType.Position or AvatarConstraintType.Parent;
-                    copy.DriveRotation = constraint.Type is AvatarConstraintType.Rotation or AvatarConstraintType.Parent;
+                    copy.Source.Target = offsetProxy;
+                    copy.DrivePosition = drivePos;
+                    copy.DriveRotation = driveRot;
                     break;
                 }
                 case AvatarConstraintType.LookAt:

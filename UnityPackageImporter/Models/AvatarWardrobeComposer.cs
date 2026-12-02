@@ -31,6 +31,7 @@ public static class AvatarWardrobeComposer
             AvatarRootId = context.AvatarRootId,
             AuthoredHierarchy = context.AuthoredHierarchy,
             Renderers = context.Renderers,
+            DeferredMissingAliases = context.DeferredMissingAliases,
             ExternalAnimationAndParameterContextVerifiedAbsent = false,
             AllowMixedFrameworks = true
         };

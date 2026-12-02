@@ -50,8 +50,10 @@ internal sealed class AuthoredAppearanceSnapshot
             if (!string.IsNullOrEmpty(source.m_CorrespondingSourceObject?.guid))
             {
                 if (source.m_PrefabInstance == null || !source.m_PrefabInstance.TryGetValue("fileID", out ulong instanceId) ||
-                    !sources.TryGetValue(instanceId, out var entry) || entry is not UnityPrefabInstance instance ||
-                    !instance.TryFindObject(source.m_CorrespondingSourceObject, out var resolved))
+                    !sources.TryGetValue(instanceId, out var entry) || entry is not UnityPrefabInstance instance)
+                    throw new InvalidDataException("Authored appearance alias has no exact owning model instance: " + source.id + ".");
+                if (instance.HasMissingSource) return null;
+                if (!instance.TryFindObject(source.m_CorrespondingSourceObject, out var resolved))
                     throw new InvalidDataException("Authored appearance alias has no exact owning model instance: " + source.id + ".");
                 if (source is UnityGameObject && resolved is not UnityGameObject || source is UnityTransform && resolved is not UnityTransform)
                     throw new InvalidDataException("Authored appearance alias resolves to a different source component type: " + source.id + ".");

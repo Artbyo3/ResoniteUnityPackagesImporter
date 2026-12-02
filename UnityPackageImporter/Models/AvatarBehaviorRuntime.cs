@@ -19,10 +19,12 @@ internal static class AvatarBehaviorRuntime
         AvatarBehaviorPlan plan,
         Slot avatarRoot,
         IReadOnlyDictionary<ulong, IUnityObject> unityObjects,
-        CancellationToken token = default)
+        CancellationToken token = default,
+        AuthoredAppearanceSnapshot? authoredSnapshot = null)
     {
         ArgumentNullException.ThrowIfNull(plan);
         ArgumentNullException.ThrowIfNull(avatarRoot);
+        ArgumentNullException.ThrowIfNull(unityObjects);
         token.ThrowIfCancellationRequested();
 
         if (!plan.CanBuild || (plan.BreathingBindings.Count == 0 && plan.BlinkingBindings.Count == 0 &&
@@ -38,52 +40,11 @@ internal static class AvatarBehaviorRuntime
         if (avatarRoot.IsDestroyed || avatarRoot.GetComponentInParents<AvatarRoot>() == null)
             return;
 
+        Slot? ResolveSlot(long fileId) =>
+            RuntimeSlotResolver.ResolveOwnedSlot(fileId, avatarRoot, unityObjects, authoredSnapshot);
 
         if (plan.BlinkingBindings.Count > 0)
-        {
-            var eyeLinearDrivers = avatarRoot.GetComponentsInChildren<EyeLinearDriver>();
-            EyeLinearDriver? linearDriver = eyeLinearDrivers.Count > 0 ? eyeLinearDrivers[0] : null;
-
-            foreach (var blink in plan.BlinkingBindings)
-            {
-                token.ThrowIfCancellationRequested();
-                UnitySkin? skin = null;
-                if (blink.TargetRendererFileId != 0 &&
-                    unityObjects.TryGetValue(unchecked((ulong)blink.TargetRendererFileId), out var obj) &&
-                    obj is UnitySkin uSkin)
-                {
-                    skin = uSkin;
-                }
-                else
-                {
-                    foreach (var uObj in unityObjects.Values)
-                    {
-                        if (uObj is UnitySkin candidate && candidate.createdMeshRenderer != null &&
-                            !candidate.createdMeshRenderer.IsDestroyed &&
-                            PreparedImportItem.Contains(avatarRoot, candidate.createdMeshRenderer.Slot) &&
-                            candidate.createdMeshRenderer.BlendShapeIndex(blink.TargetBlendShape) >= 0)
-                        {
-                            skin = candidate;
-                            break;
-                        }
-                    }
-                }
-
-                if (skin?.createdMeshRenderer != null && !skin.createdMeshRenderer.IsDestroyed)
-                {
-                    int shapeIdx = skin.createdMeshRenderer.BlendShapeIndex(blink.TargetBlendShape);
-                    if (shapeIdx >= 0 && shapeIdx < skin.createdMeshRenderer.BlendShapeWeights.Count)
-                    {
-                        var field = skin.createdMeshRenderer.BlendShapeWeights.GetElement(shapeIdx);
-                        if (linearDriver != null && linearDriver.EyeManager.Target == null)
-                        {
-                            var manager = avatarRoot.GetComponentInChildren<EyeManager>();
-                            if (manager != null) linearDriver.EyeManager.Target = manager;
-                        }
-                    }
-                }
-            }
-        }
+            UnityPackageImporter.Warn($"VRCFury Blinking ({plan.BlinkingBindings.Count} binding(s)) is not yet wired to a native eye driver and was skipped.");
 
 
         if (plan.BreathingBindings.Count > 0)
@@ -127,8 +88,8 @@ internal static class AvatarBehaviorRuntime
                                 breathingRoot ??= avatarRoot.AddSlot("Breathing Driver");
                                 var driver = breathingRoot.AttachComponent<TimeSineDriver>();
                                 driver.Speed.Value = breathing.AngularSpeed;
-                                driver.Min.Value = breathing.MinWeight;
-                                driver.Max.Value = breathing.MaxWeight;
+                                driver.Min.Value = breathing.MinWeight / 100f;
+                                driver.Max.Value = breathing.MaxWeight / 100f;
                                 driver.Target.ForceLink(field);
                             }
                         }
@@ -136,15 +97,9 @@ internal static class AvatarBehaviorRuntime
                 }
                 else if (breathing.Mode == AvatarBreathingTargetMode.BoneScale)
                 {
-                    Slot? boneSlot = null;
-                    if (breathing.TargetObjectFileId != 0 &&
-                        unityObjects.TryGetValue(unchecked((ulong)breathing.TargetObjectFileId), out var obj) &&
-                        obj is UnityGameObject uGo && uGo.frooxEngineSlot != null && !uGo.frooxEngineSlot.IsDestroyed)
-                    {
-                        boneSlot = uGo.frooxEngineSlot;
-                    }
+                    Slot? boneSlot = ResolveSlot(breathing.TargetObjectFileId);
 
-                    if (boneSlot != null && PreparedImportItem.Contains(avatarRoot, boneSlot) &&
+                    if (boneSlot != null &&
                         !boneSlot.Scale_Field.IsDriven && !boneSlot.Scale_Field.IsLinked)
                     {
                         breathingRoot ??= avatarRoot.AddSlot("Breathing Driver");
@@ -172,113 +127,11 @@ internal static class AvatarBehaviorRuntime
 
 
         if (plan.TalkingBindings.Count > 0)
-        {
-            Slot? talkingRoot = null;
-            foreach (var talking in plan.TalkingBindings)
-            {
-                token.ThrowIfCancellationRequested();
-                if (!string.IsNullOrEmpty(talking.TargetBlendShape))
-                {
-                    UnitySkin? skin = null;
-                    if (talking.TargetRendererFileId != 0 &&
-                        unityObjects.TryGetValue(unchecked((ulong)talking.TargetRendererFileId), out var obj) &&
-                        obj is UnitySkin uSkin)
-                    {
-                        skin = uSkin;
-                    }
-                    else
-                    {
-                        foreach (var uObj in unityObjects.Values)
-                        {
-                            if (uObj is UnitySkin candidate && candidate.createdMeshRenderer != null &&
-                                !candidate.createdMeshRenderer.IsDestroyed &&
-                                PreparedImportItem.Contains(avatarRoot, candidate.createdMeshRenderer.Slot) &&
-                                candidate.createdMeshRenderer.BlendShapeIndex(talking.TargetBlendShape) >= 0)
-                            {
-                                skin = candidate;
-                                break;
-                            }
-                        }
-                    }
-
-                    if (skin?.createdMeshRenderer != null && !skin.createdMeshRenderer.IsDestroyed)
-                    {
-                        int shapeIdx = skin.createdMeshRenderer.BlendShapeIndex(talking.TargetBlendShape);
-                        if (shapeIdx >= 0 && shapeIdx < skin.createdMeshRenderer.BlendShapeWeights.Count)
-                        {
-                            var field = skin.createdMeshRenderer.BlendShapeWeights.GetElement(shapeIdx);
-                            if (!field.IsDriven && !field.IsLinked)
-                            {
-                                talkingRoot ??= avatarRoot.AddSlot("Talking Driver");
-                                var driver = talkingRoot.AttachComponent<ValueCopy<float>>();
-                                driver.Target.ForceLink(field);
-                            }
-                        }
-                    }
-                }
-                else if (talking.TargetObjectFileId != 0)
-                {
-                    if (unityObjects.TryGetValue(unchecked((ulong)talking.TargetObjectFileId), out var obj) &&
-                        obj is UnityGameObject uGo && uGo.frooxEngineSlot != null && !uGo.frooxEngineSlot.IsDestroyed &&
-                        PreparedImportItem.Contains(avatarRoot, uGo.frooxEngineSlot))
-                    {
-                        talkingRoot ??= avatarRoot.AddSlot("Talking Driver");
-                        var driver = talkingRoot.AttachComponent<ValueCopy<bool>>();
-                        driver.Target.ForceLink(uGo.frooxEngineSlot.ActiveSelf_Field);
-                    }
-                }
-            }
-        }
+            UnityPackageImporter.Warn($"VRCFury Talking ({plan.TalkingBindings.Count} binding(s)) is not yet wired to a native voice source and was skipped.");
 
 
         if (plan.VisemeBindings.Count > 0)
-        {
-            foreach (var viseme in plan.VisemeBindings)
-            {
-                token.ThrowIfCancellationRequested();
-                UnitySkin? skin = null;
-                if (viseme.TargetRendererFileId != 0 &&
-                    unityObjects.TryGetValue(unchecked((ulong)viseme.TargetRendererFileId), out var obj) &&
-                    obj is UnitySkin uSkin)
-                {
-                    skin = uSkin;
-                }
-                else
-                {
-                    foreach (var uObj in unityObjects.Values)
-                    {
-                        if (uObj is UnitySkin candidate && candidate.createdMeshRenderer != null &&
-                            !candidate.createdMeshRenderer.IsDestroyed &&
-                            PreparedImportItem.Contains(avatarRoot, candidate.createdMeshRenderer.Slot) &&
-                            candidate.createdMeshRenderer.BlendShapeIndex(viseme.TargetBlendShape) >= 0)
-                        {
-                            skin = candidate;
-                            break;
-                        }
-                    }
-                }
-
-                if (skin?.createdMeshRenderer != null && !skin.createdMeshRenderer.IsDestroyed)
-                {
-                    int shapeIdx = skin.createdMeshRenderer.BlendShapeIndex(viseme.TargetBlendShape);
-                    if (shapeIdx >= 0 && shapeIdx < skin.createdMeshRenderer.BlendShapeWeights.Count)
-                    {
-                        var field = skin.createdMeshRenderer.BlendShapeWeights.GetElement(shapeIdx);
-                        if (!field.IsDriven && !field.IsLinked)
-                        {
-                            var directDrivers = skin.createdMeshRenderer.Slot.GetComponents<DirectVisemeDriver>();
-                            var directDriver = directDrivers.Count > 0 ? directDrivers[0] : skin.createdMeshRenderer.Slot.AttachComponent<DirectVisemeDriver>();
-                            if (viseme.Channel >= 0 && viseme.Channel <= (int)Viseme.Laughter)
-                            {
-                                var drive = directDriver[(Viseme)viseme.Channel];
-                                if (!drive.IsLinkGranted)
-                                    drive.ForceLink(field);
-                            }
-                        }
-                    }
-                }
-            }
-        }
+            UnityPackageImporter.Warn($"VRCFury Visemes override ({plan.VisemeBindings.Count} binding(s)) is not yet wired natively and was skipped.");
 
 
         if (plan.MeshSettingsBindings.Count > 0)
@@ -306,18 +159,7 @@ internal static class AvatarBehaviorRuntime
 
 
         if (plan.VisibleInFirstPersonObjectIds.Count > 0)
-        {
-            foreach (long goId in plan.VisibleInFirstPersonObjectIds)
-            {
-                token.ThrowIfCancellationRequested();
-                if (unityObjects.TryGetValue(unchecked((ulong)goId), out var obj) &&
-                    obj is UnityGameObject uGo && uGo.frooxEngineSlot != null && !uGo.frooxEngineSlot.IsDestroyed &&
-                    PreparedImportItem.Contains(avatarRoot, uGo.frooxEngineSlot))
-                {
-                    uGo.frooxEngineSlot.Tag = "VisibleInFirstPerson";
-                }
-            }
-        }
+            UnityPackageImporter.Warn($"First-person visibility ({plan.VisibleInFirstPersonObjectIds.Count} object(s)) is not yet wired to a native Resonite visibility component and was skipped.");
 
 
         if (plan.FloorAdjustmentY.HasValue && Math.Abs(plan.FloorAdjustmentY.Value) > 0.0001f)
@@ -339,36 +181,37 @@ internal static class AvatarBehaviorRuntime
             foreach (var bc in plan.BoneConstraintBindings)
             {
                 token.ThrowIfCancellationRequested();
-                if (unityObjects.TryGetValue(unchecked((ulong)bc.TargetObjectFileId), out var obj) &&
-                    obj is UnityGameObject uGo && uGo.frooxEngineSlot != null && !uGo.frooxEngineSlot.IsDestroyed &&
-                    PreparedImportItem.Contains(avatarRoot, uGo.frooxEngineSlot))
+                Slot? targetSlot = ResolveSlot(bc.TargetObjectFileId);
+                if (targetSlot == null) continue;
+
+                var bodyNode = ModularAvatarAttachmentInstaller.MapUnityHumanoidBone(bc.HumanoidBone);
+                if (bodyNode == BodyNode.NONE)
                 {
-                    var bodyNode = (BodyNode)bc.HumanoidBone;
-                    var targetBoneSlot = bipedRig?.TryGetBone(bodyNode);
-                    if (targetBoneSlot != null && !targetBoneSlot.IsDestroyed && targetBoneSlot != uGo.frooxEngineSlot)
-                    {
-                        var copy = uGo.frooxEngineSlot.AttachComponent<CopyGlobalTransform>();
-                        copy.Source.Target = targetBoneSlot;
-                    }
+                    UnityPackageImporter.Warn($"Skipping BoneConstraint on '{targetSlot.Name}' with unmapped humanoid bone index {bc.HumanoidBone}.");
+                    continue;
                 }
+
+                var targetBoneSlot = bipedRig?.TryGetBone(bodyNode);
+                if (targetBoneSlot == null || targetBoneSlot.IsDestroyed || targetBoneSlot == targetSlot) continue;
+
+                if (targetSlot.Position_Field.IsDriven || targetSlot.Position_Field.IsLinked ||
+                    targetSlot.Rotation_Field.IsDriven || targetSlot.Rotation_Field.IsLinked)
+                {
+                    UnityPackageImporter.Warn($"Skipping BoneConstraint on '{targetSlot.Name}' because its transform field is already driven.");
+                    continue;
+                }
+
+                var offsetProxy = targetBoneSlot.AddSlot("BoneConstraintOffset_" + targetSlot.Name, false);
+                offsetProxy.GlobalPosition = targetSlot.GlobalPosition;
+                offsetProxy.GlobalRotation = targetSlot.GlobalRotation;
+                var copy = targetSlot.AttachComponent<CopyGlobalTransform>();
+                copy.Source.Target = offsetProxy;
             }
         }
 
 
         if (plan.WorldConstraintBindings.Count > 0)
-        {
-            foreach (var wc in plan.WorldConstraintBindings)
-            {
-                token.ThrowIfCancellationRequested();
-                if (unityObjects.TryGetValue(unchecked((ulong)wc.TargetObjectFileId), out var obj) &&
-                    obj is UnityGameObject uGo && uGo.frooxEngineSlot != null && !uGo.frooxEngineSlot.IsDestroyed &&
-                    PreparedImportItem.Contains(avatarRoot, uGo.frooxEngineSlot))
-                {
-                    var copy = uGo.frooxEngineSlot.AttachComponent<CopyGlobalTransform>();
-                    copy.Source.Target = avatarRoot;
-                }
-            }
-        }
+            UnityPackageImporter.Warn($"VRCFury WorldConstraint ({plan.WorldConstraintBindings.Count} binding(s)) is not yet supported natively and was skipped.");
 
 
         if (plan.MoveToBindings.Count > 0)
@@ -377,48 +220,30 @@ internal static class AvatarBehaviorRuntime
             foreach (var mt in plan.MoveToBindings)
             {
                 token.ThrowIfCancellationRequested();
-                if (unityObjects.TryGetValue(unchecked((ulong)mt.SourceObjectFileId), out var sObj) &&
-                    sObj is UnityGameObject sourceUGo && sourceUGo.frooxEngineSlot != null && !sourceUGo.frooxEngineSlot.IsDestroyed &&
-                    PreparedImportItem.Contains(avatarRoot, sourceUGo.frooxEngineSlot))
-                {
-                    Slot? destSlot = null;
-                    if (mt.DestinationObjectFileId != 0 &&
-                        unityObjects.TryGetValue(unchecked((ulong)mt.DestinationObjectFileId), out var dObj) &&
-                        dObj is UnityGameObject destUGo && destUGo.frooxEngineSlot != null && !destUGo.frooxEngineSlot.IsDestroyed &&
-                        PreparedImportItem.Contains(avatarRoot, destUGo.frooxEngineSlot))
-                    {
-                        destSlot = destUGo.frooxEngineSlot;
-                    }
-                    else if (mt.HumanoidBone >= 0 && bipedRig != null)
-                    {
-                        var bodyNode = (BodyNode)mt.HumanoidBone;
-                        destSlot = bipedRig.TryGetBone(bodyNode);
-                    }
+                Slot? sourceSlot = ResolveSlot(mt.SourceObjectFileId);
+                if (sourceSlot == null) continue;
 
-                    if (destSlot != null && !destSlot.IsDestroyed && destSlot != sourceUGo.frooxEngineSlot &&
-                        !sourceUGo.frooxEngineSlot.IsChildOf(destSlot))
-                    {
-                        sourceUGo.frooxEngineSlot.SetParent(destSlot, mt.PreserveWorldTransform);
-                    }
+                Slot? destSlot = mt.DestinationObjectFileId != 0 ? ResolveSlot(mt.DestinationObjectFileId) : null;
+                if (destSlot == null && mt.HumanoidBone >= 0 && bipedRig != null)
+                {
+                    var bodyNode = ModularAvatarAttachmentInstaller.MapUnityHumanoidBone(mt.HumanoidBone);
+                    if (bodyNode != BodyNode.NONE)
+                        destSlot = bipedRig.TryGetBone(bodyNode);
+                    else
+                        UnityPackageImporter.Warn($"Skipping MoveTo on '{sourceSlot.Name}' with unmapped humanoid bone index {mt.HumanoidBone}.");
+                }
+
+                if (destSlot != null && !destSlot.IsDestroyed && destSlot != sourceSlot &&
+                    !destSlot.IsChildOf(sourceSlot) && sourceSlot.Parent != destSlot)
+                {
+                    sourceSlot.SetParent(destSlot, mt.PreserveWorldTransform);
                 }
             }
         }
 
 
         if (plan.WorldFixedBindings.Count > 0)
-        {
-            foreach (var wf in plan.WorldFixedBindings)
-            {
-                token.ThrowIfCancellationRequested();
-                if (unityObjects.TryGetValue(unchecked((ulong)wf.TargetObjectFileId), out var obj) &&
-                    obj is UnityGameObject uGo && uGo.frooxEngineSlot != null && !uGo.frooxEngineSlot.IsDestroyed &&
-                    PreparedImportItem.Contains(avatarRoot, uGo.frooxEngineSlot))
-                {
-                    var parentSlot = avatarRoot.Parent ?? avatarRoot;
-                    uGo.frooxEngineSlot.SetParent(parentSlot, true);
-                }
-            }
-        }
+            UnityPackageImporter.Warn($"ModularAvatarWorldFixedObject ({plan.WorldFixedBindings.Count} binding(s)) is not yet supported natively and was skipped.");
 
 
         if (plan.WorldScaleBindings.Count > 0)
@@ -426,13 +251,15 @@ internal static class AvatarBehaviorRuntime
             foreach (var ws in plan.WorldScaleBindings)
             {
                 token.ThrowIfCancellationRequested();
-                if (unityObjects.TryGetValue(unchecked((ulong)ws.TargetObjectFileId), out var obj) &&
-                    obj is UnityGameObject uGo && uGo.frooxEngineSlot != null && !uGo.frooxEngineSlot.IsDestroyed &&
-                    PreparedImportItem.Contains(avatarRoot, uGo.frooxEngineSlot))
+                Slot? targetSlot = ResolveSlot(ws.TargetObjectFileId);
+                if (targetSlot == null) continue;
+                if (targetSlot.Scale_Field.IsDriven || targetSlot.Scale_Field.IsLinked)
                 {
-                    var scaleCopy = uGo.frooxEngineSlot.AttachComponent<CopyGlobalScale>();
-                    scaleCopy.Source.Target = avatarRoot.Parent ?? avatarRoot;
+                    UnityPackageImporter.Warn($"Skipping WorldScale on '{targetSlot.Name}' because its scale field is already driven.");
+                    continue;
                 }
+                var scaleCopy = targetSlot.AttachComponent<CopyGlobalScale>();
+                scaleCopy.Source.Target = avatarRoot.Parent ?? avatarRoot;
             }
         }
     }

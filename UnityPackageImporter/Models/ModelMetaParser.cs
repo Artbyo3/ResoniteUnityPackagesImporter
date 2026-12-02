@@ -16,6 +16,7 @@ internal sealed class ParsedModelMeta
     public bool UseFileUnits { get; set; } = true;
     public bool UseFileScale { get; set; } = true;
     public Dictionary<long, string> FileIdToRecycleName { get; } = new();
+    public List<(int ClassId, long FileId, string Name)> InternalIdToNameTable { get; } = new();
     public Dictionary<string, ExternalObjectRef> ExternalObjects { get; } = new(StringComparer.Ordinal);
     public List<(string BoneName, string HumanName)> HumanBones { get; } = new();
 }
@@ -85,6 +86,28 @@ internal static class ModelMetaParser
                         fileId != 0)
                     {
                         result.FileIdToRecycleName[fileId] = valScalar.Value ?? string.Empty;
+                    }
+                }
+            }
+
+            if (GetNode(importerNode, "internalIDToNameTable") is YamlSequenceNode internalIdSeq)
+            {
+                foreach (var item in internalIdSeq.Children)
+                {
+                    if (item is not YamlMappingNode itemMap) continue;
+                    var firstMap = GetMapping(itemMap, "first");
+                    string? name = GetScalar(itemMap, "second");
+                    if (firstMap == null || string.IsNullOrEmpty(name)) continue;
+                    foreach (var pair in firstMap.Children)
+                    {
+                        if (pair.Key is YamlScalarNode classScalar &&
+                            pair.Value is YamlScalarNode fileIdScalar &&
+                            int.TryParse(classScalar.Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int classId) &&
+                            long.TryParse(fileIdScalar.Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out long fileId) &&
+                            fileId != 0)
+                        {
+                            result.InternalIdToNameTable.Add((classId, fileId, name));
+                        }
                     }
                 }
             }
@@ -205,6 +228,8 @@ internal static class ModelMetaParser
         int section = -1;
         string boneName = string.Empty;
         string humanName = string.Empty;
+        int pendingClassId = 0;
+        long pendingFileId = 0;
         using var reader = new StringReader(yamlContent);
         string? line;
         while ((line = reader.ReadLine()) != null)
@@ -229,10 +254,13 @@ internal static class ModelMetaParser
                 continue;
             }
             if (line.StartsWith("  fileIDToRecycleName:", StringComparison.Ordinal)) { section = 1; continue; }
+            if (line.StartsWith("  internalIDToNameTable:", StringComparison.Ordinal)) { section = 2; pendingClassId = 0; pendingFileId = 0; continue; }
             if (line.StartsWith("  humanDescription:", StringComparison.Ordinal)) { section = 0; continue; }
             if (line.StartsWith("  ", StringComparison.Ordinal) && !line.StartsWith("    ", StringComparison.Ordinal) && !line.StartsWith("  -", StringComparison.Ordinal))
             {
                 section = -1;
+                pendingClassId = 0;
+                pendingFileId = 0;
                 continue;
             }
             if (section == 1 && line.StartsWith("    ", StringComparison.Ordinal) && line.Contains(':'))
@@ -240,6 +268,33 @@ internal static class ModelMetaParser
                 string[] parts = line.Split(':', 2);
                 if (long.TryParse(parts[0].Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out long fid) && fid != 0)
                     result.FileIdToRecycleName[fid] = parts[1].Trim();
+            }
+            else if (section == 2)
+            {
+                if (line.StartsWith("  - first:", StringComparison.Ordinal))
+                {
+                    pendingClassId = 0;
+                    pendingFileId = 0;
+                }
+                else if (line.StartsWith("      ", StringComparison.Ordinal) && trimmed.Contains(':'))
+                {
+                    string[] parts = trimmed.Split(':', 2);
+                    if (int.TryParse(parts[0].Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int cid) &&
+                        long.TryParse(parts[1].Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out long fid) &&
+                        fid != 0)
+                    {
+                        pendingClassId = cid;
+                        pendingFileId = fid;
+                    }
+                }
+                else if (line.StartsWith("    second:", StringComparison.Ordinal))
+                {
+                    string name = line.Split(':', 2)[1].Trim();
+                    if (pendingFileId != 0 && !string.IsNullOrEmpty(name))
+                        result.InternalIdToNameTable.Add((pendingClassId, pendingFileId, name));
+                    pendingClassId = 0;
+                    pendingFileId = 0;
+                }
             }
             else if (section == 0)
             {

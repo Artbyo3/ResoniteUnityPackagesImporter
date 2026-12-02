@@ -70,6 +70,7 @@ public sealed class InitialAppearanceContext
     public long AvatarRootId { get; init; }
     public AuthoredAppearanceHierarchy? AuthoredHierarchy { get; init; }
     public IReadOnlyDictionary<long, InitialAppearanceRenderer> Renderers { get; init; } = new Dictionary<long, InitialAppearanceRenderer>();
+    public IReadOnlySet<long> DeferredMissingAliases { get; init; } = new HashSet<long>();
     public bool ExternalAnimationAndParameterContextVerifiedAbsent { get; init; }
     public bool AllowMixedFrameworks { get; init; }
 }
@@ -93,8 +94,8 @@ public static partial class ModularAvatarInitialAppearance
     public const string MaterialSwapGuid = "b259b73280ead4e4fbbdafc5e29175d1";
     public const string MenuItemGuid = "3b29d45007c5493d926d2cd45a489529";
     public const string MergeAnimatorGuid = "1bb122659f724ebf85fe095ac02dc339";
-    private static readonly Regex Header = new(@"^--- !u!(?<class>\d+) &(?<id>-?\d+)(?: stripped)?\s*$", RegexOptions.Multiline | RegexOptions.CultureInvariant);
-    private sealed record Document(long Id, int ClassId, YamlMappingNode Body);
+    private static readonly Regex Header = new(@"^--- !u!(?<class>\d+) &(?<id>-?\d+)(?<stripped> stripped)?\s*$", RegexOptions.Multiline | RegexOptions.CultureInvariant);
+    private sealed record Document(long Id, int ClassId, YamlMappingNode Body, bool Stripped = false);
 
     internal static bool IsExactMaterialAsset(string yaml, long fileId)
     {
@@ -145,18 +146,9 @@ public static partial class ModularAvatarInitialAppearance
             unsupported = true;
             Report(code, message, source, InitialAppearanceSeverity.Warning);
         }
-        var gameObjects = documents.Values.Where(item => item.ClassId == 1).ToDictionary(item => item.Id);
-        var transformByObject = new Dictionary<long, Document>();
-        var parent = new Dictionary<long, long>();
-        foreach (var transform in documents.Values.Where(item => item.ClassId is 4 or 224))
-        {
-            long owner = Reference(transform.Body, "m_GameObject");
-            if (!transformByObject.TryAdd(owner, transform)) Report("MA_INITIAL_HIERARCHY", "Duplicate Transform ownership.", transform.Id);
-            long father = Reference(transform.Body, "m_Father");
-            if (father != 0 && (!documents.TryGetValue(father, out var parentTransform) || parentTransform.ClassId is not (4 or 224)))
-                Report("MA_INITIAL_HIERARCHY", "Unresolved parent Transform.", transform.Id);
-            else parent[owner] = father == 0 ? 0 : Reference(documents[father].Body, "m_GameObject");
-        }
+        var (gameObjects, transformByObject, parent, transformOwners) = BuildHierarchy(
+            documents, context.AuthoredHierarchy,
+            (codeSuffix, msg, src) => Report("MA_INITIAL_" + codeSuffix, msg, src), token);
         bool Within(long candidate, long ancestor)
         {
             var visited = new HashSet<long>();
@@ -173,37 +165,9 @@ public static partial class ModularAvatarInitialAppearance
             return new() { Diagnostics = diagnostics.AsReadOnly() };
         }
         var scoped = gameObjects.Keys.Where(identity => Within(identity, context.AvatarRootId)).ToHashSet();
-        var ordered = new List<long>();
-        var visitedObjects = new HashSet<long>();
-        void Visit(long identity)
-        {
-            token.ThrowIfCancellationRequested();
-            if (!visitedObjects.Add(identity))
-            {
-                Report("MA_INITIAL_HIERARCHY", "Cyclic or repeated hierarchy child.", identity);
-                return;
-            }
-            ordered.Add(identity);
-            if (!transformByObject.TryGetValue(identity, out var transform))
-            {
-                Report("MA_INITIAL_HIERARCHY", "Missing Transform.", identity);
-                return;
-            }
-            foreach (var child in Sequence(transform.Body, "m_Children"))
-            {
-                long childTransform = ReferenceNode(child);
-                if (!documents.TryGetValue(childTransform, out var childDocument) || childDocument.ClassId is not (4 or 224))
-                {
-                    Report("MA_INITIAL_HIERARCHY", "Unresolved child Transform.", identity);
-                    continue;
-                }
-                long childObject = Reference(childDocument.Body, "m_GameObject");
-                if (!scoped.Contains(childObject) || parent.GetValueOrDefault(childObject) != identity)
-                    Report("MA_INITIAL_HIERARCHY", "Child and parent identities disagree.", childTransform);
-                else Visit(childObject);
-            }
-        }
-        Visit(context.AvatarRootId);
+        var ordered = OrderScopedObjects(
+            context.AvatarRootId, documents, transformByObject, parent, transformOwners, scoped,
+            context.AuthoredHierarchy, (codeSuffix, msg, src) => Report("MA_INITIAL_" + codeSuffix, msg, src), token);
         if (!scoped.SetEquals(ordered)) Report("MA_INITIAL_HIERARCHY", "Incomplete child order; precedence cannot be inferred.");
         var active = scoped.ToDictionary(identity => identity, identity => Text(gameObjects[identity].Body, "m_IsActive") != "0");
         var originalActive = new Dictionary<long, bool>(active);
@@ -506,10 +470,182 @@ public static partial class ModularAvatarInitialAppearance
             if (stream.Documents.Count != 1 || stream.Documents[0].RootNode is not YamlMappingNode root || root.Children.Count != 1 || root.Children.Values.Single() is not YamlMappingNode body)
                 throw new InvalidDataException("Invalid composed Unity YAML object.");
             long identity = long.Parse(header.Groups["id"].Value, CultureInfo.InvariantCulture);
-            if (identity == 0 || !result.TryAdd(identity, new(identity, int.Parse(header.Groups["class"].Value, CultureInfo.InvariantCulture), body)))
+            if (identity == 0 || !result.TryAdd(identity, new(identity, int.Parse(header.Groups["class"].Value, CultureInfo.InvariantCulture), body, header.Groups["stripped"].Success)))
                 throw new InvalidDataException("Duplicate or invalid composed Unity object identity.");
         }
         return result;
+    }
+
+    private static (
+        Dictionary<long, Document> GameObjects,
+        Dictionary<long, Document> TransformByObject,
+        Dictionary<long, long> Parent,
+        Dictionary<long, long> TransformOwners) BuildHierarchy(
+        Dictionary<long, Document> documents,
+        AuthoredAppearanceHierarchy? authoredHierarchy,
+        Action<string, string, long> report,
+        CancellationToken token)
+    {
+        var gameObjects = documents.Values.Where(item => item.ClassId == 1).ToDictionary(item => item.Id);
+        if (authoredHierarchy != null)
+        {
+            foreach (var node in authoredHierarchy.Objects.Values)
+            {
+                token.ThrowIfCancellationRequested();
+                gameObjects.TryGetValue(node.Id, out var original);
+                if (original != null && !original.Stripped) continue;
+                var body = new YamlMappingNode();
+                if (original != null)
+                {
+                    foreach (var pair in original.Body.Children)
+                        body.Add(pair.Key, pair.Value);
+                }
+                if (Get(body, "m_Name") == null) body.Add("m_Name", node.Name);
+                if (Get(body, "m_IsActive") == null) body.Add("m_IsActive", node.ActiveSelf ? "1" : "0");
+                gameObjects[node.Id] = new(node.Id, 1, body, original?.Stripped ?? true);
+            }
+        }
+
+        var transformOwners = new Dictionary<long, long>();
+        if (authoredHierarchy != null)
+        {
+            foreach (var pair in authoredHierarchy.TransformOwners)
+                transformOwners[pair.Key] = pair.Value;
+        }
+        foreach (var transform in documents.Values.Where(item => item.ClassId is 4 or 224))
+        {
+            long owner = Reference(transform.Body, "m_GameObject");
+            if (owner != 0) transformOwners.TryAdd(transform.Id, owner);
+        }
+
+        var transformByObject = new Dictionary<long, Document>();
+        var parent = new Dictionary<long, long>();
+        foreach (var transform in documents.Values.Where(item => item.ClassId is 4 or 224))
+        {
+            token.ThrowIfCancellationRequested();
+            long owner = Reference(transform.Body, "m_GameObject");
+            if (transform.Stripped && owner == 0)
+            {
+                if (authoredHierarchy != null &&
+                    authoredHierarchy.TransformOwners.TryGetValue(transform.Id, out long inheritedOwner) &&
+                    authoredHierarchy.Objects.TryGetValue(inheritedOwner, out var inherited))
+                {
+                    if (!transformByObject.TryAdd(inheritedOwner, transform))
+                        report("HIERARCHY", "Duplicate Transform ownership.", transform.Id);
+                    parent[inheritedOwner] = inherited.ParentId;
+                }
+                continue;
+            }
+            if (!transformByObject.TryAdd(owner, transform))
+                report("HIERARCHY", "Duplicate Transform ownership.", transform.Id);
+            long father = Reference(transform.Body, "m_Father");
+            if (father != 0)
+            {
+                long parentOwner = transformOwners.GetValueOrDefault(father);
+                if (documents.TryGetValue(father, out var parentTransform) && parentTransform.ClassId is 4 or 224)
+                {
+                    if (parentOwner == 0) parentOwner = Reference(parentTransform.Body, "m_GameObject");
+                    if (parentOwner != 0 || !parentTransform.Stripped)
+                        parent[owner] = parentOwner;
+                }
+                else if (parentOwner != 0)
+                {
+                    parent[owner] = parentOwner;
+                }
+                else
+                {
+                    report("HIERARCHY", "Unresolved parent Transform.", transform.Id);
+                }
+            }
+            else
+            {
+                parent[owner] = 0;
+            }
+        }
+
+        if (authoredHierarchy != null)
+        {
+            foreach (var node in authoredHierarchy.Objects.Values)
+            {
+                if (!parent.ContainsKey(node.Id))
+                    parent[node.Id] = node.ParentId;
+            }
+        }
+
+        return (gameObjects, transformByObject, parent, transformOwners);
+    }
+
+    private static List<long> OrderScopedObjects(
+        long rootId,
+        Dictionary<long, Document> documents,
+        Dictionary<long, Document> transformByObject,
+        Dictionary<long, long> parent,
+        Dictionary<long, long> transformOwners,
+        HashSet<long> scoped,
+        AuthoredAppearanceHierarchy? authoredHierarchy,
+        Action<string, string, long> report,
+        CancellationToken token)
+    {
+        var ordered = new List<long>();
+        var visitedObjects = new HashSet<long>();
+        void Visit(long identity)
+        {
+            token.ThrowIfCancellationRequested();
+            if (!visitedObjects.Add(identity))
+            {
+                report("HIERARCHY", "Cyclic or repeated hierarchy child.", identity);
+                return;
+            }
+            ordered.Add(identity);
+            if (!transformByObject.TryGetValue(identity, out var transform))
+            {
+                if (authoredHierarchy == null || !authoredHierarchy.Objects.ContainsKey(identity))
+                {
+                    report("HIERARCHY", "Missing Transform.", identity);
+                    return;
+                }
+            }
+            else
+            {
+                foreach (var child in Sequence(transform.Body, "m_Children"))
+                {
+                    long childTransform = ReferenceNode(child);
+                    if (!documents.TryGetValue(childTransform, out var childDocument) || childDocument.ClassId is not (4 or 224))
+                    {
+                        if (authoredHierarchy != null && authoredHierarchy.TransformOwners.TryGetValue(childTransform, out long authoredChild))
+                        {
+                            if (!scoped.Contains(authoredChild) || parent.GetValueOrDefault(authoredChild) != identity)
+                                report("HIERARCHY", "Child and parent identities disagree.", childTransform);
+                            else
+                                Visit(authoredChild);
+                            continue;
+                        }
+                        report("HIERARCHY", "Unresolved child Transform.", identity);
+                        continue;
+                    }
+                    long childObject = transformOwners.TryGetValue(childTransform, out long co)
+                        ? co
+                        : Reference(childDocument.Body, "m_GameObject");
+                    if (childDocument.Stripped && childObject == 0)
+                        continue;
+                    if (!scoped.Contains(childObject) || parent.GetValueOrDefault(childObject) != identity)
+                        report("HIERARCHY", "Child and parent identities disagree.", childTransform);
+                    else
+                        Visit(childObject);
+                }
+            }
+
+            if (authoredHierarchy != null)
+            {
+                foreach (var childObj in authoredHierarchy.Objects.Values.Where(obj => obj.ParentId == identity && scoped.Contains(obj.Id)))
+                {
+                    if (!visitedObjects.Contains(childObj.Id))
+                        Visit(childObj.Id);
+                }
+            }
+        }
+        Visit(rootId);
+        return ordered;
     }
     private static bool IsReactive(string guid) => guid is ObjectToggleGuid or ShapeChangerGuid or MaterialSetterGuid or MaterialSwapGuid;
     private static string Script(Document document) => document.ClassId == 114 ? Text(Get(document.Body, "m_Script") as YamlMappingNode, "guid").ToLowerInvariant() : "";

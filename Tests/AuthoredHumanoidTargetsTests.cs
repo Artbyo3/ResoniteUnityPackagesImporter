@@ -174,6 +174,48 @@ internal static class AuthoredHumanoidTargetsTests
             check(index.TryResolve(10, root, proxy, Contains, _ => true, out var target) && target == null,
                 "A null authored binding enabled name or clothing fallback.");
         });
+
+        test("ReadAvatarAssetReference supports standalone asset and inline local avatars", () =>
+        {
+            string assetPrefab = Prefab.Replace("type: 3", "type: 2");
+            check(AuthoredHumanoidTargets.ReadAvatarAssetReference(assetPrefab, 100, out var guid, out var localId) &&
+                guid == AvatarGuid && localId == 0, "Standalone .asset type 2 avatar was not accepted.");
+
+            string inlinePrefab = Prefab.Replace("{fileID: 9000000, guid: 4966b80a66479bb41b98ec02a92d74a7, type: 3}", "{fileID: 9001}");
+            check(AuthoredHumanoidTargets.ReadAvatarAssetReference(inlinePrefab, 100, out guid, out localId) &&
+                guid == null && localId == 9001, "Inline local Avatar reference was not accepted.");
+
+            string zeroInline = Prefab.Replace("{fileID: 9000000, guid: 4966b80a66479bb41b98ec02a92d74a7, type: 3}", "{fileID: 0}");
+            check(AuthoredHumanoidTargets.ReadAvatarAssetReference(zeroInline, 100, out guid, out localId) &&
+                guid == null && localId == 0, "Zero inline fileID produced a target.");
+        });
+
+        test("ResolveSkeleton disambiguates bones without requiring model GUID match", () =>
+        {
+            var root = new Node("Avatar");
+            var head = AddMainSkeleton(root);
+            var outfitHead = AddMainSkeleton(new Node("Outfit", root));
+            var meta = ModelMetaParser.Parse(Meta);
+            meta.Guid = ForeignGuid;
+            meta.IsAuthoredHumanoid = false;
+            var targets = AuthoredHumanoidTargets.ResolveSkeleton(root, meta, n => n.Children, n => n.Name);
+            check(targets["Head"] == head && targets["Head"] != outfitHead, "ResolveSkeleton picked clothing Head over skeleton path.");
+        });
+
+        test("Unrelated duplicate non-humanoid skeleton nodes do not invalidate humanoid paths", () =>
+        {
+            var root = new Node("Avatar");
+            var head = AddMainSkeleton(root);
+            var meta = ModelMetaParser.Parse(Meta);
+            meta.Skeleton.Add(("AccessoryMesh", "OriginalModel(Clone)"));
+            meta.Skeleton.Add(("AccessoryMesh", "Hips"));
+            var targets = Resolve(root, meta);
+            check(targets["Head"] == head, "Duplicate unrelated non-humanoid leaf blocked humanoid resolution.");
+
+            var badAncestor = ModelMetaParser.Parse(Meta);
+            badAncestor.Skeleton.Add(("Spine", "OriginalModel(Clone)"));
+            check(Resolve(root, badAncestor).Count == 0, "Duplicate humanoid ancestor must still be rejected.");
+        });
     }
 
     private static IReadOnlyDictionary<string, Node?> Resolve(Node root, ParsedModelMeta metadata) =>

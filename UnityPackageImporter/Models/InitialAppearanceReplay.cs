@@ -37,6 +37,8 @@ internal sealed class InitialAppearanceReplay
     public required Dictionary<long, InitialAppearanceRenderer> Renderers { get; init; }
     public required bool ExternalContextVerifiedAbsent { get; init; }
     public required bool AllowMixedFrameworks { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public long[]? DeferredMissingAliases { get; init; }
     public required AppearanceClipInput[] Clips { get; init; }
     public required AppearanceReplayOutcome Recorded { get; init; }
 
@@ -59,6 +61,7 @@ internal sealed class InitialAppearanceReplay
             pair.Value.Shapes.ToDictionary(shape => shape.Key, shape => shape.Value), pair.Value.Materials.ToArray())),
         ExternalContextVerifiedAbsent = context.ExternalAnimationAndParameterContextVerifiedAbsent,
         AllowMixedFrameworks = context.AllowMixedFrameworks,
+        DeferredMissingAliases = context.DeferredMissingAliases.Count == 0 ? null : context.DeferredMissingAliases.Order().ToArray(),
         Clips = clips.ToArray(),
         Recorded = Outcome(result)
     };
@@ -115,6 +118,7 @@ internal sealed class InitialAppearanceReplay
             AvatarRootId = AvatarRootId,
             AuthoredHierarchy = Objects == null ? null : new AuthoredAppearanceHierarchy(Objects, TransformOwners!),
             Renderers = Renderers,
+            DeferredMissingAliases = DeferredMissingAliases == null ? new HashSet<long>() : new HashSet<long>(DeferredMissingAliases),
             ExternalAnimationAndParameterContextVerifiedAbsent = ExternalContextVerifiedAbsent,
             AllowMixedFrameworks = AllowMixedFrameworks
         };

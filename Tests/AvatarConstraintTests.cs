@@ -237,5 +237,78 @@ internal static class AvatarConstraintTests
             var plan = AvatarConstraintPlanner.Compile(outsideScene, 1);
             check(plan.Constraints.Count == 0, "Constraints outside avatar hierarchy must be ignored");
         });
+
+        test("Constraints with stripped FBX source or target inside avatar prefab instances compile while sibling sources are rejected", () =>
+        {
+            string strippedScene =
+                "--- !u!1 &1\nGameObject:\n  m_Name: Avatar\n  m_Component:\n  - component: {fileID: 101}\n" +
+                "--- !u!4 &101\nTransform:\n  m_GameObject: {fileID: 1}\n  m_Father: {fileID: 0}\n" +
+                "--- !u!1001 &900\nPrefabInstance:\n  m_Modification:\n    m_TransformParent: {fileID: 101}\n" +
+                "--- !u!1 &10\nGameObject:\n  m_PrefabInstance: {fileID: 900}\n  stripped: 1\n" +
+                "--- !u!4 &20\nTransform:\n  m_PrefabInstance: {fileID: 900}\n  stripped: 1\n" +
+                "--- !u!1001 &950\nPrefabInstance:\n  m_Modification:\n    m_TransformParent: {fileID: 20}\n" +
+                "--- !u!1 &30\nGameObject:\n  m_PrefabInstance: {fileID: 950}\n  stripped: 1\n" +
+                "--- !u!4 &40\nTransform:\n  m_PrefabInstance: {fileID: 950}\n  stripped: 1\n" +
+                "--- !u!1001 &999\nPrefabInstance:\n  m_Modification:\n    m_TransformParent: {fileID: 0}\n" +
+                "--- !u!1 &50\nGameObject:\n  m_PrefabInstance: {fileID: 999}\n  stripped: 1\n" +
+                "--- !u!4 &60\nTransform:\n  m_PrefabInstance: {fileID: 999}\n  stripped: 1\n" +
+                VrcConstraint(compId: 601, goId: 30, className: "VRCParentConstraint", srcTransId: 20) +
+                VrcConstraint(compId: 602, goId: 30, className: "VRCParentConstraint", srcTransId: 60);
+
+            var plan = AvatarConstraintPlanner.Compile(strippedScene, 1);
+            check(plan.CanBuild, Describe(plan));
+            check(plan.Constraints.Count == 1 && plan.Constraints[0].ComponentId == 601,
+                $"Expected nested stripped constraint 601 to compile, got {plan.Constraints.Count}.");
+            check(plan.Diagnostics.Any(d => d.Code == "CONSTRAINT_EXTERNAL_SOURCE" && d.SourceId == 602),
+                "Sibling prefab instance source 60 must still be reported as CONSTRAINT_EXTERNAL_SOURCE.");
+
+            var authoredHierarchy = new AuthoredAppearanceHierarchy(
+                new[]
+                {
+                    new AuthoredAppearanceObject(1, 0, "Avatar", true),
+                    new AuthoredAppearanceObject(70, 1, "AuthoredTarget", true),
+                    new AuthoredAppearanceObject(71, 1, "AuthoredSource", true)
+                },
+                new[]
+                {
+                    new KeyValuePair<long, long>(80, 70),
+                    new KeyValuePair<long, long>(81, 71)
+                });
+            string authoredOnlyScene =
+                "--- !u!1 &1\nGameObject:\n  m_Name: Avatar\n" +
+                "--- !u!4 &2\nTransform:\n  m_GameObject: {fileID: 1}\n  m_Father: {fileID: 0}\n" +
+                VrcConstraint(compId: 603, goId: 70, className: "VRCPositionConstraint", srcTransId: 81);
+            var authoredPlan = AvatarConstraintPlanner.Compile(authoredOnlyScene, 1, default, authoredHierarchy);
+            check(authoredPlan.CanBuild && authoredPlan.Constraints.Count == 1 && authoredPlan.Constraints[0].TargetTransformId == 80,
+                "Expected constraint resolved via AuthoredAppearanceHierarchy to compile.");
+        });
+
+        test("Constraints accept sequence offsets, empty offset lists, and 3-component Euler offsets while rejecting malformed sequence entries", () =>
+        {
+            string emptyList = BaseScene() + UnityParentConstraint(compId: 520, goId: 2, srcTransId: 103) +
+                "  m_TranslationOffsets: []\n  m_RotationOffsets: []\n";
+            var emptyPlan = AvatarConstraintPlanner.Compile(emptyList, 1);
+            check(emptyPlan.CanBuild && emptyPlan.Constraints.Count == 1, Describe(emptyPlan));
+
+            string seqOffsets = BaseScene() + UnityParentConstraint(compId: 521, goId: 2, srcTransId: 103) +
+                "  m_TranslationOffsets:\n  - {x: 0.1, y: 0.2, z: 0.3}\n" +
+                "  m_RotationOffsets:\n  - {x: 10, y: 20, z: 30}\n";
+            var seqPlan = AvatarConstraintPlanner.Compile(seqOffsets, 1);
+            check(seqPlan.CanBuild && seqPlan.Constraints.Count == 1, Describe(seqPlan));
+            check(Math.Abs(seqPlan.Constraints[0].PositionOffset.X - 0.1f) < 0.001f &&
+                  Math.Abs(seqPlan.Constraints[0].RotationOffset.Y - 20f) < 0.001f, "Expected sequence offset values.");
+
+            string singularAim = BaseScene() + UnityAimConstraint(compId: 522, goId: 2, srcTransId: 103) +
+                "  m_RotationOffset: {x: -90, y: 0, z: 180}\n";
+            var aimPlan = AvatarConstraintPlanner.Compile(singularAim, 1);
+            check(aimPlan.CanBuild && aimPlan.Constraints.Count == 1, Describe(aimPlan));
+            check(Math.Abs(aimPlan.Constraints[0].RotationOffset.X + 90f) < 0.001f, "Expected 3-component Aim offset.");
+
+            string badSeq = BaseScene() + UnityParentConstraint(compId: 523, goId: 2, srcTransId: 103) +
+                "  m_TranslationOffsets:\n  - {x: 0, y: bad, z: 0}\n";
+            var badPlan = AvatarConstraintPlanner.Compile(badSeq, 1);
+            check(!badPlan.CanBuild && badPlan.Diagnostics.Any(d => d.Code == "CONSTRAINT_MALFORMED_NUMBER" && d.SourceId == 523),
+                "Malformed sequence offset must fail with CONSTRAINT_MALFORMED_NUMBER.");
+        });
     }
 }

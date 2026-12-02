@@ -30,8 +30,66 @@ internal static class HumanoidRigSetup
         await instanceMetadata.ScanFile(task, FBXRoot);
         await default(ToWorld);
         if (taskSlot.GetComponent<VRIK>() != null) return null;
+        return await SetupFromMappedBonesAsync(taskSlot, task.file, instanceMetadata.storagebones);
+    }
+
+    internal static async Task<ImportedHumanoidRig> SetupFromAvatarAssetAsync(string assetPath, Slot rootSlot)
+    {
+        if (string.IsNullOrWhiteSpace(assetPath) || rootSlot == null || rootSlot.IsDestroyed)
+            return null;
+
+        await default(ToBackground);
+        var parsed = UnityAvatarAssetParser.ParseAssetOrModelMeta(assetPath);
+        if (parsed.HumanBones.Count == 0)
+            return null;
+
+        return await SetupFromParsedAvatarAsync(parsed, System.IO.Path.GetFileName(assetPath), rootSlot);
+    }
+
+    internal static async Task<ImportedHumanoidRig> SetupFromParsedAvatarAsync(ParsedAvatarAsset parsed, string label, Slot rootSlot)
+    {
+        if (parsed == null || parsed.HumanBones.Count == 0 || rootSlot == null || rootSlot.IsDestroyed)
+            return null;
+
+        await default(ToWorld);
+        if (rootSlot.IsDestroyed || rootSlot.GetComponent<VRIK>() != null)
+            return null;
+
+        var candidateObjects = rootSlot.GetAllChildren()
+            .Where(slot => slot != null && !slot.IsDestroyed &&
+                slot.GetComponent<FrooxEngine.SkinnedMeshRenderer>() == null &&
+                slot.GetComponent<FrooxEngine.MeshRenderer>() == null)
+            .ToArray();
+        var targets = UnityAvatarAssetParser.ResolveBones(rootSlot, parsed,
+            slot => slot.Children.Where(c => !c.IsDestroyed), slot => slot.Name, candidateObjects);
+        var mapped = new Dictionary<BodyNode, Slot>();
+        foreach (var pair in targets)
+        {
+            BodyNode node = MetaDataFile.HumanoidNameToEnum(pair.Key);
+            if (node == BodyNode.NONE || mapped.ContainsKey(node) || pair.Value == null)
+                continue;
+            mapped.Add(node, pair.Value);
+        }
+        if (mapped.Count == 0)
+            return null;
+
+        UnityPackageImporter.Msg($"Mapped {mapped.Count} humanoid bone(s) from avatar '{label}' on '{rootSlot.Name}'.");
+        return await SetupFromMappedBonesAsync(rootSlot, label, mapped);
+    }
+
+    private static async Task<ImportedHumanoidRig> SetupFromMappedBonesAsync(Slot taskSlot, string label, IReadOnlyDictionary<BodyNode, Slot> mappedBones)
+    {
         BipedRig biped = taskSlot.AttachComponent<BipedRig>();
-        await instanceMetadata.GenerateComponents(biped);
+        await default(ToBackground);
+        foreach (var boneNode in mappedBones)
+        {
+            if (boneNode.Key != BodyNode.NONE && boneNode.Value != null)
+            {
+                await default(ToWorld);
+                biped.Bones[boneNode.Key] = boneNode.Value;
+                await default(ToBackground);
+            }
+        }
         await default(ToWorld);
 
 
@@ -61,7 +119,7 @@ internal static class HumanoidRigSetup
 
 
                 await default(ToWorld);
-                Slot rootnode = FBXRoot;
+                Slot rootnode = taskSlot;
 
                 UnityPackageImporter.Msg("Registering bones to rig.");
                 await default(ToWorld);
@@ -77,7 +135,7 @@ internal static class HumanoidRigSetup
                     BodyNode node = BodyNode.NONE;
                     try
                     {
-                        node = biped.Bones.FirstOrDefault(i => i.Value != null && i.Value.Name.Equals(slot.Name, StringComparison.Ordinal)).Key;
+                        node = biped.Bones.FirstOrDefault(i => i.Value == slot).Key;
                     }
                     catch (NullReferenceException)
                     {
@@ -152,7 +210,7 @@ internal static class HumanoidRigSetup
                 }
                 catch (Exception e)
                 {
-                    UnityPackageImporter.Msg("Error when detecting hand rigs for model \"" + task.file + "\"");
+                    UnityPackageImporter.Msg("Error when detecting hand rigs for model \"" + label + "\"");
                     UnityPackageImporter.Msg(e.Message,e.StackTrace);
                 }
                 vrik.Initiate();

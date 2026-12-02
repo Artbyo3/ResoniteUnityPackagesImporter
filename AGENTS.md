@@ -27,7 +27,8 @@ ResoniteModLoader mod (C#, .NET 11) that imports `.unitypackage` files into Reso
 
 ## Testing boundary (hard rule)
 - Tests that start, launch, or connect to a Resonite process are NEVER run by agents. Only provably Resonite-free checks run: the default Tests run, the Python suites, the docs-site suites, and the UI bundle audit.
-- Skipped by agents, listed by name in every report: `Tests/ModelUnits`, `Tests/Textures` (load engine DLLs), `--serialized-skin`, `--engine-api` / `--dump-type`, `scripts/RunStationDemo.py`, `scripts/Install-Mod.ps1`, and all in-game checks.
+- Skipped by agents, listed by name in every report: `Tests/ModelUnits`, `Tests/Textures` (load engine DLLs), `--serialized-skin`, `--engine-api` / `--dump-type`, `scripts/RunStationDemo.py`, and all in-game checks.
+- `scripts/Install-Mod.ps1` may be run by an agent only when explicitly requested by the owner and Resonite/Renderite are closed (never kill Resonite automatically).
 - The station prototype in a world is only a UI mockup. Real behavior is confirmed only by the owner: build, install into `rml_mods`, fully restart Resonite, import through the real mod.
 
 ## Commands
@@ -41,11 +42,12 @@ Use these; do not search for alternatives. Rename or change one only together wi
 | Build | `dotnet build UnityPackageImporter/UnityPackageImporter.csproj -c Release --no-incremental` | agent |
 | UI bundle audit (after Build) | `dotnet run --project Tests/Importer.RegressionTests.csproj -c Release -- --ui-bundle UnityPackageImporter/bin/Release/UnityPackageImporter.dll UnityPackageImporter/UI/Templates` | agent |
 | Component coverage | `dotnet run --project Tests/Importer.RegressionTests.csproj -c Release -- --component-coverage docs/AVATAR_COMPONENT_COVERAGE.json` | agent |
+| Offline package audit | `dotnet run --project Tests/Importer.RegressionTests.csproj -c Release -- --audit-packages <local extracted cache dir>` | agent |
 | Appearance compiler replay | `dotnet run --project Tests/Importer.RegressionTests.csproj -c Release -- --appearance-replay <local capsule.json>` | agent |
 | Source animation clip audit | `dotnet run --project Tests/Importer.RegressionTests.csproj -c Release -- --animation-clips <fileID> <local .anim files...>` | agent |
 | Bundle templates | `python scripts/Prepare-StationTemplates.py` | agent |
 | Native skin asset audit | `dotnet run --project Tests/Importer.RegressionTests.csproj -c Release -- --serialized-skin <built dll> <Resonite directory> [local mesh assets...]` | owner |
-| Install to Resonite | `scripts/Install-Mod.ps1` (Resonite closed, then fully restart it) | owner |
+| Install to Resonite | `scripts/Install-Mod.ps1` (Resonite closed, then fully restart it) | owner / agent (on owner request, Resonite closed) |
 | Station demo | `python scripts/RunStationDemo.py [--port <port>]` | owner |
 
 ## Execution flow

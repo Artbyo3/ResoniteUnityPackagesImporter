@@ -346,5 +346,48 @@ internal static class ModularAvatarWardrobeTests
             check(binding.On.Material != null && binding.On.Material.Guid == altMat, "Expected OnMaterial altMat");
             check(binding.Off.Material != null && binding.Off.Material.Guid == baseMat, "Expected OffMaterial baseMat");
         });
+
+        test("MA wardrobe ignores stripped FBX transforms without duplicate ownership and resolves inherited transforms via AuthoredHierarchy", () =>
+        {
+            string strippedTransforms =
+                "--- !u!4 &901 stripped\nTransform:\n  m_PrefabInstance: {fileID: 900}\n" +
+                "--- !u!4 &902 stripped\nTransform:\n  m_PrefabInstance: {fileID: 900}\n";
+            string yaml = SimpleScene(extraObjects: ObjectToggle() + strippedTransforms)
+                .Replace("  - {fileID: 104}\n", "  - {fileID: 104}\n  - {fileID: 901}\n");
+            var planNoAuth = ModularAvatarInitialAppearance.CompileWardrobe(yaml, Context());
+            check(planNoAuth.CanBuild && planNoAuth.Controls.Count == 1 &&
+                  !planNoAuth.Diagnostics.Any(d => d.Code == "MA_WARDROBE_HIERARCHY"),
+                "Stripped FBX transforms must not emit MA_WARDROBE_HIERARCHY errors: " + Describe(planNoAuth));
+
+            var authoredHierarchy = new AuthoredAppearanceHierarchy(
+                new[]
+                {
+                    new AuthoredAppearanceObject(1, 0, "Avatar", true),
+                    new AuthoredAppearanceObject(2, 1, "JacketToggle", true),
+                    new AuthoredAppearanceObject(3, 1, "JacketMesh", true),
+                    new AuthoredAppearanceObject(4, 1, "HatMesh", false),
+                    new AuthoredAppearanceObject(910, 1, "FbxBone", true)
+                },
+                new[]
+                {
+                    new KeyValuePair<long, long>(101, 1),
+                    new KeyValuePair<long, long>(102, 2),
+                    new KeyValuePair<long, long>(103, 3),
+                    new KeyValuePair<long, long>(104, 4),
+                    new KeyValuePair<long, long>(901, 910)
+                });
+            string yamlSingleStripped = SimpleScene(extraObjects: ObjectToggle() +
+                "--- !u!4 &901 stripped\nTransform:\n  m_PrefabInstance: {fileID: 900}\n")
+                .Replace("  - {fileID: 104}\n", "  - {fileID: 104}\n  - {fileID: 901}\n");
+            var ctxWithHierarchy = new InitialAppearanceContext
+            {
+                AvatarRootId = 1,
+                AuthoredHierarchy = authoredHierarchy,
+                ExternalAnimationAndParameterContextVerifiedAbsent = true,
+                Renderers = Context().Renderers
+            };
+            var planWithAuth = ModularAvatarInitialAppearance.CompileWardrobe(yamlSingleStripped, ctxWithHierarchy);
+            check(planWithAuth.CanBuild && planWithAuth.Controls.Count == 1, Describe(planWithAuth));
+        });
     }
 }
