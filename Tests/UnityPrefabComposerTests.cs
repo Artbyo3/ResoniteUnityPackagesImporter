@@ -160,6 +160,28 @@ MonoBehaviour:
                 "Scene expansion hid an absent dependency or omitted its included sibling.");
         }, ("native", Native)));
 
+        test("Native prefab overrides grow empty sequences into structured elements and skip orphaned targets", () => Sources(paths =>
+        {
+            string instance =
+                "--- !u!1001 &100\nPrefabInstance:\n  m_Modification:\n    m_TransformParent: {fileID: 0}\n    m_Modifications:\n" +
+                Change(3, "startDelay.maxCurve.m_Curve.Array.size", "2", guid: "particle") +
+                Change(3, "startDelay.maxCurve.m_Curve.Array.data[0].inWeight", "0.33", guid: "particle") +
+                Change(3, "startDelay.maxCurve.m_Curve.Array.data[1].time", "1", guid: "particle") +
+                Change(9999, "m_IsActive", "0", guid: "particle") +
+                "    m_RemovedComponents: []\n    m_RemovedGameObjects: []\n    m_AddedGameObjects: []\n    m_AddedComponents: []\n  m_SourcePrefab: {fileID: 100100000, guid: particle, type: 3}\n";
+            var diagnostics = new PrefabCompositionDiagnostics();
+            string output = UnityPrefabComposer.Compose(instance, paths, diagnostics: diagnostics);
+            var ps = Documents(output).Values.Single(body => body.Children.ContainsKey("startDelay"));
+            var curve = (YamlSequenceNode)((YamlMappingNode)((YamlMappingNode)ps["startDelay"])["maxCurve"])["m_Curve"];
+            check(curve.Children.Count == 2, "Empty curve sequence was not grown to 2.");
+            check(((YamlScalarNode)((YamlMappingNode)curve.Children[0])["inWeight"]).Value == "0.33" &&
+                ((YamlScalarNode)((YamlMappingNode)curve.Children[1])["time"]).Value == "1", "Grown curve keyframe properties were lost.");
+            check(diagnostics.SkippedOrphanedOverrides.Contains(9999), "Orphaned same-GUID override target should be recorded as skipped.");
+        }, ("particle",
+            "--- !u!1 &1\nGameObject:\n  m_Name: Emitter\n  m_Component:\n  - component: {fileID: 2}\n  - component: {fileID: 3}\n" +
+            "--- !u!4 &2\nTransform:\n  m_GameObject: {fileID: 1}\n  m_Father: {fileID: 0}\n  m_Children: []\n" +
+            "--- !u!198 &3\nParticleSystem:\n  m_GameObject: {fileID: 1}\n  startDelay:\n    maxCurve:\n      m_Curve: []\n")));
+
         test("Native prefab overrides retain scalars external references and array paths", () => Sources(paths =>
         {
             string changes = Change(1, "m_Name", "Dressed Avatar") + Change(3, "settings.Array.data[0].enabled", "0") +

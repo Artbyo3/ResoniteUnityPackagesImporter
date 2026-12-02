@@ -120,6 +120,9 @@ public sealed class VrcFuryArmatureLinkDefinition
     public bool AlignScale { get; init; }
     public bool AutoScaleFactor { get; init; } = true;
     public bool UseAutomaticRootScaleRatio { get; init; }
+    public bool ForceOneWorldScale { get; init; }
+    public bool QuantizeAutomaticScaleToPowersOfTen { get; init; }
+    public float ExplicitScaleFactor { get; init; } = 1f;
     public bool KeepOffsets { get; init; }
     public IReadOnlyList<(string Code, string Message, bool IsError)> SemanticDiagnostics { get; init; } = Array.Empty<(string, string, bool)>();
 }
@@ -137,10 +140,18 @@ public sealed class VrcFuryComponentDefinition
     public bool HasUnsupportedFeatures => UnsupportedFeatures.Count > 0;
 }
 
+public sealed class UnityAnimatorDefinition
+{
+    public long ComponentFileId { get; init; }
+    public long GameObjectFileId { get; init; }
+    public UnityAssetReference Avatar { get; init; }
+}
+
 public sealed class AvatarPackageManifest
 {
     public string SourcePath { get; init; } = "";
     public IReadOnlyList<VrcAvatarDefinition> Avatars { get; init; } = Array.Empty<VrcAvatarDefinition>();
+    public IReadOnlyList<UnityAnimatorDefinition> Animators { get; init; } = Array.Empty<UnityAnimatorDefinition>();
     public IReadOnlyList<ModularAvatarComponentDefinition> ModularAvatarComponents { get; init; } = Array.Empty<ModularAvatarComponentDefinition>();
     public IReadOnlyList<VrcFuryComponentDefinition> VrcFuryComponents { get; init; } = Array.Empty<VrcFuryComponentDefinition>();
 
@@ -262,6 +273,7 @@ public static class AvatarPackageIndex
             {
                 var ancestorFiles = PrefabVariantResolver.GetAncestorPrefabFiles(sourceGuid, prefabs);
                 var inheritedAvatars = new List<VrcAvatarDefinition>(manifest.Avatars);
+                var inheritedAnimators = new List<UnityAnimatorDefinition>(manifest.Animators);
                 var inheritedModularAvatar = new List<ModularAvatarComponentDefinition>(manifest.ModularAvatarComponents);
                 var inheritedVrcFury = new List<VrcFuryComponentDefinition>(manifest.VrcFuryComponents);
 
@@ -273,6 +285,11 @@ public static class AvatarPackageIndex
                         if (inheritedAvatars.Count == 0 && ancestorManifest.Avatars.Count > 0)
                         {
                             inheritedAvatars.AddRange(ancestorManifest.Avatars);
+                        }
+                        foreach (var anim in ancestorManifest.Animators)
+                        {
+                            if (!inheritedAnimators.Any(existing => existing.ComponentFileId == anim.ComponentFileId))
+                                inheritedAnimators.Add(anim);
                         }
                         foreach (var mac in ancestorManifest.ModularAvatarComponents)
                         {
@@ -288,6 +305,7 @@ public static class AvatarPackageIndex
                 }
 
                 if (inheritedAvatars.Count != manifest.Avatars.Count ||
+                    inheritedAnimators.Count != manifest.Animators.Count ||
                     inheritedModularAvatar.Count != manifest.ModularAvatarComponents.Count ||
                     inheritedVrcFury.Count != manifest.VrcFuryComponents.Count)
                 {
@@ -295,6 +313,7 @@ public static class AvatarPackageIndex
                     {
                         SourcePath = filePath,
                         Avatars = inheritedAvatars,
+                        Animators = inheritedAnimators,
                         ModularAvatarComponents = inheritedModularAvatar,
                         VrcFuryComponents = inheritedVrcFury
                     };
@@ -320,10 +339,25 @@ public static class AvatarPackageIndex
         {
             gameObjectNames.TryAdd(document.FileId, ReadScalar(document.Lines, "m_Name") ?? "");
         }
+        var skinHierarchy = BuildSkinHierarchy(documents);
 
         var avatars = new List<VrcAvatarDefinition>();
+        var animators = new List<UnityAnimatorDefinition>();
         var modularAvatarComponents = new List<ModularAvatarComponentDefinition>();
         var vrcFuryComponents = new List<VrcFuryComponentDefinition>();
+
+        foreach (var document in documents.Where(document => document.ClassId == 95))
+        {
+            var gameObject = ReadReference(document.Lines, "m_GameObject");
+            var avatar = ReadReference(document.Lines, "m_Avatar");
+            if (gameObject == null || gameObject.FileId == 0 || avatar == null || !avatar.HasGuid) continue;
+            animators.Add(new UnityAnimatorDefinition
+            {
+                ComponentFileId = document.FileId,
+                GameObjectFileId = gameObject.FileId,
+                Avatar = avatar
+            });
+        }
 
         foreach (var document in documents.Where(document => document.ClassId == 114))
         {
@@ -362,7 +396,7 @@ public static class AvatarPackageIndex
 
             if (RecognizedVrcFuryScriptGuids.Contains(script.Guid) || HasVrcFuryStructuralSignature(document.Lines))
             {
-                var (armatureLinks, unsupportedFeatures) = ReadVrcFuryFeatures(document.Lines, sourcePath, document.FileId, gameObjectFileId, gameObjectName);
+                var (armatureLinks, unsupportedFeatures) = ReadVrcFuryFeatures(document.Lines, sourcePath, document.FileId, gameObjectFileId, gameObjectName, skinHierarchy);
                 string summary = ReadScalar(document.Lines, "content");
                 if (string.IsNullOrEmpty(summary) && armatureLinks.Count > 0)
                 {
@@ -410,6 +444,7 @@ public static class AvatarPackageIndex
         {
             SourcePath = sourcePath,
             Avatars = avatars,
+            Animators = animators,
             ModularAvatarComponents = modularAvatarComponents,
             VrcFuryComponents = vrcFuryComponents
         };
@@ -682,7 +717,8 @@ public static class AvatarPackageIndex
     }
 
     private static (List<VrcFuryArmatureLinkDefinition> ArmatureLinks, List<string> UnsupportedFeatures) ReadVrcFuryFeatures(
-        IReadOnlyList<string> lines, string sourcePath, long componentFileId, long gameObjectFileId, string gameObjectName)
+        IReadOnlyList<string> lines, string sourcePath, long componentFileId, long gameObjectFileId, string gameObjectName,
+        SkinHierarchy skinHierarchy = null)
     {
         var armatureLinks = new List<VrcFuryArmatureLinkDefinition>();
         var unsupportedFeatures = new List<string>();
@@ -732,20 +768,21 @@ public static class AvatarPackageIndex
                 }
                 using var writer = new StringWriter(CultureInfo.InvariantCulture);
                 new YamlStream(new YamlDocument(fields)).Save(writer, false);
-                var link = ParseArmatureLinkFromLines(writer.ToString().Split('\n'), sourcePath, componentFileId, gameObjectFileId, gameObjectName);
+                var link = ParseArmatureLinkFromLines(writer.ToString().Split('\n'), sourcePath, componentFileId, gameObjectFileId, gameObjectName, skinHierarchy);
                 if (link != null) armatureLinks.Add(link);
             }
         }
         else if (FindField(lines, "propBone") >= 0 || FindField(lines, "linkTo") >= 0)
         {
-            var link = ParseArmatureLinkFromLines(lines, sourcePath, componentFileId, gameObjectFileId, gameObjectName);
+            var link = ParseArmatureLinkFromLines(lines, sourcePath, componentFileId, gameObjectFileId, gameObjectName, skinHierarchy);
             if (link != null) armatureLinks.Add(link);
         }
         return (armatureLinks, unsupportedFeatures);
     }
 
     private static VrcFuryArmatureLinkDefinition ParseArmatureLinkFromLines(
-        IReadOnlyList<string> lines, string sourcePath, long componentFileId, long gameObjectFileId, string gameObjectName)
+        IReadOnlyList<string> lines, string sourcePath, long componentFileId, long gameObjectFileId, string gameObjectName,
+        SkinHierarchy skinHierarchy = null)
     {
         int fieldIndent = lines.Where(line => !string.IsNullOrWhiteSpace(line)).Select(CountIndent).DefaultIfEmpty(0).Min();
         var fieldLines = lines.Where(line => !string.IsNullOrWhiteSpace(line)).Select(line => line.Substring(fieldIndent));
@@ -775,13 +812,14 @@ public static class AvatarPackageIndex
             foreach (var field in fields.Children)
                 if (field.Key is YamlScalarNode key && field.Value is YamlScalarNode value && key.Value != null)
                     scalars[key.Value] = value.Value ?? "";
-        var semantics = VrcFuryArmatureSemantics.Normalize(scalars);
-        parseDiagnostics.AddRange(semantics.Diagnostics);
         long? propBoneFileId = null;
         if (fields != null && fields.Children.TryGetValue(new YamlScalarNode("propBone"), out var propNode) &&
             propNode is YamlMappingNode prop && long.TryParse(ReadTargetScalar(prop, "fileID"), NumberStyles.Integer,
                 CultureInfo.InvariantCulture, out long propId) && propId != 0)
             propBoneFileId = propId;
+        bool? legacyAutoIsRecursive = skinHierarchy?.HasSkinnedDescendantBone(propBoneFileId ?? gameObjectFileId);
+        var semantics = VrcFuryArmatureSemantics.Normalize(scalars, legacyAutoIsRecursive);
+        parseDiagnostics.AddRange(semantics.Diagnostics);
         var linkToTargets = new List<VrcFuryLinkToTarget>();
         if (semantics.Version < 6 && semantics.Version >= 0)
         {
@@ -844,9 +882,110 @@ public static class AvatarPackageIndex
             AlignScale = semantics.AlignScale,
             AutoScaleFactor = semantics.AutoScaleFactor,
             UseAutomaticRootScaleRatio = semantics.UseAutomaticRootScaleRatio,
+            ForceOneWorldScale = semantics.ForceOneWorldScale,
+            QuantizeAutomaticScaleToPowersOfTen = semantics.QuantizeAutomaticScaleToPowersOfTen,
+            ExplicitScaleFactor = semantics.ExplicitScaleFactor,
             KeepOffsets = !semantics.AlignPosition || !semantics.AlignRotation || !semantics.AlignScale,
             SemanticDiagnostics = parseDiagnostics.AsReadOnly()
         };
+    }
+
+    private static SkinHierarchy BuildSkinHierarchy(IReadOnlyList<UnityYamlDocument> documents)
+    {
+        var knownTransforms = new HashSet<long>();
+        var gameObjectToTransform = new Dictionary<long, long>();
+        var children = new Dictionary<long, List<long>>();
+        var skinnedBones = new HashSet<long>();
+        void AddEdge(long parent, long child)
+        {
+            if (parent == 0 || child == 0) return;
+            if (!children.TryGetValue(parent, out var list))
+            {
+                list = new List<long>();
+                children[parent] = list;
+            }
+            if (!list.Contains(child)) list.Add(child);
+        }
+        foreach (var doc in documents)
+        {
+            if (doc.ClassId == 4)
+            {
+                knownTransforms.Add(doc.FileId);
+                var go = ReadReference(doc.Lines, "m_GameObject");
+                if (go != null && go.FileId != 0 && !go.HasGuid)
+                    gameObjectToTransform.TryAdd(go.FileId, doc.FileId);
+                var father = ReadReference(doc.Lines, "m_Father");
+                if (father != null && father.FileId != 0 && !father.HasGuid)
+                    AddEdge(father.FileId, doc.FileId);
+                int childrenStart = FindField(doc.Lines, "m_Children");
+                if (childrenStart >= 0)
+                {
+                    for (int i = childrenStart + 1; i < doc.Lines.Count; i++)
+                    {
+                        string line = doc.Lines[i];
+                        if (line.Length > 0 && CountIndent(line) <= 2 && !line.StartsWith("  - ", StringComparison.Ordinal)) break;
+                        if (!line.TrimStart().StartsWith("- ", StringComparison.Ordinal)) continue;
+                        var childRef = ReadReferenceAt(doc.Lines, i);
+                        if (childRef != null && childRef.FileId != 0 && !childRef.HasGuid)
+                            AddEdge(doc.FileId, childRef.FileId);
+                    }
+                }
+            }
+            else if (doc.ClassId == 137)
+            {
+                int bonesStart = FindField(doc.Lines, "m_Bones");
+                if (bonesStart < 0) continue;
+                for (int i = bonesStart + 1; i < doc.Lines.Count; i++)
+                {
+                    string line = doc.Lines[i];
+                    if (line.Length > 0 && CountIndent(line) <= 2 && !line.StartsWith("  - ", StringComparison.Ordinal)) break;
+                    if (!line.TrimStart().StartsWith("- ", StringComparison.Ordinal)) continue;
+                    var boneRef = ReadReferenceAt(doc.Lines, i);
+                    if (boneRef != null && boneRef.FileId != 0 && !boneRef.HasGuid)
+                        skinnedBones.Add(boneRef.FileId);
+                }
+            }
+        }
+        return new SkinHierarchy(knownTransforms, gameObjectToTransform, children, skinnedBones);
+    }
+
+    private sealed class SkinHierarchy
+    {
+        private readonly HashSet<long> knownTransforms;
+        private readonly Dictionary<long, long> gameObjectToTransform;
+        private readonly Dictionary<long, List<long>> children;
+        private readonly HashSet<long> skinnedBones;
+
+        public SkinHierarchy(HashSet<long> knownTransforms, Dictionary<long, long> gameObjectToTransform,
+            Dictionary<long, List<long>> children, HashSet<long> skinnedBones)
+        {
+            this.knownTransforms = knownTransforms;
+            this.gameObjectToTransform = gameObjectToTransform;
+            this.children = children;
+            this.skinnedBones = skinnedBones;
+        }
+
+        public bool? HasSkinnedDescendantBone(long sourceFileId)
+        {
+            if (sourceFileId == 0) return null;
+            long rootTransformId;
+            if (knownTransforms.Contains(sourceFileId)) rootTransformId = sourceFileId;
+            else if (!gameObjectToTransform.TryGetValue(sourceFileId, out rootTransformId)) return null;
+            var queue = new Queue<long>();
+            var visited = new HashSet<long> { rootTransformId };
+            if (children.TryGetValue(rootTransformId, out var direct))
+                foreach (long child in direct)
+                    if (visited.Add(child)) queue.Enqueue(child);
+            while (queue.Count > 0)
+            {
+                long current = queue.Dequeue();
+                if (skinnedBones.Contains(current)) return true;
+                if (children.TryGetValue(current, out var next))
+                    foreach (long child in next)
+                        if (visited.Add(child)) queue.Enqueue(child);
+            }
+            return false;
+        }
     }
 
     private static string ReadTargetScalar(YamlMappingNode mapping, string key) =>

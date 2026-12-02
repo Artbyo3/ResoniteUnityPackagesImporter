@@ -14,6 +14,7 @@ internal sealed class PrefabCompositionDiagnostics
 {
     internal HashSet<long> MaterializedLocalObjects { get; } = new();
     internal HashSet<long> DeferredMissingAliases { get; } = new();
+    internal HashSet<long> SkippedOrphanedOverrides { get; } = new();
 }
 
 internal static class UnityPrefabComposer
@@ -168,8 +169,16 @@ internal static class UnityPrefabComposer
                     if (path == "m_RootOrder") continue;
                     if (!bySource.TryGetValue(Reference(change, "target"), out var document))
                     {
-                        var derived = FindDerivedTarget(expanded, Reference(change, "target"), modelObjects);
-                        if (derived == null) throw new InvalidDataException("Native prefab override target is unavailable: " + Reference(change, "target"));
+                        long missingTargetId = Reference(change, "target");
+                        var derived = FindDerivedTarget(expanded, missingTargetId, modelObjects, out bool ambiguous);
+                        if (ambiguous) throw new InvalidDataException("Native prefab override target is ambiguous: " + missingTargetId);
+                        if (derived == null)
+                        {
+                            if (diagnostics == null)
+                                throw new InvalidDataException("Native prefab override target is unavailable: " + missingTargetId);
+                            diagnostics.SkippedOrphanedOverrides.Add(missingTargetId);
+                            continue;
+                        }
                         var forwarded = (YamlMappingNode)Clone(change);
                         var reference = Ref(derived.Value.Target);
                         Set(reference, "guid", new YamlScalarNode(derived.Value.Guid));
@@ -406,6 +415,7 @@ internal static class UnityPrefabComposer
     {
         "m_Name" or "m_IsActive" or "m_Layer" or "m_TagString" => 1,
         _ when path.StartsWith("m_Local", StringComparison.Ordinal) || path == "m_RootOrder" => 4,
+        _ when path.StartsWith("m_BlendShapeWeights", StringComparison.Ordinal) => 137,
         _ => 0
     };
 
@@ -413,7 +423,7 @@ internal static class UnityPrefabComposer
         IReadOnlyDictionary<string, IReadOnlyDictionary<long, int>>? modelObjects)
     {
         if (documents.Any(document => document.Id == id) || classId == 0) return;
-        var candidate = FindDerivedTarget(documents, id, modelObjects, classId);
+        var candidate = FindDerivedTarget(documents, id, modelObjects, out _, classId);
         if (candidate == null) return;
         var selected = candidate.Value;
         var reference = Ref(selected.Target);
@@ -437,7 +447,7 @@ internal static class UnityPrefabComposer
     }
 
     private static (Document Instance, long Target, string Guid)? FindDerivedTarget(List<Document> documents, long id,
-        IReadOnlyDictionary<string, IReadOnlyDictionary<long, int>>? modelObjects, int classId = 0)
+        IReadOnlyDictionary<string, IReadOnlyDictionary<long, int>>? modelObjects, out bool ambiguous, int classId = 0)
     {
         var candidates = new List<(Document Instance, long Target, string Guid)>();
         foreach (var instance in documents.Where(document => document.IsInstance))
@@ -452,6 +462,7 @@ internal static class UnityPrefabComposer
             foreach (long target in targets)
                 if (PrefabVariantResolver.ComputeDerivedFileId(instance.Id, target) == id) candidates.Add((instance, target, guid));
         }
+        ambiguous = candidates.Count > 1;
         return candidates.Count == 1 ? candidates[0] : null;
     }
 
@@ -515,6 +526,7 @@ internal static class UnityPrefabComposer
     {
         string[] parts = path.Split('.');
         YamlNode current = body;
+        bool insideArrayElement = false;
         for (int index = 0; index < parts.Length; index++)
         {
             string part = parts[index];
@@ -533,11 +545,30 @@ internal static class UnityPrefabComposer
                 if (!match.Success || !int.TryParse(match.Groups[1].Value, out int element) || element >= sequence.Children.Count)
                     throw new InvalidDataException("Unavailable prefab array property: " + path);
                 if (index == parts.Length - 1) { sequence.Children[element] = value; return; }
+                insideArrayElement = true;
+                if (sequence.Children[element] is YamlScalarNode { Value: "0" })
+                    sequence.Children[element] = new YamlMappingNode();
                 current = sequence.Children[element];
                 continue;
             }
-            if (current is not YamlMappingNode mapping || Get(mapping, part) is not { } child)
+            if (current is not YamlMappingNode mapping)
                 throw new InvalidDataException("Unavailable prefab property: " + path);
+            if (Get(mapping, part) is not { } child)
+            {
+                if (!insideArrayElement)
+                    throw new InvalidDataException("Unavailable prefab property: " + path);
+                if (index == parts.Length - 1)
+                {
+                    Set(mapping, part, value);
+                    return;
+                }
+                YamlNode next = index + 1 < parts.Length && parts[index + 1] == "Array"
+                    ? new YamlSequenceNode()
+                    : new YamlMappingNode();
+                Set(mapping, part, next);
+                current = next;
+                continue;
+            }
             if (index == parts.Length - 1)
             {
                 if (child is YamlMappingNode reference && Get(reference, "fileID") != null && value is YamlScalarNode { Value: "" }) value = Ref(0);

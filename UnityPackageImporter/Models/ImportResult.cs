@@ -12,22 +12,28 @@ internal enum NativeAvatarReadiness { NotApplicable, Ready, MissingRig, Multiple
 internal static class ImportResultScope
 {
     internal static ImportOwnership Operation(AvatarBuildOperation operation, string sourcePath,
-        Func<long, ImportOwnership> resolve)
+        Func<long, ImportOwnership> resolve) => Operation(operation, sourcePath, resolve, null);
+
+    internal static ImportOwnership Operation(AvatarBuildOperation operation, string sourcePath,
+        Func<long, ImportOwnership> resolve, Func<long, bool>? isScopedToOtherAvatar)
     {
 
         if (!string.Equals(operation.Source.SourcePath, sourcePath, StringComparison.OrdinalIgnoreCase))
             return ImportOwnership.Unknown;
         var ids = new List<long> { operation.Source.GameObjectFileId };
         bool implicitTarget = false;
+        long primarySourceId;
         switch (operation)
         {
             case ArmatureMergeOperation merge:
                 ids.Add(merge.SourceArmatureRootFileId);
+                primarySourceId = merge.SourceArmatureRootFileId != 0 ? merge.SourceArmatureRootFileId : operation.Source.GameObjectFileId;
                 if (merge.TargetObjectFileId is long target && target != 0) ids.Add(target);
                 else implicitTarget = true;
                 break;
             case BoneAttachmentOperation attach:
                 ids.Add(attach.SourceObjectFileId);
+                primarySourceId = attach.SourceObjectFileId != 0 ? attach.SourceObjectFileId : operation.Source.GameObjectFileId;
                 if (attach.TargetObjectFileId is long attachmentTarget && attachmentTarget != 0) ids.Add(attachmentTarget);
                 else implicitTarget = true;
                 break;
@@ -37,7 +43,13 @@ internal static class ImportResultScope
         if (scopes.Contains(ImportOwnership.Owned)) return ImportOwnership.Owned;
 
 
-        if (scopes.Length == 0 || implicitTarget || scopes.Contains(ImportOwnership.Unknown)) return ImportOwnership.Unknown;
+        if (scopes.Length == 0 || scopes.Contains(ImportOwnership.Unknown)) return ImportOwnership.Unknown;
+        if (implicitTarget)
+        {
+            if (isScopedToOtherAvatar != null && primarySourceId != 0 && isScopedToOtherAvatar(primarySourceId))
+                return ImportOwnership.Other;
+            return ImportOwnership.Unknown;
+        }
         return ImportOwnership.Other;
     }
 }

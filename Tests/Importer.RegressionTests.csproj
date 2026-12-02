@@ -73,6 +73,7 @@
     <Compile Include="../UnityPackageImporter/Models/UnityPropertyPath.cs" Link="UnityPropertyPath.cs" />
     <Compile Include="../UnityPackageImporter/Models/BlendShapeDefaults.cs" Link="BlendShapeDefaults.cs" />
     <Compile Include="../UnityPackageImporter/Models/ModelScaleHelper.cs" Link="ModelScaleHelper.cs" />
+    <Compile Include="../UnityPackageImporter/Models/ModelTexturePathResolver.cs" Link="ModelTexturePathResolver.cs" />
     <Compile Include="../UnityPackageImporter/Models/RgbaPng.cs" Link="RgbaPng.cs" />
     <Compile Include="../UnityPackageImporter/Models/ExpressionMenuParser.cs" Link="ExpressionMenuParser.cs" />
     <Compile Include="../UnityPackageImporter/Models/AvatarPackageIndex.cs" Link="AvatarPackageIndex.cs" />
@@ -132,6 +133,7 @@
     <Compile Include="../UnityPackageImporter/Models/UnityModelFileIdHelper.cs" Link="UnityModelFileIdHelper.cs" />
     <Compile Include="../UnityPackageImporter/Models/UnityTransformScope.cs" Link="UnityTransformScope.cs" />
     <Compile Include="../UnityPackageImporter/Models/ModelMetaParser.cs" Link="ModelMetaParser.cs" />
+    <Compile Include="../UnityPackageImporter/Models/UnityAvatarAssetParser.cs" Link="UnityAvatarAssetParser.cs" />
     <Compile Include="../UnityPackageImporter/Models/AuthoredHumanoidTargets.cs" Link="AuthoredHumanoidTargets.cs" />
     <Compile Include="../UnityPackageImporter/Models/ThumbnailTaskCache.cs" Link="ThumbnailTaskCache.cs" />
     <Compile Include="../UnityPackageImporter/Models/AvatarConversionOperations.cs" Link="AvatarConversionOperations.cs" />

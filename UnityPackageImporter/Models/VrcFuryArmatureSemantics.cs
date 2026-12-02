@@ -17,10 +17,13 @@ internal static class VrcFuryArmatureSemantics
         internal bool AlignScale { get; set; }
         internal bool AutoScaleFactor { get; set; }
         internal bool UseAutomaticRootScaleRatio { get; set; }
+        internal bool ForceOneWorldScale { get; set; }
+        internal bool QuantizeAutomaticScaleToPowersOfTen { get; set; }
+        internal float ExplicitScaleFactor { get; set; } = 1f;
         internal List<(string Code, string Message, bool IsError)> Diagnostics { get; } = new();
     }
 
-    internal static Normalized Normalize(IReadOnlyDictionary<string, string> fields)
+    internal static Normalized Normalize(IReadOnlyDictionary<string, string> fields, bool? legacyAutoIsRecursive = null)
     {
         var result = new Normalized();
         int Integer(string name, int fallback)
@@ -45,14 +48,13 @@ internal static class VrcFuryArmatureSemantics
         result.AlignRotation = Boolean("alignRotation", false);
         result.AlignScale = Boolean("alignScale", false);
         result.AutoScaleFactor = Boolean("autoScaleFactor", true);
-        if (Boolean("forceOneWorldScale", false))
-            result.Diagnostics.Add(("VRCFURY_UNSUPPORTED_SCALE_OPTIONS",
-                "ArmatureLink forceOneWorldScale overrides alignment and requires unit world scale; this scale policy is not implemented.", true));
+        result.ForceOneWorldScale = Boolean("forceOneWorldScale", false);
         int keepOffsets = Integer("keepBoneOffsets2", 0);
         bool powersOfTen = Boolean("scalingFactorPowersOf10Only", true);
         float factor = 1;
-        if (fields.TryGetValue("skinRewriteScalingFactor", out var factorText) &&
-            (!float.TryParse(factorText, NumberStyles.Float, CultureInfo.InvariantCulture, out factor) || !float.IsFinite(factor)))
+        bool invalidFactor = fields.TryGetValue("skinRewriteScalingFactor", out var factorText) &&
+            (!float.TryParse(factorText, NumberStyles.Float, CultureInfo.InvariantCulture, out factor) || !float.IsFinite(factor));
+        if (invalidFactor)
             result.Diagnostics.Add(("VRCFURY_INVALID_FIELD", "ArmatureLink skinRewriteScalingFactor is not finite.", true));
         if (result.Version is < 0 or > 7)
         {
@@ -71,7 +73,10 @@ internal static class VrcFuryArmatureSemantics
         if (result.Version < 7)
         {
             if (result.LinkMode == 4)
-                result.Diagnostics.Add(("VRCFURY_AUTO_REQUIRES_SKIN_ANALYSIS", "Legacy ArmatureLink Auto requires external skin-bone reference analysis; recursive behavior was not guessed.", true));
+            {
+                if (legacyAutoIsRecursive.HasValue) result.Recursive = legacyAutoIsRecursive.Value;
+                else result.Diagnostics.Add(("VRCFURY_AUTO_REQUIRES_SKIN_ANALYSIS", "Legacy ArmatureLink Auto requires external skin-bone reference analysis; recursive behavior was not guessed.", true));
+            }
             else result.Recursive = result.LinkMode != 3;
             bool align = keepOffsets == 2 || (keepOffsets == 0 && result.Recursive);
             result.AlignPosition = result.AlignRotation = result.AlignScale = align;
@@ -82,23 +87,52 @@ internal static class VrcFuryArmatureSemantics
             }
             else result.AutoScaleFactor = false;
         }
-        bool needsScaling = result.AlignScale && (result.AutoScaleFactor && result.Recursive || !result.AutoScaleFactor && factor != 1);
-        result.UseAutomaticRootScaleRatio = result.Version == 7 && result.AlignScale && result.AutoScaleFactor && result.Recursive && !powersOfTen;
-        bool unsupportedScaling = needsScaling && !result.UseAutomaticRootScaleRatio;
-        if (unsupportedScaling || !result.UseAutomaticRootScaleRatio && (fields.ContainsKey("skinRewriteScalingFactor") && factor != 1 || fields.ContainsKey("scalingFactorPowersOf10Only")))
+        if (result.ForceOneWorldScale)
+        {
+            result.UseAutomaticRootScaleRatio = false;
+            result.QuantizeAutomaticScaleToPowersOfTen = false;
+            result.ExplicitScaleFactor = 1f;
+        }
+        else if (result.AlignScale && result.Recursive)
+        {
+            if (result.AutoScaleFactor)
+            {
+                result.UseAutomaticRootScaleRatio = true;
+                result.QuantizeAutomaticScaleToPowersOfTen = powersOfTen;
+            }
+            else if (factor != 1)
+            {
+                if (factor <= 0)
+                    result.Diagnostics.Add(("VRCFURY_INVALID_FIELD", "ArmatureLink skinRewriteScalingFactor must be positive and finite.", true));
+                else
+                    result.ExplicitScaleFactor = factor;
+            }
+        }
+        else if (fields.ContainsKey("skinRewriteScalingFactor") && factor != 1 || fields.ContainsKey("scalingFactorPowersOf10Only"))
+        {
             result.Diagnostics.Add(("VRCFURY_UNSUPPORTED_SCALE_OPTIONS",
-                $"ArmatureLink scale options (skinRewriteScalingFactor={factor.ToString(CultureInfo.InvariantCulture)}, scalingFactorPowersOf10Only={powersOfTen}) are not implemented" +
-                (unsupportedScaling ? "; scale alignment cannot be applied faithfully." : "; they have no effect while scale alignment does not use them."), unsupportedScaling));
+                $"ArmatureLink scale options (skinRewriteScalingFactor={factor.ToString(CultureInfo.InvariantCulture)}, scalingFactorPowersOf10Only={powersOfTen}) have no effect while scale alignment is inactive.",
+                false));
+        }
         return result;
     }
 
-    internal static bool TryAutomaticRootScaleRatio(float sourceRootScaleX, float targetRootScaleX, out float factor)
+    internal static bool TryAutomaticRootScaleRatio(float sourceRootScaleX, float targetRootScaleX, out float factor) =>
+        TryAutomaticRootScaleRatio(sourceRootScaleX, targetRootScaleX, false, out factor);
+
+    internal static bool TryAutomaticRootScaleRatio(float sourceRootScaleX, float targetRootScaleX, bool powersOfTenOnly, out float factor)
     {
         factor = 0;
         if (!float.IsFinite(sourceRootScaleX) || !float.IsFinite(targetRootScaleX) || sourceRootScaleX == 0 || targetRootScaleX == 0)
             return false;
         float ratio = MathF.Abs(sourceRootScaleX) / MathF.Abs(targetRootScaleX);
         if (!float.IsFinite(ratio) || ratio == 0) return false;
+        if (powersOfTenOnly)
+        {
+            float quantized = MathF.Pow(10f, MathF.Round(MathF.Log10(ratio)));
+            if (!float.IsFinite(quantized) || quantized <= 0) return false;
+            ratio = quantized;
+        }
         factor = ratio;
         return true;
     }
@@ -110,4 +144,13 @@ internal static class VrcFuryArmatureSemantics
         (alignPosition ? target.Position : original.Position,
          alignRotation ? target.Rotation : original.Rotation,
          alignScale ? target.Scale : original.Scale);
+
+    internal static (TPosition Position, TRotation Rotation, TScale Scale) SelectWorldTransform<TPosition, TRotation, TScale>(
+        (TPosition Position, TRotation Rotation, TScale Scale) original,
+        (TPosition Position, TRotation Rotation, TScale Scale) target,
+        bool alignPosition, bool alignRotation, bool alignScale,
+        bool forceOneWorldScale, TScale unitScale) =>
+        (alignPosition ? target.Position : original.Position,
+         alignRotation ? target.Rotation : original.Rotation,
+         forceOneWorldScale ? unitScale : (alignScale ? target.Scale : original.Scale));
 }

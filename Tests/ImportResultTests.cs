@@ -234,6 +234,10 @@ internal static class ImportResultTests
             var implicitOp = new BoneAttachmentOperation { Source = explicitOp.Source, SourceObjectFileId = 1, TargetHumanoidBone = 0 };
             check(ImportResultScope.Operation(explicitOp, "scene.unity", _ => ImportOwnership.Other) == ImportOwnership.Other, "Known external effects may be excluded.");
             check(ImportResultScope.Operation(implicitOp, "scene.unity", _ => ImportOwnership.Other) == ImportOwnership.Unknown, "Unrecorded scene-wide target must not be guessed.");
+            check(ImportResultScope.Operation(implicitOp, "scene.unity", _ => ImportOwnership.Other, _ => true) == ImportOwnership.Other,
+                "Implicit operation proven to live inside a sibling avatar root must be excluded as Other.");
+            check(ImportResultScope.Operation(implicitOp, "scene.unity", _ => ImportOwnership.Other, _ => false) == ImportOwnership.Unknown,
+                "Unscoped implicit operation must remain Unknown.");
         });
         test("Import measurements retain interrupted stages without double counting disposal", () =>
         {

@@ -62,7 +62,10 @@ internal static class VrcFuryPlanAdapter
                         AlignRotation = link.AlignRotation,
                         AlignScale = link.AlignScale,
                         AutoScaleFactor = link.AutoScaleFactor,
-                        UseAutomaticRootScaleRatio = link.UseAutomaticRootScaleRatio
+                        UseAutomaticRootScaleRatio = link.UseAutomaticRootScaleRatio,
+                        ForceOneWorldScale = link.ForceOneWorldScale,
+                        QuantizeAutomaticScaleToPowersOfTen = link.QuantizeAutomaticScaleToPowersOfTen,
+                        ExplicitScaleFactor = link.ExplicitScaleFactor
                     };
                     operation = op;
                 }
@@ -90,6 +93,7 @@ internal static class VrcFuryPlanAdapter
                         AlignRotation = link.AlignRotation,
                         AlignScale = link.AlignScale,
                         AutoScaleFactor = link.AutoScaleFactor,
+                        ForceOneWorldScale = link.ForceOneWorldScale,
                         KeepOffsets = link.KeepOffsets
                     };
                     operation = op;

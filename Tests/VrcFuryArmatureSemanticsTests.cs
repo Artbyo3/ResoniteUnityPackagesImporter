@@ -5,11 +5,15 @@ internal static class VrcFuryArmatureSemanticsTests
 {
     internal static void Register(Action<string, Action> test, Action<bool, string> check)
     {
-        test("VRCFury forced unit-world scale cannot bypass unsupported-scale validation", () =>
+        test("VRCFury forced unit-world scale sets ForceOneWorldScale without blocking attachment", () =>
         {
             var plan = AvatarBuildPlanner.CreatePlan(Parse("version: 7\nalignScale: 0\nforceOneWorldScale: 1"));
-            check(plan.HasErrors && plan.Operations.Single().Diagnostics.Any(item => item.Code == "VRCFURY_UNSUPPORTED_SCALE_OPTIONS" && item.Severity == AvatarOperationSeverity.Error),
-                "Forced world scale bypassed scale safety when normal alignment was disabled.");
+            check(!plan.HasErrors && plan.Operations.Single() is BoneAttachmentOperation { ForceOneWorldScale: true },
+                "Forced world scale must record its unit-scale policy cleanly.");
+            var original = (Position: new Vector3(1, 2, 3), Rotation: Quaternion.Identity, Scale: new Vector3(2, 3, 4));
+            var target = (Position: new Vector3(4, 5, 6), Rotation: Quaternion.Identity, Scale: new Vector3(5, 6, 7));
+            var selected = VrcFuryArmatureSemantics.SelectWorldTransform(original, target, false, false, false, true, Vector3.One);
+            check(selected.Scale == Vector3.One, "ForceOneWorldScale must override scale to unit even when alignScale is false.");
         });
         foreach (int mode in Enumerable.Range(0, 5))
         {
@@ -62,7 +66,7 @@ internal static class VrcFuryArmatureSemanticsTests
             check(link.SerializedVersion == 0 && link.LinkMode == 1 && link.Recursive, "Missing feature version must run v0 useBoneMerging migration");
             check(link.AlignPosition && link.AlignRotation && link.AlignScale && link.AutoScaleFactor, "v0 keepBoneOffsets false migration changed");
             check(link.LinkToTargets.Select(target => target.Bone).SequenceEqual(new[] { 10, 11, 12 }), "v0 must replace stale linkTo with ordered legacy targets");
-            check(link.SemanticDiagnostics.Any(diagnostic => diagnostic.Code == "VRCFURY_UNSUPPORTED_SCALE_OPTIONS" && diagnostic.IsError), "Unimplemented migrated auto-scaling must be explicit");
+            check(link.UseAutomaticRootScaleRatio && !link.QuantizeAutomaticScaleToPowersOfTen && !link.SemanticDiagnostics.Any(diagnostic => diagnostic.IsError), "v0 migrated auto-scaling must use non-quantized automatic root scale without error.");
             var merging = Parse("useBoneMerging: 1\nkeepBoneOffsets: 1").AllVrcFuryArmatureLinks.Single();
             check(merging.LinkMode == 0 && merging.Recursive && !merging.AlignPosition && !merging.AutoScaleFactor, "v0 bone-merging and boolean offset migrations changed");
         });
@@ -78,12 +82,30 @@ internal static class VrcFuryArmatureSemanticsTests
             test("VRCFury validates active scaling policy: " + options.Replace('\n', ' '), () =>
             {
                 var plan = AvatarBuildPlanner.CreatePlan(Parse("version: 7\nrecursive: 1\nalignScale: 1\n" + options));
-                if (options == "autoScaleFactor: 1\nscalingFactorPowersOf10Only: 0")
-                    check(!plan.HasErrors && plan.Operations.Single() is ArmatureMergeOperation { UseAutomaticRootScaleRatio: true },
-                        "Non-quantized automatic scaling must retain its explicit runtime scale policy, not silently use factor one.");
+                if (options == "autoScaleFactor: 0\nskinRewriteScalingFactor: 2")
+                    check(!plan.HasErrors && plan.Operations.Single() is ArmatureMergeOperation { UseAutomaticRootScaleRatio: false, ExplicitScaleFactor: 2f },
+                        "Explicit skinRewriteScalingFactor must be preserved without error.");
+                else if (options == "autoScaleFactor: 1\nscalingFactorPowersOf10Only: 1")
+                    check(!plan.HasErrors && plan.Operations.Single() is ArmatureMergeOperation { UseAutomaticRootScaleRatio: true, QuantizeAutomaticScaleToPowersOfTen: true },
+                        "Power-of-10 quantized automatic scaling must record QuantizeAutomaticScaleToPowersOfTen.");
                 else
-                    check(plan.HasErrors && plan.Operations.Single().Diagnostics.Any(diagnostic => diagnostic.Code == "VRCFURY_UNSUPPORTED_SCALE_OPTIONS"), "Unsupported scale semantics were silently ignored");
+                    check(!plan.HasErrors && plan.Operations.Single() is ArmatureMergeOperation { UseAutomaticRootScaleRatio: true, QuantizeAutomaticScaleToPowersOfTen: false },
+                        "Non-quantized automatic scaling must retain its explicit runtime scale policy, not silently use factor one.");
             });
+        test("VRCFury rejects nonpositive explicit skinRewriteScalingFactor when active", () =>
+        {
+            foreach (string bad in new[] { "0", "-2" })
+                check(AvatarBuildPlanner.CreatePlan(Parse($"version: 7\nrecursive: 1\nalignScale: 1\nautoScaleFactor: 0\nskinRewriteScalingFactor: {bad}")).HasErrors,
+                    "Nonpositive explicit scaling factor must reject.");
+        });
+        test("VRCFury quantized powers-of-ten root scale rounds log10 cleanly and rejects invalid inputs", () =>
+        {
+            check(VrcFuryArmatureSemantics.TryAutomaticRootScaleRatio(3f, 2f, true, out float p1) && p1 == 1f, "1.5 should quantize to 1.");
+            check(VrcFuryArmatureSemantics.TryAutomaticRootScaleRatio(30f, 1f, true, out float p10) && p10 == 10f, "30 should quantize to 10.");
+            check(VrcFuryArmatureSemantics.TryAutomaticRootScaleRatio(0.03f, 1f, true, out float pm) && MathF.Abs(pm - 0.01f) < 1e-6f, "0.03 should quantize to 0.01.");
+            check(!VrcFuryArmatureSemantics.TryAutomaticRootScaleRatio(0f, 1f, true, out _), "Zero scale must reject.");
+            check(!VrcFuryArmatureSemantics.TryAutomaticRootScaleRatio(float.NaN, 1f, true, out _), "NaN scale must reject.");
+        });
         test("VRCFury automatic root scale preserves the authored non-quantized ratio across all mapped bones", () =>
         {
             var link = Parse("version: 7\nrecursive: 1\nalignScale: 1\nautoScaleFactor: 1\nscalingFactorPowersOf10Only: 0").AllVrcFuryArmatureLinks.Single();
@@ -103,12 +125,33 @@ internal static class VrcFuryArmatureSemanticsTests
             test($"VRCFury automatic root scale rejects singular nonfinite or unrepresentable ratio {scales}", () =>
                 check(!VrcFuryArmatureSemantics.TryAutomaticRootScaleRatio(scales.Item1, scales.Item2, out float ratio) && ratio == 0,
                     "Invalid automatic scaling must reject before native hierarchy changes."));
-        test("VRCFury automatic root scaling does not enable unsupported scale migrations or forced unit scale", () =>
+        test("VRCFury legacy and forced-unit scale policies select expected flags without error", () =>
         {
-            foreach (string fields in new[] {
-                "version: 6\nlinkMode: 0\nkeepBoneOffsets2: 2\nskinRewriteScalingFactor: 0\nscalingFactorPowersOf10Only: 0",
-                "version: 7\nrecursive: 1\nalignScale: 1\nautoScaleFactor: 1\nscalingFactorPowersOf10Only: 0\nforceOneWorldScale: 1" })
-                check(AvatarBuildPlanner.CreatePlan(Parse(fields)).HasErrors, "The bounded root ratio policy enabled unsupported legacy or forced scale behavior.");
+            var legacy = AvatarBuildPlanner.CreatePlan(Parse("version: 6\nlinkMode: 0\nkeepBoneOffsets2: 2\nskinRewriteScalingFactor: 0\nscalingFactorPowersOf10Only: 0"));
+            check(!legacy.HasErrors && legacy.Operations.Single() is ArmatureMergeOperation { UseAutomaticRootScaleRatio: true, QuantizeAutomaticScaleToPowersOfTen: false },
+                "Legacy v6 merge with auto scaling must use automatic root scale.");
+            var forced = AvatarBuildPlanner.CreatePlan(Parse("version: 7\nrecursive: 1\nalignScale: 1\nautoScaleFactor: 1\nscalingFactorPowersOf10Only: 0\nforceOneWorldScale: 1"));
+            check(!forced.HasErrors && forced.Operations.Single() is ArmatureMergeOperation { ForceOneWorldScale: true, UseAutomaticRootScaleRatio: false },
+                "forceOneWorldScale must override automatic scaling cleanly.");
+        });
+        test("VRCFury legacy Auto mode resolves recursion from descendant skin bone bindings", () =>
+        {
+            string header =
+                "--- !u!1 &100\nGameObject:\n  m_Name: Outfit\n" +
+                "--- !u!4 &101\nTransform:\n  m_GameObject: {fileID: 100}\n  m_Father: {fileID: 0}\n  m_Children:\n  - {fileID: 102}\n" +
+                "--- !u!1 &103\nGameObject:\n  m_Name: ChildBone\n" +
+                "--- !u!4 &102\nTransform:\n  m_GameObject: {fileID: 103}\n  m_Father: {fileID: 101}\n  m_Children: []\n";
+            string vfComp =
+                "--- !u!114 &200\nMonoBehaviour:\n  m_GameObject: {fileID: 100}\n  m_Script: {fileID: 11500000, guid: " + AvatarPackageIndex.VrcFuryFullScriptGuid + ", type: 3}\n" +
+                "  content: {rid: 300}\n  references:\n    version: 2\n    RefIds:\n    - rid: 300\n      type: {class: ArmatureLink, ns: VF.Model.Feature, asm: VRCFury}\n" +
+                "      data:\n        version: 6\n        linkMode: 4\n        keepBoneOffsets2: 1\n        propBone: {fileID: 100}\n";
+            string skinWithChild = "--- !u!137 &400\nSkinnedMeshRenderer:\n  m_Bones:\n  - {fileID: 102}\n";
+            var recursiveManifest = AvatarPackageIndex.ParseText(header + vfComp + skinWithChild, "auto-merge.prefab");
+            var recursiveLink = recursiveManifest.AllVrcFuryArmatureLinks.Single();
+            check(recursiveLink.Recursive && !recursiveLink.SemanticDiagnostics.Any(d => d.IsError), "Descendant skin bone must make legacy Auto recursive without error.");
+            var attachManifest = AvatarPackageIndex.ParseText(header + vfComp, "auto-attach.prefab");
+            var attachLink = attachManifest.AllVrcFuryArmatureLinks.Single();
+            check(!attachLink.Recursive && !attachLink.SemanticDiagnostics.Any(d => d.IsError), "No descendant skin bone must make legacy Auto non-recursive without error.");
         });
         test("VRCFury inactive scale options remain diagnostic without blocking attachment", () =>
         {

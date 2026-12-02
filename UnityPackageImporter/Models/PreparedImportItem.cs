@@ -91,6 +91,24 @@ internal sealed class PreparedImportItem
             await default(ToWorld);
             if (CurrentStructureRootSlot.GetComponentsInChildren<BipedRig>().Any(rig => rig.IsBiped)) break;
         }
+
+        if (CurrentStructureRootSlot.GetComponentsInChildren<BipedRig>().Any(rig => rig.IsBiped)) return;
+        var avatarRootIds = Manifest.Avatars.Select(a => a.GameObjectFileId).ToHashSet();
+        var animators = Manifest.Animators
+            .Where(a => a.Avatar?.HasGuid == true)
+            .OrderByDescending(a => avatarRootIds.Contains(a.GameObjectFileId))
+            .ToArray();
+        foreach (var animator in animators)
+        {
+            Project.Session?.Check();
+            if (!Project.AssetIDDict.TryGetValue(animator.Avatar.Guid, out string assetPath)) continue;
+            Slot targetRoot = ResolveGameObject(animator.GameObjectFileId);
+            if (!Contains(CurrentStructureRootSlot, targetRoot)) continue;
+            var prepared = await HumanoidRigSetup.SetupFromAvatarAssetAsync(assetPath, targetRoot);
+            await default(ToWorld);
+            if (prepared != null) preparedHumanoids.Add(prepared);
+            if (CurrentStructureRootSlot.GetComponentsInChildren<BipedRig>().Any(rig => rig.IsBiped)) break;
+        }
     }
 
     private async Task PrepareHumanoidAsync(FileImportTaskScene model, Slot root)

@@ -30,8 +30,81 @@ internal static class HumanoidRigSetup
         await instanceMetadata.ScanFile(task, FBXRoot);
         await default(ToWorld);
         if (taskSlot.GetComponent<VRIK>() != null) return null;
+        return await SetupFromMappedBonesAsync(taskSlot, task.file, instanceMetadata.storagebones);
+    }
+
+    internal static async Task<ImportedHumanoidRig> SetupFromAvatarAssetAsync(string assetPath, Slot rootSlot)
+    {
+        if (string.IsNullOrWhiteSpace(assetPath) || rootSlot == null || rootSlot.IsDestroyed)
+            return null;
+
+        await default(ToBackground);
+        var parsed = UnityAvatarAssetParser.ParseAssetOrModelMeta(assetPath);
+        if (parsed.HumanBones.Count == 0)
+            return null;
+
+        await default(ToWorld);
+        if (rootSlot.IsDestroyed || rootSlot.GetComponent<VRIK>() != null)
+            return null;
+
+        var candidateObjects = rootSlot.GetAllChildren()
+            .Where(slot => slot != null && !slot.IsDestroyed &&
+                slot.GetComponent<FrooxEngine.SkinnedMeshRenderer>() == null &&
+                slot.GetComponent<FrooxEngine.MeshRenderer>() == null)
+            .ToArray();
+        var mapped = new Dictionary<BodyNode, Slot>();
+        foreach (var (boneName, humanName) in parsed.HumanBones)
+        {
+            BodyNode node = MetaDataFile.HumanoidNameToEnum(humanName);
+            if (node == BodyNode.NONE || mapped.ContainsKey(node))
+                continue;
+            Slot boneSlot = ResolveBoneByTosPath(rootSlot, parsed.BonePaths, boneName)
+                ?? ModelBoneIndex<Slot>.FindOwned(candidateObjects, boneName, slot => slot.Name);
+            if (boneSlot != null)
+                mapped.Add(node, boneSlot);
+        }
+        if (mapped.Count == 0)
+            return null;
+
+        UnityPackageImporter.Msg($"Mapped {mapped.Count} humanoid bone(s) from avatar asset '{System.IO.Path.GetFileName(assetPath)}' on '{rootSlot.Name}'.");
+        return await SetupFromMappedBonesAsync(rootSlot, System.IO.Path.GetFileName(assetPath), mapped);
+    }
+
+    private static Slot ResolveBoneByTosPath(Slot rootSlot, IReadOnlyList<string> bonePaths, string boneName)
+    {
+        if (bonePaths == null || bonePaths.Count == 0 || string.IsNullOrEmpty(boneName))
+            return null;
+        string matchingPath = AvatarConversionScope.Unique(bonePaths.Where(path =>
+        {
+            int slash = path.LastIndexOf('/');
+            string leaf = slash >= 0 ? path.Substring(slash + 1) : path;
+            return string.Equals(leaf, boneName, StringComparison.Ordinal);
+        }));
+        if (string.IsNullOrEmpty(matchingPath))
+            return null;
+        Slot current = rootSlot;
+        foreach (string segment in matchingPath.Split('/'))
+        {
+            if (string.IsNullOrEmpty(segment)) continue;
+            current = AvatarConversionScope.Unique(current.Children.Where(c => !c.IsDestroyed && string.Equals(c.Name, segment, StringComparison.Ordinal)));
+            if (current == null) return null;
+        }
+        return current;
+    }
+
+    private static async Task<ImportedHumanoidRig> SetupFromMappedBonesAsync(Slot taskSlot, string label, IReadOnlyDictionary<BodyNode, Slot> mappedBones)
+    {
         BipedRig biped = taskSlot.AttachComponent<BipedRig>();
-        await instanceMetadata.GenerateComponents(biped);
+        await default(ToBackground);
+        foreach (var boneNode in mappedBones)
+        {
+            if (boneNode.Key != BodyNode.NONE && boneNode.Value != null)
+            {
+                await default(ToWorld);
+                biped.Bones[boneNode.Key] = boneNode.Value;
+                await default(ToBackground);
+            }
+        }
         await default(ToWorld);
 
 
@@ -61,7 +134,7 @@ internal static class HumanoidRigSetup
 
 
                 await default(ToWorld);
-                Slot rootnode = FBXRoot;
+                Slot rootnode = taskSlot;
 
                 UnityPackageImporter.Msg("Registering bones to rig.");
                 await default(ToWorld);
@@ -77,7 +150,7 @@ internal static class HumanoidRigSetup
                     BodyNode node = BodyNode.NONE;
                     try
                     {
-                        node = biped.Bones.FirstOrDefault(i => i.Value != null && i.Value.Name.Equals(slot.Name, StringComparison.Ordinal)).Key;
+                        node = biped.Bones.FirstOrDefault(i => i.Value == slot).Key;
                     }
                     catch (NullReferenceException)
                     {
@@ -152,7 +225,7 @@ internal static class HumanoidRigSetup
                 }
                 catch (Exception e)
                 {
-                    UnityPackageImporter.Msg("Error when detecting hand rigs for model \"" + task.file + "\"");
+                    UnityPackageImporter.Msg("Error when detecting hand rigs for model \"" + label + "\"");
                     UnityPackageImporter.Msg(e.Message,e.StackTrace);
                 }
                 vrik.Initiate();

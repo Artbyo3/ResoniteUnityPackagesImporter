@@ -4,6 +4,45 @@ Local work on 2026-10-24, based on master a93144b. This ledger is not a release
 announcement or a claim of complete avatar compatibility. No changes in this
 ledger have been confirmed by a live Resonite import.
 
+## Live-test blocker fixes (`fix/real-avatar-runtime-bugs`, 2026-12-01)
+
+Implemented offline and verified against 1,511 C# regression tests and the
+offline `--audit-packages` sweep across 17 local extracted package directories
+(not yet installed or live-verified in Resonite):
+
+- VRCFury `ArmatureLink` scaling and legacy `Auto` (`VrcFuryArmatureSemantics`,
+  `AvatarPackageIndex`, `AvatarConversionOperations`, `VrcFuryPlanAdapter`,
+  `AvatarBuildPlanExecutor`): implemented `scalingFactorPowersOf10Only` (log10
+  power-of-10 quantization), `forceOneWorldScale` (forced unit world scale),
+  positive explicit `skinRewriteScalingFactor`, and legacy `Auto` (`version < 7,
+  linkMode == 4`) descendant `SkinnedMeshRenderer.m_Bones` analysis; plan
+  errors dropped from 26 to 1 across all 17 cached packages and
+  `VRCFURY_AUTO_REQUIRES_SKIN_ANALYSIS` dropped from 18 to 0.
+- Standalone `Avatar` `.asset` humanoid rig setup (`UnityAvatarAssetParser`,
+  `AvatarPackageIndex`, `HumanoidRigSetup`, `PreparedImportItem`): extracted
+  `Animator` (class 95) `m_Avatar` references and `Avatar` `.asset`
+  `m_HumanDescription.m_Human` / `m_TOS` mappings so non-FBX prefab avatars
+  build `BipedRig` / `VRIK` rigs without falling back to FBX `.meta` only.
+- Missing external FBX texture cleanup (`ModelTexturePathResolver`,
+  `FileImportTaskScene`): strips non-existent external FBX texture slots
+  before `ModelImportSettings.PBS` material mapping so FrooxEngine does not
+  throw `NullReferenceException` when converting unbundled external texture
+  paths during model import.
+- Prefab composition array growth and orphaned overrides (`UnityPrefabComposer`,
+  `UnityStructureComposition`, `OfflinePackageAuditor`): promoted empty-sequence
+  growth elements (`YamlScalarNode("0")`) to structured mappings for nested
+  curve/array overrides (e.g., `ParticleSystem.startDelay.maxCurve`) and
+  allowed unambiguous same-GUID missing override targets to be skipped and
+  logged only when a `PrefabCompositionDiagnostics` sink is provided (keeping
+  strict no-diagnostics composition unchanged). `composeErr` dropped from 10 to
+  4 across the 17 cached packages (16/17 packages at 0 composition errors and
+  0 plan errors).
+- Multi-avatar scene ownership scope (`ImportResult`, `ImportResultAdapter`):
+  added unique sibling-avatar containment checks (`IsScopedToOtherAvatar`) so
+  implicit-target operations proven to live inside a sibling avatar root
+  resolve to `ImportOwnership.Other` instead of raising `OwnershipUnresolved`
+  on unaffected avatars.
+
 ## Offline audit top-blocker fixes (`fix/real-avatar-runtime-bugs`, 2026-12-01)
 
 Implemented offline and verified against 1,502 C# regression tests and the

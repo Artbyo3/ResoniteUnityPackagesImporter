@@ -158,6 +158,8 @@ public class FileImportTaskScene
             modelMetadata.UseFileUnits, modelMetadata.UseFileScale, ModelScaleHelper.GetFbxUnitScaleFactor(file));
         ModelUnitConversion.Apply(scene, unitConversion);
         UnityPackageImporter.Msg($"Converted model coordinate units ({unitConversion}) for '{Path.GetFileName(file)}', including vertices, bind poses and translations.");
+        if (serializedMesh == null && scene.HasMaterials)
+            RemoveMissingExternalTextures(scene, file);
         reportPhase = ReportModelPhase.Preprocess;
         FrooxInternalBridge.PreprocessScene(scene);
         RecordBlendShapeNames(scene, scene.RootNode);
@@ -444,6 +446,26 @@ public class FileImportTaskScene
         {
             throw new InvalidDataException("Invalid bone bindings for '" + skin.Slot.Name + "': " + error.Message, error);
         }
+    }
+
+    private static void RemoveMissingExternalTextures(Assimp.Scene scene, string modelFilePath)
+    {
+        int removed = 0;
+        foreach (var material in scene.Materials)
+        {
+            if (material == null) continue;
+            var slots = material.GetAllMaterialTextures();
+            for (int i = 0; i < slots.Length; i++)
+            {
+                var slot = slots[i];
+                if (ModelTexturePathResolver.IsResolvableTexturePath(modelFilePath, slot.FilePath, scene.TextureCount))
+                    continue;
+                if (material.RemoveMaterialTexture(in slot))
+                    removed++;
+            }
+        }
+        if (removed > 0)
+            UnityPackageImporter.Warn($"Removed {removed} missing external FBX texture reference(s) from '{Path.GetFileName(modelFilePath)}' before native material mapping.");
     }
 
 
