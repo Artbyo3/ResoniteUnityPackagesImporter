@@ -83,15 +83,27 @@ Branch `fix/real-avatar-runtime-bugs` (branched from `master` at `9190383`):
     (`!u!90`) bone resolution for both rig setup and conversion-plan bone
     mapping, and scoped `MetaDataFile.ScanFile` slots strictly under
     `ModelRootSlot` with skeleton-path disambiguation on template fallbacks.
+- Fixed two universal runtime/rig blockers identified from the `959BC57C`
+  session log (validated offline, ready to install for live test):
+  - Multi-avatar scene sibling exclusion (`PreparedImportItem.UnscopedManifest`,
+    `ResolveSceneGameObject`, `ImportResultAdapter`): resolved sibling avatar
+    roots against the unscoped scene manifest and scene-wide snapshot lookup
+    so scoped per-avatar results exclude sibling operations as `Other` instead
+    of blocking with `OwnershipUnresolved`.
+  - Universal FBX `.meta` skeleton path disambiguation
+    (`AuthoredHumanoidTargets.BuildHumanoidSkeletonPaths`,
+    `UnityAvatarAssetParser.FromModelMeta`): preserved root-relative skeleton
+    paths when loading model `.meta` humanoids into `HumanoidRigSetup` and
+    ignored duplicate unrelated non-humanoid accessory nodes while keeping strict
+    uniqueness checks on humanoid bones and their ancestor chains.
 
 ## Next actionable dependency
 
-- Owner live test of installed checkpoint `959BC57C` (from
-  `fix/real-avatar-runtime-bugs`, installed 2026-12-02 with Resonite closed;
-  ready for live test, not yet live-verified): confirm **Create Avatar**
-  with authored visemes, standalone/inline `Avatar` rigs, multi-avatar scenes,
-  composite prefabs with `m_ConstrainProportionsScale`/orphaned removals, and
-  missing nested prefabs.
+- Ready to install (`scripts/Install-Mod.ps1` with Resonite closed) to
+  supersede installed checkpoint `959BC57C` on `fix/real-avatar-runtime-bugs`
+  and verify multi-avatar scene ownership resolution, full FBX skeleton path
+  disambiguation on duplicated bone hierarchies, and **Create Avatar** /
+  runtime behavior in Resonite.
 - .NET 11 runtime (`2026.11.30`, ResoniteModLoader 5.0.4 + Harmony 3.0.0):
   both non-async `UniversalImporter.Import` overloads are hooked; engine API
   behavior on 2026.11.30 is unverified (`LastVerifiedResoniteVersion` stays
@@ -103,7 +115,7 @@ Branch `fix/real-avatar-runtime-bugs` (branched from `master` at `9190383`):
 ## Latest automated validation (2026-12-02, `fix/real-avatar-runtime-bugs`)
 
 - Build (`--no-incremental`, Release): 0 errors, 79 warnings.
-- Test: 1518/1518 passed.
+- Test: 1521/1521 passed.
 - UI bundle audit: 3/3 PASS (station, pre-import, error-report, version 1.0.10).
 - Python tests: 28/28 passed.
 - Docs-site tests: 95/95 passed.

@@ -82,6 +82,29 @@ internal static class UnityAvatarAssetParserTests
                 new[] { root, armature, hips, spine, head, extraHead });
             check(resolved["Head"] == head && resolved["Head"] != extraHead, "ResolveBones did not prefer exact m_TOS path.");
         });
+
+        test("UnityAvatarAssetParser.FromModelMeta derives skeleton paths despite unrelated duplicate nodes", () =>
+        {
+            string metaText =
+                "fileFormatVersion: 2\nguid: 4966b80a66479bb41b98ec02a92d74a7\nModelImporter:\n" +
+                "  animationType: 3\n  avatarSetup: 1\n  humanDescription:\n    human:\n" +
+                "    - boneName: Head\n      humanName: Head\n    skeleton:\n" +
+                "    - name: ModelRoot(Clone)\n      parentName: ''\n" +
+                "    - name: Armature\n      parentName: ModelRoot(Clone)\n" +
+                "    - name: Hips\n      parentName: Armature\n" +
+                "    - name: Head\n      parentName: Hips\n" +
+                "    - name: Ornament\n      parentName: ModelRoot(Clone)\n" +
+                "    - name: Ornament\n      parentName: Hips\n";
+            var parsed = UnityAvatarAssetParser.FromModelMeta(ModelMetaParser.Parse(metaText));
+            check(parsed.BonePaths.Contains("Armature/Hips/Head"), "Expected skeleton path to be derived from ModelMeta.");
+
+            var root = new TestNode("AvatarRoot");
+            var head = new TestNode("Head", new TestNode("Hips", new TestNode("Armature", root)));
+            var outfitHead = new TestNode("Head", new TestNode("Outfit", root));
+            var resolved = UnityAvatarAssetParser.ResolveBones(root, parsed, n => n.Children, n => n.Name,
+                new[] { root, head, outfitHead });
+            check(resolved["Head"] == head && resolved["Head"] != outfitHead, "FromModelMeta paths did not disambiguate duplicate bone names.");
+        });
     }
 
     private sealed class TestNode

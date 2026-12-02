@@ -91,37 +91,60 @@ internal static class AuthoredHumanoidTargets
         return ResolveSkeleton(avatarRoot, metadata, children, nameOf);
     }
 
-    internal static IReadOnlyDictionary<string, T?> ResolveSkeleton<T>(T avatarRoot, ParsedModelMeta metadata,
-        Func<T, IEnumerable<T>> children, Func<T, string> nameOf) where T : class
+    internal static IReadOnlyDictionary<string, string[]> BuildHumanoidSkeletonPaths(ParsedModelMeta? metadata)
     {
-        var result = new Dictionary<string, T?>(StringComparer.Ordinal);
-        if (metadata.Skeleton.Count == 0 || metadata.HumanBones.Count == 0) return result;
+        var empty = new Dictionary<string, string[]>(StringComparer.Ordinal);
+        if (metadata == null || metadata.Skeleton.Count == 0 || metadata.HumanBones.Count == 0) return empty;
         var skeleton = new Dictionary<string, string>(StringComparer.Ordinal);
+        var duplicated = new HashSet<string>(StringComparer.Ordinal);
+        int rootCount = 0;
+        string rootName = "";
         foreach (var entry in metadata.Skeleton)
-            if (string.IsNullOrEmpty(entry.Name) || entry.Name.Contains('/') || entry.Name.Contains('\\') ||
-                !skeleton.TryAdd(entry.Name, entry.ParentName)) return result;
-        var roots = skeleton.Where(entry => entry.Value.Length == 0).Select(entry => entry.Key).ToArray();
-        if (roots.Length != 1) return result;
+        {
+            if (string.IsNullOrEmpty(entry.Name) || entry.Name.Contains('/') || entry.Name.Contains('\\'))
+                return empty;
+            if (entry.ParentName.Length == 0)
+            {
+                rootCount++;
+                rootName = entry.Name;
+            }
+            if (!skeleton.TryAdd(entry.Name, entry.ParentName))
+                duplicated.Add(entry.Name);
+        }
+        if (rootCount != 1 || string.IsNullOrEmpty(rootName) || duplicated.Contains(rootName)) return empty;
+        var humanNames = new HashSet<string>(StringComparer.Ordinal);
+        var boneNames = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var bone in metadata.HumanBones)
+            if (string.IsNullOrEmpty(bone.HumanName) || string.IsNullOrEmpty(bone.BoneName) ||
+                !humanNames.Add(bone.HumanName) || !boneNames.Add(bone.BoneName) ||
+                duplicated.Contains(bone.BoneName) || !skeleton.ContainsKey(bone.BoneName))
+                return empty;
         var paths = new Dictionary<string, string[]>(StringComparer.Ordinal);
-        foreach (string boneName in skeleton.Keys)
+        foreach (var bone in metadata.HumanBones)
         {
             var path = new List<string>();
             var visited = new HashSet<string>(StringComparer.Ordinal);
-            string current = boneName;
-            while (current != roots[0])
+            string current = bone.BoneName;
+            while (current != rootName)
             {
-                if (!visited.Add(current) || !skeleton.TryGetValue(current, out string? parent) || parent.Length == 0)
-                    return result;
+                if (duplicated.Contains(current) || !visited.Add(current) ||
+                    !skeleton.TryGetValue(current, out string? parent) || parent.Length == 0)
+                    return empty;
                 path.Add(current);
                 current = parent;
             }
             path.Reverse();
-            paths.Add(boneName, path.ToArray());
+            paths.Add(bone.BoneName, path.ToArray());
         }
-        var humanNames = new HashSet<string>(StringComparer.Ordinal);
-        var boneNames = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var bone in metadata.HumanBones)
-            if (!humanNames.Add(bone.HumanName) || !boneNames.Add(bone.BoneName) || !paths.ContainsKey(bone.BoneName)) return result;
+        return paths;
+    }
+
+    internal static IReadOnlyDictionary<string, T?> ResolveSkeleton<T>(T avatarRoot, ParsedModelMeta metadata,
+        Func<T, IEnumerable<T>> children, Func<T, string> nameOf) where T : class
+    {
+        var result = new Dictionary<string, T?>(StringComparer.Ordinal);
+        var paths = BuildHumanoidSkeletonPaths(metadata);
+        if (paths.Count == 0) return result;
         foreach (var bone in metadata.HumanBones)
         {
             T? target = avatarRoot;

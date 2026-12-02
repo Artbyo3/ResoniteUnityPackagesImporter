@@ -22,6 +22,7 @@ internal sealed class PreparedImportItem
     private bool expressionsBuilt;
     internal Slot CurrentStructureRootSlot { get; }
     internal AvatarPackageManifest Manifest { get; }
+    internal AvatarPackageManifest UnscopedManifest => UnityStructureComposition.ManifestFor(source) ?? Manifest;
     internal AvatarBuildPlan ConversionPlan { get; }
     internal IReadOnlyList<string> IncompleteComponents { get; }
     internal string DisplayName { get; }
@@ -59,6 +60,15 @@ internal sealed class PreparedImportItem
             return obj is UnityGameObject go ? go.frooxEngineSlot : null;
         var snapshot = AuthoredAppearanceSnapshot.For(source);
         return snapshot != null && snapshot.TryGetSlot(id, out var slot) && !slot.IsDestroyed && Contains(CurrentStructureRootSlot, slot)
+            ? slot : null;
+    }
+
+    internal Slot ResolveSceneGameObject(long id)
+    {
+        if (existingIUnityObjects.TryGetValue(unchecked((ulong)id), out var obj))
+            return obj is UnityGameObject go ? go.frooxEngineSlot : null;
+        var snapshot = AuthoredAppearanceSnapshot.For(source);
+        return snapshot != null && snapshot.TryGetSlot(id, out var slot) && !slot.IsDestroyed
             ? slot : null;
     }
 

@@ -201,6 +201,21 @@ internal static class AuthoredHumanoidTargetsTests
             var targets = AuthoredHumanoidTargets.ResolveSkeleton(root, meta, n => n.Children, n => n.Name);
             check(targets["Head"] == head && targets["Head"] != outfitHead, "ResolveSkeleton picked clothing Head over skeleton path.");
         });
+
+        test("Unrelated duplicate non-humanoid skeleton nodes do not invalidate humanoid paths", () =>
+        {
+            var root = new Node("Avatar");
+            var head = AddMainSkeleton(root);
+            var meta = ModelMetaParser.Parse(Meta);
+            meta.Skeleton.Add(("AccessoryMesh", "OriginalModel(Clone)"));
+            meta.Skeleton.Add(("AccessoryMesh", "Hips"));
+            var targets = Resolve(root, meta);
+            check(targets["Head"] == head, "Duplicate unrelated non-humanoid leaf blocked humanoid resolution.");
+
+            var badAncestor = ModelMetaParser.Parse(Meta);
+            badAncestor.Skeleton.Add(("Spine", "OriginalModel(Clone)"));
+            check(Resolve(root, badAncestor).Count == 0, "Duplicate humanoid ancestor must still be rejected.");
+        });
     }
 
     private static IReadOnlyDictionary<string, Node?> Resolve(Node root, ParsedModelMeta metadata) =>

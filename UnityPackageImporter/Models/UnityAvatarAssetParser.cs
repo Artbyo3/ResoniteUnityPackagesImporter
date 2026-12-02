@@ -80,6 +80,18 @@ internal static class UnityAvatarAssetParser
         return Parse(File.ReadAllText(assetPath));
     }
 
+    internal static ParsedAvatarAsset FromModelMeta(ParsedModelMeta? meta)
+    {
+        if (meta == null || meta.HumanBones.Count == 0)
+            return new ParsedAvatarAsset(Array.Empty<(string, string)>(), Array.Empty<string>());
+        var bonePaths = AuthoredHumanoidTargets.BuildHumanoidSkeletonPaths(meta).Values
+            .Select(segments => string.Join("/", segments))
+            .Where(path => path.Length > 0)
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
+        return new ParsedAvatarAsset(meta.HumanBones, bonePaths);
+    }
+
     internal static ParsedAvatarAsset ParseAssetOrModelMeta(string assetPath)
     {
         if (string.IsNullOrWhiteSpace(assetPath))
@@ -92,11 +104,11 @@ internal static class UnityAvatarAssetParser
             ext.Equals(".glb", StringComparison.OrdinalIgnoreCase) ||
             ext.Equals(".gltf", StringComparison.OrdinalIgnoreCase))
         {
-            return new ParsedAvatarAsset(ModelMetaParser.ParseFile(assetPath + ".meta").HumanBones, Array.Empty<string>());
+            return FromModelMeta(ModelMetaParser.ParseFile(assetPath + ".meta"));
         }
         var fromAsset = ParseFile(assetPath);
         if (fromAsset.HumanBones.Count > 0) return fromAsset;
-        return new ParsedAvatarAsset(ModelMetaParser.ParseFile(assetPath + ".meta").HumanBones, Array.Empty<string>());
+        return FromModelMeta(ModelMetaParser.ParseFile(assetPath + ".meta"));
     }
 
     internal static ParsedAvatarAsset Parse(string yamlContent)

@@ -239,6 +239,24 @@ internal static class ImportResultTests
             check(ImportResultScope.Operation(implicitOp, "scene.unity", _ => ImportOwnership.Other, _ => false) == ImportOwnership.Unknown,
                 "Unscoped implicit operation must remain Unknown.");
         });
+        test("Multi-avatar scene scoping excludes sibling implicit operations using unscoped avatar roots", () =>
+        {
+            var scopedAvatars = new[] { 100L };
+            var unscopedAvatars = new[] { 100L, 200L };
+            var siblingMembership = new Dictionary<long, long> { [101] = 100L, [201] = 200L, [301] = 0L };
+            bool WithinSibling(long id, long[] avatarRoots) =>
+                siblingMembership.TryGetValue(id, out long owner) && owner != 0 && owner != 100L && avatarRoots.Contains(owner);
+
+            var siblingOp = new ArmatureMergeOperation { Source = new() { SourcePath = "scene.unity", GameObjectFileId = 201 }, SourceArmatureRootFileId = 201 };
+            var orphanOp = new ArmatureMergeOperation { Source = new() { SourcePath = "scene.unity", GameObjectFileId = 301 }, SourceArmatureRootFileId = 301 };
+
+            check(ImportResultScope.Operation(siblingOp, "scene.unity", _ => ImportOwnership.Other, id => WithinSibling(id, scopedAvatars)) == ImportOwnership.Unknown,
+                "Scoped avatar list hides sibling avatars and causes OwnershipUnresolved.");
+            check(ImportResultScope.Operation(siblingOp, "scene.unity", _ => ImportOwnership.Other, id => WithinSibling(id, unscopedAvatars)) == ImportOwnership.Other,
+                "Unscoped scene avatar list must exclude sibling implicit operations as Other.");
+            check(ImportResultScope.Operation(orphanOp, "scene.unity", _ => ImportOwnership.Other, id => WithinSibling(id, unscopedAvatars)) == ImportOwnership.Unknown,
+                "Operations outside every scene avatar must stay Unknown.");
+        });
         test("Import measurements retain interrupted stages without double counting disposal", () =>
         {
             var metrics = new ImportMeasurements();

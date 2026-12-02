@@ -123,10 +123,11 @@ internal static class ImportResultAdapter
     private static bool IsScopedToOtherAvatar(PreparedImportItem item, long id)
     {
         Slot slot = ResolveSlot(item, id);
-        if (slot == null || slot.IsDestroyed || item.Manifest?.Avatars == null || item.Manifest.Avatars.Count == 0)
+        var avatars = item.UnscopedManifest?.Avatars;
+        if (slot == null || slot.IsDestroyed || avatars == null || avatars.Count == 0)
             return false;
-        var avatarRoots = item.Manifest.Avatars
-            .Select(avatar => item.ResolveGameObject(avatar.GameObjectFileId))
+        var avatarRoots = avatars
+            .Select(avatar => item.ResolveSceneGameObject(avatar.GameObjectFileId))
             .Where(root => root != null && !root.IsDestroyed)
             .Distinct()
             .ToArray();
@@ -137,7 +138,7 @@ internal static class ImportResultAdapter
     private static Slot ResolveSlot(PreparedImportItem item, long id)
     {
         if (!item.existingIUnityObjects.TryGetValue(unchecked((ulong)id), out var obj))
-            return item.ResolveGameObject(id);
+            return item.ResolveSceneGameObject(id);
         return obj switch
         {
             UnityTypes.GameObject go => go.frooxEngineSlot,

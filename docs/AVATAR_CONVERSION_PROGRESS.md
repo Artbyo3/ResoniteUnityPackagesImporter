@@ -4,6 +4,29 @@ Local work on 2026-10-24, based on master a93144b. This ledger is not a release
 announcement or a claim of complete avatar compatibility. No changes in this
 ledger have been confirmed by a live Resonite import.
 
+## Universal scene-ownership and FBX skeleton path fixes (`fix/real-avatar-runtime-bugs`, 2026-12-02)
+
+Implemented offline and verified against 1,521 C# regression tests (not yet
+installed or live-verified in Resonite):
+
+- Multi-avatar scene sibling ownership (`PreparedImportItem`,
+  `ImportResultAdapter`): `IsScopedToOtherAvatar` previously read
+  `item.Manifest.Avatars`, which had already been narrowed by
+  `AvatarImportSelection.Scope` to the single selected avatar, and
+  `ResolveSlot` fell back to `ResolveGameObject` (which rejected slots outside
+  `CurrentStructureRootSlot`). Added `UnscopedManifest` and
+  `ResolveSceneGameObject` so sibling avatar roots and snapshot-backed sibling
+  objects resolve accurately across the whole scene, preventing false
+  `OwnershipUnresolved` blockers when an avatar scene contains multiple avatar
+  descriptors.
+- Model `.meta` skeleton path disambiguation (`AuthoredHumanoidTargets`,
+  `UnityAvatarAssetParser`): extracted `BuildHumanoidSkeletonPaths` so
+  unrelated duplicate non-humanoid accessory/mesh nodes in a model `.meta`
+  skeleton no longer abort humanoid path construction (while keeping strict
+  uniqueness checks on every humanoid bone and its ancestor chain), and updated
+  `UnityAvatarAssetParser.FromModelMeta` / `ParseAssetOrModelMeta` to retain
+  those root-relative skeleton paths for disambiguating duplicate bone names.
+
 ## `98DB9CEA` live-session blocker fixes (`fix/real-avatar-runtime-bugs`, 2026-12-02)
 
 Implemented offline and verified against 1,518 C# regression tests and the
