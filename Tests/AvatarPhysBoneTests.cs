@@ -258,5 +258,51 @@ internal static class AvatarPhysBoneTests
             var real = AvatarPhysBonePlanner.Compile(yaml + PhysBone(compId: 500), 1);
             check(real.Bones.Count == 1 && real.Bones[0].ComponentId == 500, "The real PhysBone did not plan beside impostors.");
         });
+
+        test("PhysBone and collider targeting stripped FBX transforms compile within avatar and nested prefab instances while rejecting siblings", () =>
+        {
+            string strippedScene =
+                "--- !u!1 &1\nGameObject:\n  m_Name: Avatar\n  m_PrefabInstance: {fileID: 900}\n  stripped: 1\n" +
+                "--- !u!1001 &900\nPrefabInstance:\n  m_Modification:\n    m_TransformParent: {fileID: 0}\n" +
+                "--- !u!1 &10\nGameObject:\n  m_PrefabInstance: {fileID: 900}\n  stripped: 1\n" +
+                "--- !u!4 &20\nTransform:\n  m_PrefabInstance: {fileID: 900}\n  stripped: 1\n" +
+                "--- !u!4 &21\nTransform:\n  m_PrefabInstance: {fileID: 900}\n  stripped: 1\n" +
+                "--- !u!1001 &950\nPrefabInstance:\n  m_Modification:\n    m_TransformParent: {fileID: 20}\n" +
+                "--- !u!1 &30\nGameObject:\n  m_PrefabInstance: {fileID: 950}\n  stripped: 1\n" +
+                "--- !u!4 &40\nTransform:\n  m_PrefabInstance: {fileID: 950}\n  stripped: 1\n" +
+                "--- !u!1001 &999\nPrefabInstance:\n  m_Modification:\n    m_TransformParent: {fileID: 0}\n" +
+                "--- !u!1 &50\nGameObject:\n  m_PrefabInstance: {fileID: 999}\n  stripped: 1\n" +
+                "--- !u!4 &60\nTransform:\n  m_PrefabInstance: {fileID: 999}\n  stripped: 1\n" +
+                PhysBone(compId: 501, goId: 10, rootTransId: 20) +
+                PhysBone(compId: 502, goId: 30, rootTransId: 40) +
+                PhysBone(compId: 503, goId: 50, rootTransId: 60) +
+                PhysBoneCollider(compId: 601, goId: 10, rootTransId: 21);
+
+            var plan = AvatarPhysBonePlanner.Compile(strippedScene, 1);
+            check(plan.CanBuild, Describe(plan));
+            check(plan.Bones.Count == 2, $"Expected 2 owned stripped PhysBone chains, got {plan.Bones.Count}.");
+            check(plan.Bones.Any(b => b.ComponentId == 501) && plan.Bones.Any(b => b.ComponentId == 502),
+                "Expected avatar and nested prefab stripped PhysBones to compile.");
+            check(!plan.Bones.Any(b => b.ComponentId == 503), "Sibling prefab instance PhysBone must be excluded.");
+            check(plan.Colliders.Count == 1 && plan.Colliders[0].ComponentId == 601, "Expected stripped collider to compile.");
+
+            var authoredHierarchy = new AuthoredAppearanceHierarchy(
+                new[]
+                {
+                    new AuthoredAppearanceObject(1, 0, "Avatar", true),
+                    new AuthoredAppearanceObject(70, 1, "AuthoredHair", true)
+                },
+                new[]
+                {
+                    new KeyValuePair<long, long>(80, 70)
+                });
+            string authoredOnlyScene =
+                "--- !u!1 &1\nGameObject:\n  m_Name: Avatar\n" +
+                "--- !u!4 &2\nTransform:\n  m_GameObject: {fileID: 1}\n  m_Father: {fileID: 0}\n" +
+                PhysBone(compId: 504, goId: 70, rootTransId: 0);
+            var authoredPlan = AvatarPhysBonePlanner.Compile(authoredOnlyScene, 1, default, authoredHierarchy);
+            check(authoredPlan.CanBuild && authoredPlan.Bones.Count == 1 && authoredPlan.Bones[0].RootTransformId == 80,
+                "Expected PhysBone targeting stripped transform via AuthoredAppearanceHierarchy to resolve Transform 80.");
+        });
     }
 }

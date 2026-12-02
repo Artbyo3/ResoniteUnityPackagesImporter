@@ -48,7 +48,8 @@ public static class AvatarConstraintPlanner
         [UnityScaleConstraintClassId] = AvatarConstraintType.Scale
     };
 
-    public static AvatarConstraintPlan Compile(string yaml, long avatarRootId, CancellationToken token = default)
+    public static AvatarConstraintPlan Compile(string yaml, long avatarRootId, CancellationToken token = default,
+        AuthoredAppearanceHierarchy? authoredHierarchy = null)
     {
         token.ThrowIfCancellationRequested();
         var diagnostics = new List<InitialAppearanceDiagnostic>();
@@ -74,10 +75,7 @@ public static class AvatarConstraintPlanner
 
         token.ThrowIfCancellationRequested();
 
-
-        var gameObjectToTransform = new Dictionary<long, long>();
-        var transformToGameObject = new Dictionary<long, long>();
-        var transformParents = new Dictionary<long, long>();
+        var scope = new UnityTransformScope(stream.Documents, avatarRootId, authoredHierarchy);
         var rawComponents = new List<(long FileId, int ClassId, YamlMappingNode Body)>();
 
         foreach (var doc in stream.Documents)
@@ -91,38 +89,11 @@ public static class AvatarConstraintPlanner
             string tag = rootNode.Tag.Value ?? "";
             int classId = ParseClassId(tag);
 
-            if (classId == 1)
-            {
-
-            }
-            else if (classId == 4)
-            {
-                long goId = ReferenceNode(Get(body, "m_GameObject"));
-                transformToGameObject[fileId] = goId;
-                if (goId != 0) gameObjectToTransform[goId] = fileId;
-
-                long father = ReferenceNode(Get(body, "m_Father"));
-                if (father != 0) transformParents[fileId] = father;
-            }
-            else
+            if (classId != 1 && classId != 4 && classId != 1001)
             {
                 rawComponents.Add((fileId, classId, body));
             }
         }
-
-        bool Descends(long childTrans, long ancestorTrans)
-        {
-            if (childTrans == 0 || ancestorTrans == 0) return false;
-            long cur = childTrans;
-            while (cur != 0)
-            {
-                if (cur == ancestorTrans) return true;
-                cur = transformParents.GetValueOrDefault(cur);
-            }
-            return false;
-        }
-
-        long avatarRootTransform = gameObjectToTransform.GetValueOrDefault(avatarRootId);
 
         var constraints = new List<AvatarConstraintDefinition>();
         var targetToSources = new Dictionary<long, List<long>>();
@@ -152,12 +123,10 @@ public static class AvatarConstraintPlanner
             if (!constraintType.HasValue) continue;
 
             long goId = ReferenceNode(Get(body, "m_GameObject"));
-            long targetTransId = gameObjectToTransform.GetValueOrDefault(goId);
+            long targetTransId = scope.ResolveTransformId(goId);
 
-
-            if (avatarRootTransform != 0 && targetTransId != 0 && !Descends(targetTransId, avatarRootTransform))
+            if (!scope.IsOwnedTarget(goId, targetTransId))
                 continue;
-
 
             var numbers = new SourceNumberReader();
             var sources = new List<AvatarConstraintSource>();
@@ -169,8 +138,7 @@ public static class AvatarConstraintPlanner
                 float srcWeight = numbers.Float(srcMap, 1.0f, "weight", "Weight");
                 if (srcTrans != 0)
                 {
-
-                    if (avatarRootTransform != 0 && !Descends(srcTrans, avatarRootTransform))
+                    if (scope.HasScope && !scope.Descends(srcTrans, scope.AvatarRootTransformId))
                     {
                         Report("EXTERNAL_SOURCE", $"Constraint source transform {srcTrans} is outside avatar hierarchy and was skipped.", fileId);
                         continue;
@@ -185,8 +153,7 @@ public static class AvatarConstraintPlanner
                 continue;
             }
 
-
-            if (sources.Any(s => s.SourceTransformId == targetTransId))
+            if (targetTransId != 0 && sources.Any(s => s.SourceTransformId == targetTransId))
             {
                 Report("SELF_REFERENCE", $"Constraint on Transform {targetTransId} references itself as a source.", fileId, InitialAppearanceSeverity.Error);
                 continue;
@@ -229,12 +196,15 @@ public static class AvatarConstraintPlanner
 
             constraints.Add(def);
 
-            if (!targetToSources.TryGetValue(targetTransId, out var srcList))
+            if (targetTransId != 0)
             {
-                srcList = new List<long>();
-                targetToSources[targetTransId] = srcList;
+                if (!targetToSources.TryGetValue(targetTransId, out var srcList))
+                {
+                    srcList = new List<long>();
+                    targetToSources[targetTransId] = srcList;
+                }
+                srcList.AddRange(sources.Select(s => s.SourceTransformId));
             }
-            srcList.AddRange(sources.Select(s => s.SourceTransformId));
         }
 
 

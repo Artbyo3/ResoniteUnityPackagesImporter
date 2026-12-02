@@ -21,6 +21,7 @@ public class MetaDataFile
     public Dictionary<string, SourceObj> externalObjects = new Dictionary<string, SourceObj>();
     public Dictionary<BodyNode, Slot> storagebones = new Dictionary<BodyNode, Slot>();
     public Dictionary<long, string> fileIDToRecycleName = new Dictionary<long, string>();
+    public List<(int ClassId, long FileId, string Name)> internalIDToNameTable = new List<(int ClassId, long FileId, string Name)>();
     public MetaDataFile() { }
 
     private static readonly IDeserializer SharedDeserializer =
@@ -59,6 +60,7 @@ public class MetaDataFile
 
         storagebones.Clear();
         fileIDToRecycleName.Clear();
+        internalIDToNameTable.Clear();
         externalObjects.Clear();
         GlobalScale = 1f;
         UnitScaleFactor = 100f;
@@ -77,6 +79,8 @@ public class MetaDataFile
         {
             fileIDToRecycleName[kvp.Key] = kvp.Value;
         }
+
+        internalIDToNameTable.AddRange(parsed.InternalIdToNameTable);
 
         foreach (var kvp in parsed.ExternalObjects)
         {

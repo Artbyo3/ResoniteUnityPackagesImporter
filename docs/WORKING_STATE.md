@@ -13,24 +13,34 @@ Modular Avatar, VRCFury, and mixed-source packages into Resonite. Contract:
 
 ## Workspace
 
-Branch `chore/repo-lean-cleanup` (branched from `master` at `2a022a3`, `v0.0.7`):
-removed dead unreachable production files (`AvatarStateReconstructor.cs`,
-`InitialToggleBinding.cs`, and their dead-code-only tests), obsolete
-`scripts/Install-PreparedMod.ps1`, and superseded Oct 2026 point-in-time docs
-(`STABILIZATION.md`, `INITIAL_APPEARANCE_READINESS.md`,
-`docs-site/RELEASE_CHECKLIST.md`); trimmed historical scratch-log diaries from
-`IMPORT_DIAGNOSTICS.md` and `IMPORT_ACTION_DIAGNOSTICS.md`; refreshed stale
-metadata in `AGENTS.md`, `docs-site/README.md`, and this file.
+Branch `fix/real-avatar-runtime-bugs` (branched from `master` at `9190383`):
+- Fixed FBX model fileID resolution to parse Unity `internalIDToNameTable`
+  (`ModelMetaParser`, `MetaDataFile`), hash nested `SkinnedMeshRenderer` and
+  `MeshRenderer` paths (`FileImportTaskScene`), and resolve IDs via shared
+  `UnityModelFileIdHelper`.
+- Added stripped FBX / nested `PrefabInstance` and `AuthoredAppearanceSnapshot`
+  transform resolution to `AvatarPhysBonePlanner`, `AvatarConstraintPlanner`,
+  `AvatarPhysBoneRuntime`, `AvatarConstraintRuntime`, and `AvatarBehaviorRuntime`
+  via `UnityTransformScope` and `RuntimeSlotResolver`.
+- Preserved authored rest position/rotation offsets on `Position`, `Rotation`,
+  `Parent`, and `BoneConstraint` constraints with offset proxy slots and
+  field-ownership checks.
+- Fixed `AvatarBehaviorRuntime`: divided `Breathing` blendshape weights by 100
+  for Resonite 0–1 range, fixed `BoneConstraint` and `MoveTo` to map Unity
+  `HumanBodyBones` via `ModularAvatarAttachmentInstaller.MapUnityHumanoidBone`
+  instead of casting to FrooxEngine `BodyNode`, added cycle/parent checks on
+  `MoveTo`, and replaced actively corrupting/unwired runtime stubs (`Talking`,
+  `VisemeBindings`, `WorldConstraint`, `WorldFixedObject`, `Blinking`,
+  `VisibleInFirstPerson`) with warning diagnostics.
 
 ## Next actionable dependency
 
-- Owner live test of installed checkpoint `9E044546` (installed 2026-12-01):
-  Yumeka FX toggles now receive the authored snapshot they need, and VRCFury
-  `BlendShapeLink` at `rid: 0` is accepted. Check next: Yumeka toggles, Costume
-  selector, HeartEye/KirakiraEye exclusivity, and any FX skip log line.
-- 77 model-object prefab overrides in S1N/GoBone remain unmatched and dropped
-  (scale-0 hides, material swaps) because importer and Unity model node paths
-  differ. See ledger 2026-12-01.
+- Owner install and live test of `fix/real-avatar-runtime-bugs` (replacing
+  installed `9E044546`): check Yumeka FX toggles, Costume selector,
+  HeartEye/KirakiraEye exclusivity, PhysBones/constraints on stripped FBX bones,
+  and whether any `GoBone`/`S1N` model-object prefab overrides still miss due to
+  FBX node-hierarchy differences beyond nested renderer paths and
+  `internalIDToNameTable`.
 - .NET 11 runtime (`2026.11.30`, ResoniteModLoader 5.0.4 + Harmony 3.0.0):
   both non-async `UniversalImporter.Import` overloads are hooked; engine API
   behavior on 2026.11.30 is unverified (`LastVerifiedResoniteVersion` stays
@@ -39,10 +49,10 @@ metadata in `AGENTS.md`, `docs-site/README.md`, and this file.
   unrebound; needs engine-side rebinding and a reproducing package.
 - Runtime wing/tail playback is unimplemented and stays a visible limitation.
 
-## Latest automated validation (2026-12-01, `chore/repo-lean-cleanup`)
+## Latest automated validation (2026-12-01, `fix/real-avatar-runtime-bugs`)
 
 - Build (`--no-incremental`, Release): 0 errors, 79 warnings.
-- Test: 1491/1491 passed.
+- Test: 1495/1495 passed.
 - UI bundle audit: 3/3 PASS (station, pre-import, error-report, version 1.0.10).
 - Python tests: 28/28 passed.
 - Docs-site tests: 95/95 passed.

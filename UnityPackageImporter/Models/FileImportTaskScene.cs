@@ -212,7 +212,7 @@ public class FileImportTaskScene
         {
             UnityPackageImporter.Msg("scanning files for ids for mesh renderer "+mesh.Slot.Name);
             FrooxEngineRepresentation.GameObjectTypes.SkinnedMeshRenderer skinnedrenderer = new FrooxEngineRepresentation.GameObjectTypes.SkinnedMeshRenderer();
-            SourceObj identifier = this.FindSource(mesh.Slot.Name, UnityModelClassId.SkinnedMeshRenderer, "//RootNode/root/" + mesh.Slot.Name);
+            SourceObj identifier = this.FindSource(mesh.Slot.Name, UnityModelClassId.SkinnedMeshRenderer, "//RootNode/root" + FindSlotPath(mesh.Slot, sceneRootSlot));
             identifier.guid = this.assetID;
             skinnedrenderer.m_CorrespondingSourceObject = identifier;
             skinnedrenderer.createdMeshRenderer = mesh;
@@ -266,7 +266,7 @@ public class FileImportTaskScene
         {
             UnityPackageImporter.Msg("giving a skinned mesh renderer materials for file: " + file);
             FrooxEngineRepresentation.GameObjectTypes.SkinnedMeshRenderer skinnedrenderer = new FrooxEngineRepresentation.GameObjectTypes.SkinnedMeshRenderer();
-            SourceObj identifier = copy.FindSource(mesh.Slot.Name, UnityModelClassId.SkinnedMeshRenderer, "//RootNode/root/" + mesh.Slot.Name);
+            SourceObj identifier = copy.FindSource(mesh.Slot.Name, UnityModelClassId.SkinnedMeshRenderer, "//RootNode/root" + FindSlotPath(mesh.Slot, Sceneroot));
             skinnedrenderer.m_CorrespondingSourceObject = identifier;
             identifier.guid = copy.assetID;
             UnityPackageImporter.Msg("path for mesh \""+ mesh.Slot.Name + "\"" + identifier.ToString());
@@ -592,13 +592,13 @@ public class FileImportTaskScene
     internal IEnumerable<(long FileId, int ClassId)> StaticRendererIdentities() =>
         FinishedFileSlot.GetComponentsInChildren<FrooxEngine.MeshRenderer>()
             .Where(renderer => MeshReferenceLookup.IsExactStaticRenderer(renderer.GetType(), typeof(FrooxEngine.MeshRenderer))).Select(renderer =>
-            (FindSource(renderer.Slot.Name, UnityModelClassId.MeshRenderer, "//RootNode/root/" + renderer.Slot.Name).fileID, 23));
+            (FindSource(renderer.Slot.Name, UnityModelClassId.MeshRenderer, "//RootNode/root" + FindSlotPath(renderer.Slot, ModelSceneRoot)).fileID, 23));
 
     internal FrooxEngine.MeshRenderer ResolveStaticRendererTemplate(long rendererFileId) =>
         MeshReferenceLookup.ResolveUnique(rendererFileId,
             FinishedFileSlot.GetComponentsInChildren<FrooxEngine.MeshRenderer>()
                 .Where(renderer => MeshReferenceLookup.IsExactStaticRenderer(renderer.GetType(), typeof(FrooxEngine.MeshRenderer))).Select(renderer =>
-                (FindSource(renderer.Slot.Name, UnityModelClassId.MeshRenderer, "//RootNode/root/" + renderer.Slot.Name).fileID, renderer)));
+                (FindSource(renderer.Slot.Name, UnityModelClassId.MeshRenderer, "//RootNode/root" + FindSlotPath(renderer.Slot, ModelSceneRoot)).fileID, renderer)));
 
     internal FrooxEngine.MeshRenderer ResolveStaticMeshTemplate(long meshFileId)
     {
@@ -610,31 +610,14 @@ public class FileImportTaskScene
 
     private SourceObj FindSource(string thisname, UnityModelClassId classId, string rawpath)
     {
-        string type = classId.ToString();
-        SourceObj sourceObj = new SourceObj();
-        string endingtype = "";
-        if (!type.Equals("GameObject", StringComparison.Ordinal) && !type.Equals("Mesh", StringComparison.Ordinal))
-        {
-            endingtype = "/"+type;
-        }
-        string path = "Type:" + type + "->" + rawpath + endingtype + "0";
-        long calculated_gameobj_id = (long)XXHash.Hash64(Encoding.UTF8.GetBytes(path));
-        sourceObj.fileID = calculated_gameobj_id;
-        sourceObj.guid = this.assetID;
-        sourceObj.type = 0;
-
-        string numident = ((int)classId).ToString();
-        foreach (KeyValuePair<long, string> item in this.metafile.fileIDToRecycleName)
-        {
-            string nummatch = item.Key.ToString();
-
-
-            if (thisname == item.Value && nummatch.Length > 5 && nummatch.Remove(nummatch.Length - 5).Equals(numident, StringComparison.Ordinal))
-            {
-                sourceObj.fileID = item.Key;
-            }
-        }
-        return sourceObj;
+        long resolvedId = UnityModelFileIdHelper.ResolveFileId(
+            thisname,
+            classId,
+            rawpath,
+            this.metafile?.internalIDToNameTable,
+            this.metafile?.fileIDToRecycleName,
+            path => (long)XXHash.Hash64(Encoding.UTF8.GetBytes(path)));
+        return new SourceObj(resolvedId, this.assetID, 0);
     }
     public static string FindSlotPath(Slot child, Slot StopAt)
     {

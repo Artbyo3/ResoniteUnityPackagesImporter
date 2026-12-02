@@ -237,5 +237,50 @@ internal static class AvatarConstraintTests
             var plan = AvatarConstraintPlanner.Compile(outsideScene, 1);
             check(plan.Constraints.Count == 0, "Constraints outside avatar hierarchy must be ignored");
         });
+
+        test("Constraints with stripped FBX source or target inside avatar prefab instances compile while sibling sources are rejected", () =>
+        {
+            string strippedScene =
+                "--- !u!1 &1\nGameObject:\n  m_Name: Avatar\n  m_Component:\n  - component: {fileID: 101}\n" +
+                "--- !u!4 &101\nTransform:\n  m_GameObject: {fileID: 1}\n  m_Father: {fileID: 0}\n" +
+                "--- !u!1001 &900\nPrefabInstance:\n  m_Modification:\n    m_TransformParent: {fileID: 101}\n" +
+                "--- !u!1 &10\nGameObject:\n  m_PrefabInstance: {fileID: 900}\n  stripped: 1\n" +
+                "--- !u!4 &20\nTransform:\n  m_PrefabInstance: {fileID: 900}\n  stripped: 1\n" +
+                "--- !u!1001 &950\nPrefabInstance:\n  m_Modification:\n    m_TransformParent: {fileID: 20}\n" +
+                "--- !u!1 &30\nGameObject:\n  m_PrefabInstance: {fileID: 950}\n  stripped: 1\n" +
+                "--- !u!4 &40\nTransform:\n  m_PrefabInstance: {fileID: 950}\n  stripped: 1\n" +
+                "--- !u!1001 &999\nPrefabInstance:\n  m_Modification:\n    m_TransformParent: {fileID: 0}\n" +
+                "--- !u!1 &50\nGameObject:\n  m_PrefabInstance: {fileID: 999}\n  stripped: 1\n" +
+                "--- !u!4 &60\nTransform:\n  m_PrefabInstance: {fileID: 999}\n  stripped: 1\n" +
+                VrcConstraint(compId: 601, goId: 30, className: "VRCParentConstraint", srcTransId: 20) +
+                VrcConstraint(compId: 602, goId: 30, className: "VRCParentConstraint", srcTransId: 60);
+
+            var plan = AvatarConstraintPlanner.Compile(strippedScene, 1);
+            check(plan.CanBuild, Describe(plan));
+            check(plan.Constraints.Count == 1 && plan.Constraints[0].ComponentId == 601,
+                $"Expected nested stripped constraint 601 to compile, got {plan.Constraints.Count}.");
+            check(plan.Diagnostics.Any(d => d.Code == "CONSTRAINT_EXTERNAL_SOURCE" && d.SourceId == 602),
+                "Sibling prefab instance source 60 must still be reported as CONSTRAINT_EXTERNAL_SOURCE.");
+
+            var authoredHierarchy = new AuthoredAppearanceHierarchy(
+                new[]
+                {
+                    new AuthoredAppearanceObject(1, 0, "Avatar", true),
+                    new AuthoredAppearanceObject(70, 1, "AuthoredTarget", true),
+                    new AuthoredAppearanceObject(71, 1, "AuthoredSource", true)
+                },
+                new[]
+                {
+                    new KeyValuePair<long, long>(80, 70),
+                    new KeyValuePair<long, long>(81, 71)
+                });
+            string authoredOnlyScene =
+                "--- !u!1 &1\nGameObject:\n  m_Name: Avatar\n" +
+                "--- !u!4 &2\nTransform:\n  m_GameObject: {fileID: 1}\n  m_Father: {fileID: 0}\n" +
+                VrcConstraint(compId: 603, goId: 70, className: "VRCPositionConstraint", srcTransId: 81);
+            var authoredPlan = AvatarConstraintPlanner.Compile(authoredOnlyScene, 1, default, authoredHierarchy);
+            check(authoredPlan.CanBuild && authoredPlan.Constraints.Count == 1 && authoredPlan.Constraints[0].TargetTransformId == 80,
+                "Expected constraint resolved via AuthoredAppearanceHierarchy to compile.");
+        });
     }
 }

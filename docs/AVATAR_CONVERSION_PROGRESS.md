@@ -4,6 +4,35 @@ Local work on 2026-10-24, based on master a93144b. This ledger is not a release
 announcement or a claim of complete avatar compatibility. No changes in this
 ledger have been confirmed by a live Resonite import.
 
+## Real-avatar runtime bug fixes (`fix/real-avatar-runtime-bugs`, 2026-12-01)
+
+Implemented offline and compiled (not yet installed or live-verified in Resonite):
+
+- Model fileID resolution: `ModelMetaParser` and `MetaDataFile` now parse Unity
+  `internalIDToNameTable`; `FileImportTaskScene` now hashes full nested slot
+  paths (`//RootNode/root` + `FindSlotPath(...)`) for `SkinnedMeshRenderer` and
+  static `MeshRenderer` identities instead of flat `//RootNode/root/<name>`,
+  delegating resolution to `UnityModelFileIdHelper`. Remaining FBX node-hierarchy
+  differences in `GoBone`/`S1N` beyond nested renderer paths and
+  `internalIDToNameTable` remain open for live/FBX verification.
+- Stripped FBX transform resolution: `UnityTransformScope` resolves stripped
+  transforms across `PrefabInstance` (`m_Modification.m_TransformParent`) and
+  `AuthoredAppearanceHierarchy`, and `RuntimeSlotResolver` resolves stripped
+  transform slots at runtime using `Transform.parentHashedGameObj` and
+  `AuthoredAppearanceSnapshot` for `AvatarPhysBonePlanner`,
+  `AvatarConstraintPlanner`, `AvatarPhysBoneRuntime`, `AvatarConstraintRuntime`,
+  and `AvatarBehaviorRuntime`.
+- Constraint rest-offset preservation and `AvatarBehaviorRuntime` safety fixes:
+  `Position`/`Rotation`/`Parent` constraints and `BoneConstraint` now preserve
+  authored rest offsets via child proxy slots under the source bone and skip
+  already-driven fields; `Breathing` blendshape weights now scale from 0–100 to
+  0–1; `BoneConstraint` and `MoveTo` now map Unity `HumanBodyBones` through
+  `ModularAvatarAttachmentInstaller.MapUnityHumanoidBone` instead of casting to
+  `BodyNode`; and unwired runtime stubs (`Talking`, `VisemeBindings`,
+  `WorldConstraint`, `WorldFixedObject`, `Blinking`, `VisibleInFirstPerson`) now
+  emit warnings instead of attaching null-sourced drivers or reparenting parts
+  off the avatar.
+
 ## Log review of the `9BF7F9D4` live session (2026-12-01 18:13)
 
 Owner: PhysBone motion is much better (not yet judged final). The session imported

@@ -294,8 +294,9 @@ internal sealed class PreparedImportItem
 
                 try
                 {
+                    var authoredSnapshot = AuthoredAppearanceSnapshot.For(source);
                     await default(ToBackground);
-                    var physBonePlan = AvatarPhysBonePlanner.Compile(composedYaml, avatar.GameObjectFileId, token);
+                    var physBonePlan = AvatarPhysBonePlanner.Compile(composedYaml, avatar.GameObjectFileId, token, authoredSnapshot?.Hierarchy);
                     await default(ToWorld);
                     token.ThrowIfCancellationRequested();
                     foreach (var diagnostic in physBonePlan.Diagnostics)
@@ -306,7 +307,7 @@ internal sealed class PreparedImportItem
                     }
                     if (physBonePlan.CanBuild && (physBonePlan.Bones.Count > 0 || physBonePlan.Colliders.Count > 0))
                     {
-                        await AvatarPhysBoneRuntime.BuildAsync(physBonePlan, root, existingIUnityObjects, Project, token);
+                        await AvatarPhysBoneRuntime.BuildAsync(physBonePlan, root, existingIUnityObjects, Project, token, authoredSnapshot);
                         ConversionPlan.AddDiagnostic(AvatarOperationSeverity.Info,
                             $"Created {physBonePlan.Bones.Count} native DynamicBone chains and {physBonePlan.Colliders.Count} colliders from VRCPhysBones. Native Resonite physics behavior approximates PhysBone.",
                             avatar.GameObjectFileId.ToString(System.Globalization.CultureInfo.InvariantCulture), "PHYSBONE_BUILT");
@@ -324,8 +325,9 @@ internal sealed class PreparedImportItem
 
                 try
                 {
+                    var authoredSnapshot = AuthoredAppearanceSnapshot.For(source);
                     await default(ToBackground);
-                    var constraintPlan = AvatarConstraintPlanner.Compile(composedYaml, avatar.GameObjectFileId, token);
+                    var constraintPlan = AvatarConstraintPlanner.Compile(composedYaml, avatar.GameObjectFileId, token, authoredSnapshot?.Hierarchy);
                     await default(ToWorld);
                     token.ThrowIfCancellationRequested();
                     foreach (var diagnostic in constraintPlan.Diagnostics)
@@ -336,7 +338,7 @@ internal sealed class PreparedImportItem
                     }
                     if (constraintPlan.CanBuild && constraintPlan.Constraints.Count > 0)
                     {
-                        await AvatarConstraintRuntime.BuildAsync(constraintPlan, root, existingIUnityObjects, token);
+                        await AvatarConstraintRuntime.BuildAsync(constraintPlan, root, existingIUnityObjects, token, authoredSnapshot);
                         ConversionPlan.AddDiagnostic(AvatarOperationSeverity.Info,
                             $"Created {constraintPlan.Constraints.Count} native constraints via CopyGlobalTransform.",
                             avatar.GameObjectFileId.ToString(System.Globalization.CultureInfo.InvariantCulture), "CONSTRAINTS_BUILT");
@@ -354,6 +356,7 @@ internal sealed class PreparedImportItem
 
                 try
                 {
+                    var authoredSnapshot = AuthoredAppearanceSnapshot.For(source);
                     await default(ToBackground);
                     var behaviorPlan = AvatarBehaviorPlanner.Compile(composedYaml, avatar.GameObjectFileId, token: token);
                     await default(ToWorld);
@@ -371,7 +374,7 @@ internal sealed class PreparedImportItem
                         behaviorPlan.WorldConstraintBindings.Count > 0 || behaviorPlan.MoveToBindings.Count > 0 ||
                         behaviorPlan.WorldFixedBindings.Count > 0 || behaviorPlan.WorldScaleBindings.Count > 0))
                     {
-                        await AvatarBehaviorRuntime.BuildAsync(behaviorPlan, root, existingIUnityObjects, token);
+                        await AvatarBehaviorRuntime.BuildAsync(behaviorPlan, root, existingIUnityObjects, token, authoredSnapshot);
                         ConversionPlan.AddDiagnostic(AvatarOperationSeverity.Info,
                             $"Applied avatar behaviors (breathing: {behaviorPlan.BreathingBindings.Count}, blinking: {behaviorPlan.BlinkingBindings.Count}, talking: {behaviorPlan.TalkingBindings.Count}, visemes: {behaviorPlan.VisemeBindings.Count}, meshSettings: {behaviorPlan.MeshSettingsBindings.Count}, firstPerson: {behaviorPlan.VisibleInFirstPersonObjectIds.Count}).",
                             avatar.GameObjectFileId.ToString(System.Globalization.CultureInfo.InvariantCulture), "BEHAVIOR_BUILT");

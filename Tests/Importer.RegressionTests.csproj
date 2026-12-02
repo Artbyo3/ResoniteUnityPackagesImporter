@@ -128,6 +128,9 @@
     <Compile Include="../UnityPackageImporter/Models/UnityPackageAssetIndex.cs" Link="UnityPackageAssetIndex.cs" />
     <Compile Include="../UnityPackageImporter/Models/UnityYamlDocumentParser.cs" Link="UnityYamlDocumentParser.cs" />
     <Compile Include="../UnityPackageImporter/Models/UnityFileIdConverter.cs" Link="UnityFileIdConverter.cs" />
+    <Compile Include="../UnityPackageImporter/Models/UnityModelClassId.cs" Link="UnityModelClassId.cs" />
+    <Compile Include="../UnityPackageImporter/Models/UnityModelFileIdHelper.cs" Link="UnityModelFileIdHelper.cs" />
+    <Compile Include="../UnityPackageImporter/Models/UnityTransformScope.cs" Link="UnityTransformScope.cs" />
     <Compile Include="../UnityPackageImporter/Models/ModelMetaParser.cs" Link="ModelMetaParser.cs" />
     <Compile Include="../UnityPackageImporter/Models/AuthoredHumanoidTargets.cs" Link="AuthoredHumanoidTargets.cs" />
     <Compile Include="../UnityPackageImporter/Models/ThumbnailTaskCache.cs" Link="ThumbnailTaskCache.cs" />

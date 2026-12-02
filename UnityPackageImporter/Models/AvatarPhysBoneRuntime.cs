@@ -14,12 +14,13 @@ namespace UnityPackageImporter.Models;
 
 public static class AvatarPhysBoneRuntime
 {
-    public static async Task BuildAsync(
+    internal static async Task BuildAsync(
         AvatarPhysBonePlan plan,
         Slot avatarRoot,
         IReadOnlyDictionary<ulong, IUnityObject> unityObjects,
         UnityProjectImporter project,
-        CancellationToken token = default)
+        CancellationToken token = default,
+        AuthoredAppearanceSnapshot? authoredSnapshot = null)
     {
         ArgumentNullException.ThrowIfNull(plan);
         ArgumentNullException.ThrowIfNull(avatarRoot);
@@ -33,20 +34,8 @@ public static class AvatarPhysBoneRuntime
         token.ThrowIfCancellationRequested();
 
 
-        Slot? ResolveSlot(long fileId)
-        {
-            if (fileId == 0) return null;
-            if (unityObjects.TryGetValue(unchecked((ulong)fileId), out var obj))
-            {
-                if (obj is UnityGameObject go && go.frooxEngineSlot != null && !go.frooxEngineSlot.IsDestroyed)
-                    return go.frooxEngineSlot;
-                if (obj is FrooxEngineRepresentation.GameObjectTypes.Transform trans && trans.m_GameObjectID != 0 &&
-                    unityObjects.TryGetValue(trans.m_GameObjectID, out var goObj) && goObj is UnityGameObject go2 &&
-                    go2.frooxEngineSlot != null && !go2.frooxEngineSlot.IsDestroyed)
-                    return go2.frooxEngineSlot;
-            }
-            return null;
-        }
+        Slot? ResolveSlot(long fileId) =>
+            RuntimeSlotResolver.ResolveOwnedSlot(fileId, avatarRoot, unityObjects, authoredSnapshot);
 
 
         var createdColliders = new Dictionary<long, IDynamicBoneCollider>();

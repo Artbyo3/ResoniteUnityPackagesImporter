@@ -1510,6 +1510,7 @@ BoundedTaskSchedulerTests.Register(Test, Check);
 FailureIsolationAndOwnershipTests.Register(Test, Check);
 TemplateBindingContractTests.Register(Test);
 EngineCompatibilityTests.Register(Test, Check);
+ModelFileIdTests.Register(Test, Check);
 
 foreach (var test in tests)
 {
