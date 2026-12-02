@@ -52,8 +52,8 @@
       "notice": "Requires Resonite on Windows with ResoniteModLoader installed and enabled.",
       "actions": [
         {
-          "label": "Download v0.0.7",
-          "target": "https://github.com/Artbyo3/ResoniteUnityPackagesImporter/releases/download/v0.0.7/UnityPackageImporter-v0.0.7.zip"
+          "label": "Download v0.0.8",
+          "target": "https://github.com/Artbyo3/ResoniteUnityPackagesImporter/releases/download/v0.0.8/UnityPackageImporter-v0.0.8.zip"
         },
         {
           "label": "Get ResoniteModLoader",
