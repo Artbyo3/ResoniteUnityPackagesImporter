@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.0.8
+
+Requires Resonite 2026.11.30 or newer (.NET 11) and ResoniteModLoader 5.0.4 or newer (Harmony 3).
+
+- Expanded avatar rig, multi-avatar scene ownership, nested prefab composition, and initial-appearance reconstruction fidelity.
+- Added standalone hostless avatar-addon deferral (`REQUIRES_HOST_AVATAR`) and `SkinnedMeshRenderer.m_Bones` prefab override rebinding while filtering harmless Unity editor properties.
+- Preserved native model materials for embedded `.fbx` material references and added support for trailing editor extension YAML documents in `.mat` files.
+- Improved PhysBone physics conversion (virtual endpoints for terminal chains and Advanced `Stiffness` mapping) and paused runtime `DynamicBoneSphereCollider` attachment (`PHYSBONE_COLLIDERS_SKIPPED`) pending reliable collider conversion.
+- Added Phase 3 shader and material visual fidelity across lilToon, Poiyomi, and Unity Standard/URP:
+  - Baked lilToon HSVG, gradation, 2nd/3rd main overlays (`_Color2nd`/`_Color3rd`, angles, blend/alpha modes, decal bounds, masks), and `_AlphaMask` modes, plus Poiyomi color adjustment (with hue toggle and mask), Toon detail albedo, decals `0`–`3` (with shared/per-layer masks), and `_AlphaMask`/`_AlphaMod`.
+  - Blended dual tangent-space normal maps (lilToon `_Bump2ndMap` + mask; Poiyomi Toon `_DetailNormalMap`) via Reoriented Normal Mapping.
+  - Combined static multi-layer emission (lilToon 1st + 2nd; Poiyomi `0`–`3`) with per-channel HDR normalization.
+  - Mapped lilToon rim/backlight, metallic/smoothness/specular reflections (with separate map packing), flat unlit ramps (`_AsUnlit` / disabled shadow), averaged shadow/outline texture tints, Poiyomi `Flat` white ramps, masked/non-additive MatCap safety guards, and Standard/URP blend modes, `_BaseColor`, `_Cutoff`, `_Glossiness`, `_EMISSION` gating, and detail maps.
+
+Known issues: runtime PhysBone colliders are paused (`CollideWithOwnBody` disabled). Animated UV coordinates, animated emission/blinking, dissolve, AudioLink, masked or 2nd MatCap layers, and complex Animator controllers remain partial or unsupported. Avatar conversion is experimental.
+
 ## 0.0.7
 
 Requires Resonite 2026.11.30 or newer (.NET 11) and ResoniteModLoader 5.0.4 or newer (Harmony 3). Older ResoniteModLoader versions cannot load mods on the current Resonite.
