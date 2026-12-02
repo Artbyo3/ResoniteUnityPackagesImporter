@@ -25,6 +25,9 @@ public sealed record AvatarPhysBoneDefinition
     public IReadOnlyList<long> IgnoreTransformIds { get; init; } = Array.Empty<long>();
     public UnityPosition EndpointPosition { get; init; }
     public int MultiChildType { get; init; }
+    public int IntegrationType { get; init; }
+    public bool IsAnimated { get; init; }
+    public int ImmobileType { get; init; }
     public float Pull { get; init; } = 0.2f;
     public float Spring { get; init; } = 0.2f;
     public float Stiffness { get; init; } = 0.2f;

@@ -98,6 +98,23 @@ public static class AvatarPhysBonePlanner
                 Report("MALFORMED_NUMBER", $"PhysBone collider has unreadable numeric fields ({string.Join(", ", numbers.Malformed)}); the collider was not converted.", compFileId, InitialAppearanceSeverity.Error);
                 continue;
             }
+            if (shapeType is < 0 or > 2)
+            {
+                Report("COLLIDER_SHAPE_TYPE", $"PhysBone collider shapeType {shapeType} is not a known VRChat collider shape; the collider was not converted.", compFileId, InitialAppearanceSeverity.Error);
+                continue;
+            }
+            if (insideBounds)
+            {
+                Report("COLLIDER_INSIDE_BOUNDS_UNSUPPORTED", "PhysBone insideBounds collider has no inward Resonite DynamicBone equivalent and is skipped to prevent inverted repulsion.", compFileId, InitialAppearanceSeverity.Info);
+            }
+            else if (shapeType == 2)
+            {
+                Report("COLLIDER_PLANE_UNSUPPORTED", "PhysBone plane collider has no Resonite DynamicBone equivalent and is skipped.", compFileId, InitialAppearanceSeverity.Info);
+            }
+            else if (shapeType == 1 && height > radius * 2f)
+            {
+                Report("COLLIDER_CAPSULE_APPROXIMATED", "PhysBone capsule collider is approximated along its local Y axis using DynamicBoneSphereColliders.", compFileId, InitialAppearanceSeverity.Info);
+            }
 
             var colDef = new AvatarPhysBoneColliderDefinition
             {
@@ -174,6 +191,9 @@ public static class AvatarPhysBonePlanner
             var numbers = new SourceNumberReader();
             var endpoint = numbers.Vector3(body, "endpointPosition");
             int multiChildType = numbers.Int(body, 0, "multiChildType");
+            int integrationType = numbers.Int(body, 0, "integrationType");
+            bool isAnimated = numbers.Int(body, 0, "isAnimated") != 0;
+            int immobileType = numbers.Int(body, 0, "immobileType");
             float pull = Math.Clamp(numbers.Float(body, 0.2f, "pull"), 0f, 1f);
             float spring = Math.Clamp(numbers.Float(body, 0.2f, "spring"), 0f, 1f);
             float stiffness = Math.Clamp(numbers.Float(body, 0.2f, "stiffness"), 0f, 1f);
@@ -192,6 +212,11 @@ public static class AvatarPhysBonePlanner
                 Report("MALFORMED_NUMBER", $"PhysBone has unreadable numeric fields ({string.Join(", ", numbers.Malformed)}); the chain was not converted.", compFileId, InitialAppearanceSeverity.Error);
                 continue;
             }
+            if (integrationType is < 0 or > 1)
+            {
+                Report("INTEGRATION_TYPE", $"PhysBone integrationType {integrationType} is not a known VRChat integration mode; the chain was not converted.", compFileId, InitialAppearanceSeverity.Error);
+                continue;
+            }
             if (limitType is < 0 or > 3)
             {
                 Report("LIMIT_TYPE", $"PhysBone limitType {limitType} is not a known VRChat limit; the chain was not converted.", compFileId, InitialAppearanceSeverity.Error);
@@ -204,6 +229,14 @@ public static class AvatarPhysBonePlanner
                 .ToArray();
             if (curves.Length > 0)
                 Report("CURVES_IGNORED", "PhysBone per-bone curves (" + string.Join(", ", curves) + ") have no Resonite equivalent; the chain uses the base values.", compFileId, InitialAppearanceSeverity.Info);
+            var approximated = new List<string>();
+            if (maxStretch > 0.0001f) approximated.Add("maxStretch");
+            if (isAnimated) approximated.Add("isAnimated");
+            if (immobileType != 0) approximated.Add("immobileType");
+            if (multiChildType != 0) approximated.Add("multiChildType");
+            if (!allowPosing) approximated.Add("allowPosing=false");
+            if (approximated.Count > 0)
+                Report("PARAMETERS_APPROXIMATED", "PhysBone settings (" + string.Join(", ", approximated) + ") have no direct Resonite DynamicBone equivalent and are ignored.", compFileId, InitialAppearanceSeverity.Info);
 
             var referencedColliders = Sequence(body, "colliders")
                 .Select(ReferenceNode)
@@ -218,6 +251,9 @@ public static class AvatarPhysBonePlanner
                 IgnoreTransformIds = ignores.AsReadOnly(),
                 EndpointPosition = endpoint,
                 MultiChildType = multiChildType,
+                IntegrationType = integrationType,
+                IsAnimated = isAnimated,
+                ImmobileType = immobileType,
                 Pull = pull,
                 Spring = spring,
                 Stiffness = stiffness,

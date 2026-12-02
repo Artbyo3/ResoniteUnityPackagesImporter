@@ -30,7 +30,8 @@ public enum AvatarOperationExecutionState
     Failed,
     Cancelled,
     AwaitingInstallation,
-    DeferredNestedPrefab
+    DeferredNestedPrefab,
+    RequiresHostAvatar
 }
 
 public sealed class AvatarOperationDiagnostic
@@ -304,6 +305,30 @@ public static class AvatarPlanExecution
             if (operation.Source.Framework == "ModularAvatar" &&
                 operation is ArmatureMergeOperation or BoneAttachmentOperation)
                 operation.ExecutionState = AvatarOperationExecutionState.AwaitingInstallation;
+    }
+
+    internal static bool IsStandaloneAvatarAddon(AvatarPackageManifest? manifest, AvatarBuildPlan? plan, bool hasHumanoidModel)
+    {
+        if (manifest == null || manifest.IsAvatarPrefab || manifest.IsModularAvatarAttachment ||
+            manifest.Animators.Count > 0 || hasHumanoidModel || plan == null || plan.Operations.Count == 0)
+            return false;
+        return plan.Operations.All(operation =>
+            operation is BoneAttachmentOperation or ArmatureMergeOperation &&
+            operation.GetTargetCandidates().Any() &&
+            operation.GetTargetCandidates().All(candidate => candidate.ObjectId is null or 0));
+    }
+
+    internal static void DeferStandaloneAddon(AvatarBuildPlan plan)
+    {
+        if (plan.Operations.Any(op => op.ExecutionState != AvatarOperationExecutionState.Pending))
+            throw new InvalidOperationException("Only a new conversion plan can be deferred for a host avatar.");
+        foreach (var operation in plan.Operations)
+        {
+            operation.ExecutionState = AvatarOperationExecutionState.RequiresHostAvatar;
+            operation.AddDiagnostic(AvatarOperationSeverity.Info,
+                "Addon prefab targets a host avatar bone and was imported standalone without attaching.",
+                "REQUIRES_HOST_AVATAR");
+        }
     }
 
     public static async Task ExecuteAsync(

@@ -4,6 +4,7 @@ internal class OverrideFixture
 {
     public TestBounds m_AABB;
     public List<TestReference> m_Materials = new();
+    public List<Dictionary<string, ulong>> m_Bones;
     public List<float> m_BlendShapeWeights;
     public TestVector position;
     public string Name { get; set; } = "before";

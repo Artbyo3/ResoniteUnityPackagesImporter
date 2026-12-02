@@ -42,6 +42,30 @@ internal static class SkinBoneMapping
                 throw new InvalidDataException($"Skin bone {i} is missing, destroyed, or outside its imported hierarchy.");
     }
 
+    internal static List<(string Name, T Bone)> MergeOverrideCandidates<T>(
+        IEnumerable<(string Name, T Bone)> existing,
+        IEnumerable<(string Name, T Bone)> overrides) where T : class
+    {
+        var overrideList = (overrides ?? Array.Empty<(string Name, T Bone)>())
+            .Where(item => item.Bone != null)
+            .ToList();
+        var overrideNames = overrideList
+            .Select(item => item.Name)
+            .Where(name => !string.IsNullOrWhiteSpace(name))
+            .ToHashSet(StringComparer.Ordinal);
+        var merged = new List<(string Name, T Bone)>();
+        if (existing != null)
+        {
+            foreach (var item in existing)
+            {
+                if (item.Bone != null && !overrideNames.Contains(item.Name))
+                    merged.Add(item);
+            }
+        }
+        merged.AddRange(overrideList);
+        return merged;
+    }
+
 
 
 

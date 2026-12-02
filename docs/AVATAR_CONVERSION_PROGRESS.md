@@ -4,6 +4,43 @@ Local work on 2026-10-24, based on master a93144b. This ledger is not a release
 announcement or a claim of complete avatar compatibility. No changes in this
 ledger have been confirmed by a live Resonite import.
 
+## Standalone addon deferral, `m_Bones` overrides, and PhysBone fidelity (`fix/live-test-addons-mbones-physbones`, 2026-12-02)
+
+Based on the `8B130B63` live test log (Resonite `2026.11.30.1384`, 5 imported
+packages, 0 mod `[ERROR]` lines) and owner feedback on inconsistent PhysBone
+conversions, implemented offline and verified against 1,529 C# regression
+tests (not yet installed or live-verified in Resonite):
+
+- Standalone host-avatar addon deferral (`AvatarConversionOperations`,
+  `ImportResult`, `UnityPrefabImportTask`): helper/locomotion addon prefabs
+  bundled alongside avatars (no descriptor, no `Animator`, no humanoid model,
+  and all operations targeting external humanoid/unmapped bones) are now
+  classified with `AvatarOperationExecutionState.RequiresHostAvatar` (`Info`
+  diagnostic `REQUIRES_HOST_AVATAR`) instead of executing standalone and
+  failing `TARGET_NOT_FOUND`, keeping keep-in-world `StructureReady` and ending
+  false Error Report popups.
+- `SkinnedMeshRenderer.m_Bones` overrides and Unity editor metadata filtering
+  (`UnityPropertyPath`, `MModificationsParser`, `SkinBoneMapping`,
+  `SkinnedMeshRenderer`): filtered harmless Unity editor/renderer overrides
+  (`m_ConstrainProportionsScale`, `m_ProbeAnchor`, `m_ReceiveShadows`,
+  `m_CastShadows`, `m_DirtyAABB`, etc.) before `TrySet`, added `SourceObj` ->
+  `Dictionary<string, ulong>` reference conversion for `m_Bones.Array.data[N]`,
+  and merged/rebound overridden bones on inline prefab renderers via
+  `SkinBoneMapping.MergeOverrideCandidates`.
+- PhysBone fidelity, safety, and driver conflict guards (`AvatarPhysBoneModel`,
+  `AvatarPhysBonePlanner`, `PhysBoneTuning`, `AvatarPhysBoneRuntime`,
+  `AvatarConstraintRuntime`): skipped `InsideBounds` and plane colliders to
+  prevent inverted repulsion, approximated tall capsules with symmetric Y-axis
+  `DynamicBoneSphereCollider` segments under normalized local collider
+  rotations, synthesized `PhysBoneEndpoint` children for terminal bones with
+  non-zero `endpointPosition` (fixing single-bone zero-length gravity skips),
+  applied authored `Stiffness` on `IntegrationType == 1` (Advanced) chains while
+  preserving `IntegrationType == 0` (Simplified) defaults, emitted per-import
+  `Info` diagnostics for skipped colliders and dropped parameters
+  (`PHYSBONE_PARAMETERS_APPROXIMATED`, `PHYSBONE_COLLIDER_*`), rejected unknown
+  integration/shape types, and prevented overlapping chains and
+  `LookAt`/`Aim`/`Scale` constraints from overwriting driven or claimed fields.
+
 ## Deferred missing-prefab alias handoff for initial appearance (`fix/real-avatar-runtime-bugs`, 2026-12-02)
 
 Implemented offline and verified against 1,523 C# regression tests (not yet

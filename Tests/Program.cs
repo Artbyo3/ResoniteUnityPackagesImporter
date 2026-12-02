@@ -387,6 +387,32 @@ Test("Unknown prefab properties are reported without throwing", () =>
           !string.IsNullOrEmpty(error), "Missing property was not reported.");
 });
 
+Test("Prefab bone array overrides convert object references to dictionary entries", () =>
+{
+    var target = new OverrideFixture();
+    var boneRef = new TestReference { guid = "bone-guid" };
+    Check(UnityPropertyPath.TrySet(target, "m_Bones.Array.data[2]", "", boneRef, out var error,
+        (reference, type) => reference is TestReference r && type == typeof(Dictionary<string, ulong>)
+            ? new Dictionary<string, ulong> { ["fileID"] = 123456UL }
+            : null), error);
+    Check(target.m_Bones != null && target.m_Bones.Count == 3 &&
+        target.m_Bones[0] == null && target.m_Bones[2]["fileID"] == 123456UL,
+        "Bone array override was not converted or grew incorrectly.");
+});
+
+Test("UnityPropertyPath filters harmless Unity editor/renderer properties only", () =>
+{
+    Check(UnityPropertyPath.IsIgnoredUnityEditorProperty("m_ConstrainProportionsScale"), "m_ConstrainProportionsScale must be ignored.");
+    Check(UnityPropertyPath.IsIgnoredUnityEditorProperty("m_ProbeAnchor"), "m_ProbeAnchor must be ignored.");
+    Check(UnityPropertyPath.IsIgnoredUnityEditorProperty("m_ReceiveShadows"), "m_ReceiveShadows must be ignored.");
+    Check(UnityPropertyPath.IsIgnoredUnityEditorProperty("m_CastShadows"), "m_CastShadows must be ignored.");
+    Check(UnityPropertyPath.IsIgnoredUnityEditorProperty("m_DirtyAABB"), "m_DirtyAABB must be ignored.");
+    Check(UnityPropertyPath.IsIgnoredUnityEditorProperty("m_StaticBatchInfo.firstSubMesh"), "Dotted editor metadata root must be ignored.");
+    Check(!UnityPropertyPath.IsIgnoredUnityEditorProperty("m_Bones.Array.data[0]"), "m_Bones override must not be ignored.");
+    Check(!UnityPropertyPath.IsIgnoredUnityEditorProperty("m_LocalPosition.x"), "Transform property must not be ignored.");
+    Check(!UnityPropertyPath.IsIgnoredUnityEditorProperty("unknown.x"), "Unknown property must not be ignored.");
+});
+
 Test("PrefabVariantResolver resolves target keys across lineage", () =>
 {
     var fbxGuid = "fbx-guid";

@@ -147,6 +147,27 @@ internal static class NativeSkinBindingTests
                 () => throw new Exception("A boneless mesh needs no bone search."));
             Check(mapping.Count == 0, "Invented bones for a blendshape-only renderer.");
         });
+
+        test("SkinBoneMapping.MergeOverrideCandidates replaces overridden bones while preserving remaining bones", () =>
+        {
+            var oldHips = new object();
+            var oldSpine = new object();
+            var newSpine = new object();
+            var newHead = new object();
+            var existing = new[] { ("Hips", oldHips), ("Spine", oldSpine) };
+            var partialOverrides = new[] { ("Spine", newSpine) };
+
+            var mergedPartial = SkinBoneMapping.MergeOverrideCandidates(existing, partialOverrides);
+            var resolvedPartial = SkinBoneMapping.Resolve(new[] { "Hips", "Spine" }, mergedPartial, allowUnitySuffix: false);
+            Check(ReferenceEquals(resolvedPartial[0], oldHips) && ReferenceEquals(resolvedPartial[1], newSpine),
+                "Partial m_Bones override must replace overridden bone while preserving unaffected bones.");
+
+            var fullOverrides = new[] { ("Hips", oldHips), ("Spine", newSpine), ("Head", newHead) };
+            var mergedFull = SkinBoneMapping.MergeOverrideCandidates(existing, fullOverrides);
+            var resolvedFull = SkinBoneMapping.Resolve(new[] { "Hips", "Spine", "Head" }, mergedFull, allowUnitySuffix: false);
+            Check(ReferenceEquals(resolvedFull[0], oldHips) && ReferenceEquals(resolvedFull[1], newSpine) && ReferenceEquals(resolvedFull[2], newHead),
+                "Full m_Bones override must resolve all overridden bones.");
+        });
     }
 
     private static object[] ResolveMissing(int vertexCount, IEnumerable<(int BoneIndex, float Weight)> influences) =>
