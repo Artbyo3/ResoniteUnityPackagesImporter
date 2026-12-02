@@ -70,6 +70,7 @@ public sealed class InitialAppearanceContext
     public long AvatarRootId { get; init; }
     public AuthoredAppearanceHierarchy? AuthoredHierarchy { get; init; }
     public IReadOnlyDictionary<long, InitialAppearanceRenderer> Renderers { get; init; } = new Dictionary<long, InitialAppearanceRenderer>();
+    public IReadOnlySet<long> DeferredMissingAliases { get; init; } = new HashSet<long>();
     public bool ExternalAnimationAndParameterContextVerifiedAbsent { get; init; }
     public bool AllowMixedFrameworks { get; init; }
 }

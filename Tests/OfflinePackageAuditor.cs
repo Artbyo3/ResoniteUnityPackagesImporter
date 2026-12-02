@@ -118,9 +118,9 @@ internal static class OfflinePackageAuditor
 
                 string rawYaml = File.ReadAllText(item.Path);
                 string composedYaml = rawYaml;
+                var composeDiagnostics = new PrefabCompositionDiagnostics();
                 try
                 {
-                    var composeDiagnostics = new PrefabCompositionDiagnostics();
                     composedYaml = UnityPrefabComposer.Compose(rawYaml, index.Prefabs, diagnostics: composeDiagnostics);
                     if (composeDiagnostics.SkippedOrphanedOverrides.Count > 0)
                         RecordIssue("Compose", "COMPOSE_ORPHANED_OVERRIDE", "Skipped orphaned same-GUID prefab override target.");
@@ -166,6 +166,7 @@ internal static class OfflinePackageAuditor
                     var context = new InitialAppearanceContext
                     {
                         AvatarRootId = avatar.GameObjectFileId,
+                        DeferredMissingAliases = composeDiagnostics.DeferredMissingAliases,
                         AllowMixedFrameworks = true
                     };
 

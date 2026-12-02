@@ -4,6 +4,24 @@ Local work on 2026-10-24, based on master a93144b. This ledger is not a release
 announcement or a claim of complete avatar compatibility. No changes in this
 ledger have been confirmed by a live Resonite import.
 
+## Deferred missing-prefab alias handoff for initial appearance (`fix/real-avatar-runtime-bugs`, 2026-12-02)
+
+Implemented offline and verified against 1,523 C# regression tests (not yet
+installed or live-verified in Resonite):
+
+- Initial-appearance alias deferral (`ModularAvatarInitialAppearance`,
+  `VrcFuryInitialAppearance`, `AvatarWardrobeComposer`,
+  `InitialAppearanceReplay`, `UnityPrefabImportTask`, `UnitySceneImportTask`,
+  `UnityStructureComposition`, `VrcFuryInitialAppearanceAdapter`,
+  `PreparedImportItem`, `OfflinePackageAuditor`): added `DeferredMissingAliases`
+  to `InitialAppearanceContext` (and backward-compatible serialization to
+  `InitialAppearanceReplay`), populated it from
+  `PrefabCompositionDiagnostics.DeferredMissingAliases`, and skipped proven
+  unreferenced stripped Transform aliases without `m_GameObject` in
+  `VrcFuryInitialAppearance.ReadHierarchy`, preserving
+  `VRCFURY_INITIAL_SOURCE_GRAPH_INCOMPLETE` for every non-deferred unresolved
+  alias.
+
 ## Universal scene-ownership and FBX skeleton path fixes (`fix/real-avatar-runtime-bugs`, 2026-12-02)
 
 Implemented offline and verified against 1,521 C# regression tests (not yet

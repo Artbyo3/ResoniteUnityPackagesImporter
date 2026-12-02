@@ -96,14 +96,22 @@ Branch `fix/real-avatar-runtime-bugs` (branched from `master` at `9190383`):
     paths when loading model `.meta` humanoids into `HumanoidRigSetup` and
     ignored duplicate unrelated non-humanoid accessory nodes while keeping strict
     uniqueness checks on humanoid bones and their ancestor chains.
+- Propagated `DeferredMissingAliases` into `InitialAppearanceContext`
+  (`ModularAvatarInitialAppearance`, `VrcFuryInitialAppearance`,
+  `AvatarWardrobeComposer`, `InitialAppearanceReplay`,
+  `UnityPrefabImportTask`, `UnitySceneImportTask`, `UnityStructureComposition`,
+  `VrcFuryInitialAppearanceAdapter`, `PreparedImportItem`, and
+  `OfflinePackageAuditor`) so already-deferred unreferenced missing-prefab
+  Transform aliases do not trigger false
+  `VRCFURY_INITIAL_SOURCE_GRAPH_INCOMPLETE` blockers (validated offline, ready
+  to install for live test).
 
 ## Next actionable dependency
 
-- Owner live test of installed checkpoint `1A33D544` (from
-  `fix/real-avatar-runtime-bugs`, installed 2026-12-02 with Resonite closed;
-  ready for live test, not yet live-verified): verify multi-avatar scene
-  ownership resolution, full FBX skeleton path disambiguation on duplicated
-  bone hierarchies, and **Create Avatar** / runtime behavior in Resonite.
+- Ready to install (`scripts/Install-Mod.ps1` with Resonite closed) to
+  supersede installed checkpoint `1A33D544` on `fix/real-avatar-runtime-bugs`
+  and verify deferred missing-prefab alias handoff in initial appearance and
+  **Create Avatar** / runtime behavior in Resonite.
 - .NET 11 runtime (`2026.11.30`, ResoniteModLoader 5.0.4 + Harmony 3.0.0):
   both non-async `UniversalImporter.Import` overloads are hooked; engine API
   behavior on 2026.11.30 is unverified (`LastVerifiedResoniteVersion` stays
@@ -115,7 +123,7 @@ Branch `fix/real-avatar-runtime-bugs` (branched from `master` at `9190383`):
 ## Latest automated validation (2026-12-02, `fix/real-avatar-runtime-bugs`)
 
 - Build (`--no-incremental`, Release): 0 errors, 79 warnings.
-- Test: 1521/1521 passed.
+- Test: 1523/1523 passed.
 - UI bundle audit: 3/3 PASS (station, pre-import, error-report, version 1.0.10).
 - Python tests: 28/28 passed.
 - Docs-site tests: 95/95 passed.

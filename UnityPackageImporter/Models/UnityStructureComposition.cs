@@ -16,6 +16,13 @@ internal static class UnityStructureComposition
         _ => null
     };
 
+    internal static IReadOnlySet<long> DeferredMissingAliasesFor(IUnityStructureImporter source) => source switch
+    {
+        UnityPrefabImportTask prefab => prefab.DeferredMissingAliasIds,
+        UnitySceneImportTask scene => scene.DeferredMissingAliasIds,
+        _ => new HashSet<long>()
+    };
+
     internal static string Read(string path, UnityProjectImporter project, PrefabCompositionDiagnostics diagnostics)
     {
         var models = project.SharedImportedFBXScenes.ToDictionary(pair => pair.Key,

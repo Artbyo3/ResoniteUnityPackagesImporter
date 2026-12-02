@@ -156,13 +156,25 @@ internal static class InitialAppearanceReplayTests
             }
             finally { if (Directory.Exists(directory)) Directory.Delete(directory, true); }
         });
+        test("Appearance replay round trips DeferredMissingAliases", () =>
+        {
+            var replay = Create(deferredMissingAliases: new long[] { 5001 });
+            var json = replay.Serialize();
+            var restored = InitialAppearanceReplay.Deserialize(json);
+            var evaluated = restored.Evaluate();
+            check(evaluated.CanApply && restored.MatchesRecorded(evaluated) &&
+                restored.DeferredMissingAliases != null && restored.DeferredMissingAliases.SequenceEqual(new long[] { 5001 }),
+                "DeferredMissingAliases did not round-trip accurately through appearance replay.");
+        });
     }
 
-    private static InitialAppearanceReplay Create(string? clip = ClipYaml)
+    private static InitialAppearanceReplay Create(string? clip = ClipYaml, long[]? deferredMissingAliases = null)
     {
+        string extraAlias = deferredMissingAliases == null ? "" :
+            "--- !u!4 &5001 stripped\nTransform:\n  m_CorrespondingSourceObject: {fileID: 4000, guid: missingmissingmissingmissing0000}\n  m_PrefabInstance: {fileID: 9999}\n";
         string yaml = "--- !u!1 &1 stripped\nGameObject: {}\n--- !u!4 &101 stripped\nTransform: {}\n" +
             "--- !u!1 &2\nGameObject: {m_Name: Host, m_IsActive: 1}\n--- !u!4 &102\nTransform: {m_GameObject: {fileID: 2}, m_Father: {fileID: 101}}\n" +
-            "--- !u!1 &3 stripped\nGameObject: {}\n--- !u!4 &103 stripped\nTransform: {}\n" +
+            "--- !u!1 &3 stripped\nGameObject: {}\n--- !u!4 &103 stripped\nTransform: {}\n" + extraAlias +
             "--- !u!137 &30\nSkinnedMeshRenderer: {m_GameObject: {fileID: 3}}\n" +
             "--- !u!114 &200\nMonoBehaviour:\n  m_GameObject: {fileID: 2}\n  m_Script: {fileID: 11500000, guid: " + VrcFuryInitialAppearance.ScriptGuid + "}\n  version: 3\n  content: {rid: 1000}\n  references:\n    version: 2\n    RefIds:\n" +
             "    - rid: 1000\n      type: {class: ApplyDuringUpload, ns: VF.Model.Feature, asm: VRCFury}\n      data: {version: 0, action: {actions: [{rid: 1002}]}}\n" +
@@ -174,6 +186,7 @@ internal static class InitialAppearanceReplayTests
                 new AuthoredAppearanceObject(2, 1, "Host", true), new AuthoredAppearanceObject(3, 1, "Body", false) },
                 new Dictionary<long, long> { [101] = 1, [102] = 2, [103] = 3 }),
             Renderers = new Dictionary<long, InitialAppearanceRenderer> { [30] = new(3, new Dictionary<string, float> { ["Smile"] = 25 }, new[] { new InitialAppearanceMaterial(2100000, ClipGuid) }) },
+            DeferredMissingAliases = deferredMissingAliases == null ? new HashSet<long>() : new HashSet<long>(deferredMissingAliases),
             ExternalAnimationAndParameterContextVerifiedAbsent = false
         };
         var result = VrcFuryInitialAppearance.Evaluate(yaml, context, (_, identity) => clip == null ? null : UnityStaticAnimationClip.Parse(clip, identity));

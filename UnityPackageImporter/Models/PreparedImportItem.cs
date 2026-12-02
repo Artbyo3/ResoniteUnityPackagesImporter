@@ -174,6 +174,7 @@ internal sealed class PreparedImportItem
             AvatarRootId = avatar.GameObjectFileId,
             AuthoredHierarchy = AuthoredAppearanceSnapshot.For(source)?.Hierarchy,
             Renderers = authoredRenderers,
+            DeferredMissingAliases = UnityStructureComposition.DeferredMissingAliasesFor(source),
             AllowMixedFrameworks = true
         };
         await default(ToBackground);
@@ -275,6 +276,7 @@ internal sealed class PreparedImportItem
                     AvatarRootId = avatar.GameObjectFileId,
                     AuthoredHierarchy = AuthoredAppearanceSnapshot.For(source)?.Hierarchy,
                     Renderers = authoredRenderers,
+                    DeferredMissingAliases = UnityStructureComposition.DeferredMissingAliasesFor(source),
                     AllowMixedFrameworks = true
                 };
                 await default(ToBackground);
