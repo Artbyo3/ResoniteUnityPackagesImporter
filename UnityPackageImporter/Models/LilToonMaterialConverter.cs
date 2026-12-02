@@ -215,7 +215,7 @@ internal static class LilToonMaterialConverter
             toon.OutlineAlbedoTint.Value = data.Enabled("_OutlineLitApplyTex");
         }
 
-        if (!generic && data.Enabled("_UseShadow"))
+        if (!generic && data.Enabled("_UseShadow") && data.Number("_AsUnlit") < 0.99f)
         {
             var shadow1Tint = await AverageTextureTintAsync("_ShadowColorTex", "First shadow color texture");
             var shadow2Tint = await AverageTextureTintAsync("_Shadow2ndColorTex", "Second shadow color texture");
@@ -242,6 +242,18 @@ internal static class LilToonMaterialConverter
             owner.importer.Session?.Check();
             toon.ShadowRamp.Target = ramp;
             if (white != null) toon.ShadowRampMask.Target = white;
+        }
+        else if (!generic)
+        {
+            await default(ToBackground);
+            owner.importer.Session?.Check();
+            var whiteRamp = await owner.ImportLocalTextureFile(
+                LilToonRamp.GetWhiteFile(Path.Combine(Path.GetTempPath(), "ResoniteRamps")),
+                "Unlit lilToon flat ramp", clamp: true, mipmaps: false);
+            await default(ToWorld);
+            owner.importer.Session?.Check();
+            toon.ShadowRamp.Target = whiteRamp;
+            if (whiteRamp != null) toon.ShadowRampMask.Target = whiteRamp;
         }
 
         if (!generic)

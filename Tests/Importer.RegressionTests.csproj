@@ -55,6 +55,7 @@
     <Compile Include="../UnityPackageImporter/Materials/NormalMapBlendPlan.cs" Link="Materials/NormalMapBlendPlan.cs" />
     <Compile Include="../UnityPackageImporter/Materials/MultiEmissionPlan.cs" Link="Materials/MultiEmissionPlan.cs" />
     <Compile Include="../UnityPackageImporter/Materials/MetallicGlossPackPlan.cs" Link="Materials/MetallicGlossPackPlan.cs" />
+    <Compile Include="../UnityPackageImporter/Materials/StandardMaterialSettings.cs" Link="Materials/StandardMaterialSettings.cs" />
     <Compile Include="../UnityPackageImporter/Models/LilToonRamp.cs" Link="LilToonRamp.cs" />
     <Compile Include="../UnityPackageImporter/Models/SkinBoneMapping.cs" Link="SkinBoneMapping.cs" />
     <Compile Include="../UnityPackageImporter/Models/HandCalibration.cs" Link="HandCalibration.cs" />

@@ -7,7 +7,7 @@ ledger have been confirmed by a live Resonite import.
 ## Phase 3 shader and material visual fidelity (`feat/material-shader-fidelity`, 2026-12-02)
 
 Implemented offline on `feat/material-shader-fidelity` off `master` (`68e0b09`) and
-verified against 1,538 C# regression tests (not yet installed or live-verified in
+verified against 1,541 C# regression tests (not yet installed or live-verified in
 Resonite):
 
 - Engine-free baking and UV plans (`LayerUvTransform`, `MainTextureBakePlan`,
@@ -34,6 +34,12 @@ Resonite):
   - Mapped `PoiyomiLighting.Flat` / disabled shading to a flat white ramp and
     updated Poiyomi warnings to stop flagging now-baked color adjust, toon detail,
     and emission layers while retaining honest warnings for Tier 3 engine limits.
+- Audit hardening against real serialized Unity materials (`StandardMaterialSettings`,
+  `FileImportHelperTaskMaterial`, `MainTextureBakePlan`,
+  `LilToonMaterialConverter`, `PoiyomiSettings`, `PoiyomiMaterialConverter`):
+  - Fixed lilToon real property names (`_Color2nd` / `_Color3rd`, `_Main2ndTexAngle` / `_Main3rdTexAngle`, and multi-frame `_Main2ndTexDecalAnimation` detection), plus assigned flat white shadow ramps when `_UseShadow == 0` or `_AsUnlit == 1`.
+  - Fixed Poiyomi `_MainHueShiftToggle` gating, `_MainColorAdjustTexture` lookup, shared `_DecalMask` + `_Decal{0-3}MaskChannel`, `_AlphaMask` / `_AlphaMod` baking, and skipped masked or non-additive (`_MatcapAdd == 0`) MatCap on `XiexeToonMaterial` instead of tinting the whole surface.
+  - Upgraded the fallback Standard/URP `PBS_Metallic` converter with `_Mode` / `_Surface` / `_AlphaClip` blend mapping, `_BaseColor`, `_Cutoff`, `_Glossiness` / `_GlossMapScale`, `_EMISSION` keyword gating, and detail albedo/normal textures.
 
 ## `4BC449D2` live verification, paused runtime colliders, and embedded FBX materials (`fix/live-test-addons-mbones-physbones`, 2026-12-02)
 

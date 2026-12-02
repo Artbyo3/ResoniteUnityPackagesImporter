@@ -310,12 +310,17 @@ internal sealed class PoiyomiMaterialConverter
             await AssignEmissionAsync(t.EmissionMap, t.EmissionColor, false, 1f, 1f, 0f, 0f, t.EmissionMapScale, t.EmissionMapOffset, t.EmissionUV);
         if (On("_MatcapEnable"))
         {
-            await Texture("_Matcap", t.Matcap, alphaRgb: true);
-            await default(ToWorld);
-            owner.importer.Session?.Check();
-            var c = data.Color("_MatcapColor", (1, 1, 1, 1));
-            float strength = N("_MatcapIntensity", 1) * c.a;
-            t.MatcapTint.Value = Color((c.r * strength, c.g * strength, c.b * strength, c.a), true);
+            var matcap = PoiyomiSettings.Matcap(data);
+            if (matcap.Warning != null) Warn(matcap.Warning);
+            if (matcap.Supported)
+            {
+                await Texture("_Matcap", t.Matcap, alphaRgb: true);
+                await default(ToWorld);
+                owner.importer.Session?.Check();
+                var c = data.Color("_MatcapColor", (1, 1, 1, 1));
+                float strength = N("_MatcapIntensity", 1) * c.a * matcap.IntensityScale;
+                t.MatcapTint.Value = Color((c.r * strength, c.g * strength, c.b * strength, c.a), true);
+            }
         }
         await default(ToWorld);
         owner.importer.Session?.Check();

@@ -308,5 +308,116 @@ internal static class MaterialFidelityTests
                 CultureInfo.CurrentCulture = saved;
             }
         });
+
+        test("lilToon real property aliases _Color2nd/_Color3rd/_Main2ndTexAngle and default DecalAnimation work accurately", () =>
+        {
+            var data = new UnityMaterialData();
+            data.Textures["_MainTex"] = ("base", 1, 1, 0, 0);
+            data.Numbers["_UseMain2ndTex"] = 1f;
+            data.Textures["_Main2ndTex"] = ("ov2", 1, 1, 0, 0);
+            data.Colors["_Color2nd"] = (0f, 1f, 0f, 1f);
+            data.Numbers["_Main2ndTexAngle"] = MathF.PI * 0.5f;
+            data.Colors["_Main2ndTexDecalAnimation"] = (1f, 1f, 1f, 30f);
+
+            var plan = MainTextureBakePlan.CreateLilToon(data, "_MainTex");
+            check(plan.Warnings.Count == 0, $"Default 1-frame DecalAnimation must not warn: {string.Join("; ", plan.Warnings)}");
+            var px = plan.Evaluate(0.5f, 0.5f, (g, _, _) => (1f, 1f, 1f, 1f));
+            Near(px.r, 0f); Near(px.g, 1f); Near(px.b, 0f);
+
+            data.Colors["_Main2ndTexDecalAnimation"] = (4f, 4f, 16f, 30f);
+            var animated = MainTextureBakePlan.CreateLilToon(data, "_MainTex");
+            check(animated.Warnings.Any(w => w.Contains("Animated")), "Multi-frame sprite decal animation should warn.");
+        });
+
+        test("Poiyomi color-adjust toggle gating, shared decal mask channels, alpha mask, and MatCap rules match real shaders", () =>
+        {
+            var hueOff = new UnityMaterialData();
+            hueOff.Textures["_MainTex"] = ("base", 1, 1, 0, 0);
+            hueOff.Numbers["_MainColorAdjustToggle"] = 1f;
+            hueOff.Numbers["_MainHueShiftToggle"] = 0f;
+            hueOff.Numbers["_MainHueShift"] = 0.5f;
+            hueOff.Textures["_MainColorAdjustTexture"] = ("cat", 1, 1, 0, 0);
+            var hueOffPlan = MainTextureBakePlan.CreatePoiyomi(hueOff, pbs: false);
+            check(!hueOffPlan.NeedsBake, "Disabled _MainHueShiftToggle should suppress stale _MainHueShift.");
+
+            var decals = new UnityMaterialData();
+            decals.Textures["_MainTex"] = ("base", 1, 1, 0, 0);
+            decals.Numbers["_DecalEnabled1"] = 1f;
+            decals.Textures["_DecalTexture1"] = ("d1", 1, 1, 0, 0);
+            decals.Colors["_DecalColor1"] = (1f, 0f, 0f, 1f);
+            decals.Textures["_DecalMask"] = ("shared", 1, 1, 0, 0);
+            decals.Numbers["_Decal1MaskChannel"] = 1f;
+            decals.Numbers["_AlphaMaskInvert"] = 1f;
+            decals.Numbers["_AlphaMaskBlendStrength"] = 0.5f;
+            decals.Textures["_AlphaMask"] = ("am", 1, 1, 0, 0);
+            decals.Numbers["_AlphaMod"] = 0.1f;
+
+            var plan = MainTextureBakePlan.CreatePoiyomi(decals, pbs: false);
+            check(plan.NeedsBake && plan.RequiredGuids.Contains("shared") && plan.RequiredGuids.Contains("am"), "Shared decal mask and alpha mask required.");
+            var greenMaskHit = plan.Evaluate(0.5f, 0.5f, (g, _, _) => g switch
+            {
+                "base" => (0f, 0f, 1f, 0.8f),
+                "d1" => (1f, 0f, 0f, 1f),
+                "shared" => (0f, 1f, 0f, 1f),
+                _ => (0.25f, 0f, 0f, 1f)
+            });
+            Near(greenMaskHit.r, 1f);
+            Near(greenMaskHit.b, 0f);
+            Near(greenMaskHit.a, 0.8f);
+
+            var redOnly = plan.Evaluate(0.5f, 0.5f, (g, _, _) => g switch
+            {
+                "base" => (0f, 0f, 1f, 0.8f),
+                "d1" => (1f, 0f, 0f, 1f),
+                "shared" => (1f, 0f, 0f, 1f),
+                _ => (0f, 0f, 0f, 1f)
+            });
+            Near(redOnly.b, 1f);
+
+            var maskedCap = new UnityMaterialData();
+            maskedCap.Numbers["_MatcapEnable"] = 1f;
+            maskedCap.Textures["_MatcapMask"] = ("mask", 1, 1, 0, 0);
+            check(!PoiyomiSettings.Matcap(maskedCap).Supported && PoiyomiSettings.Matcap(maskedCap).Warning != null, "Masked MatCap must be skipped with warning.");
+
+            var mulCap = new UnityMaterialData();
+            mulCap.Numbers["_MatcapEnable"] = 1f;
+            mulCap.Numbers["_MatcapAdd"] = 0f;
+            mulCap.Numbers["_MatcapMultiply"] = 1f;
+            check(!PoiyomiSettings.Matcap(mulCap).Supported, "Multiply-only MatCap must not become bright additive glow.");
+
+            var weightedAdd = new UnityMaterialData();
+            weightedAdd.Numbers["_MatcapEnable"] = 1f;
+            weightedAdd.Numbers["_MatcapAdd"] = 0.4f;
+            weightedAdd.Numbers["_MatcapMultiply"] = 0f;
+            check(PoiyomiSettings.Matcap(weightedAdd).Supported, "Weighted additive MatCap should be supported.");
+            Near(PoiyomiSettings.Matcap(weightedAdd).IntensityScale, 0.4f);
+        });
+
+        test("StandardMaterialSettings handles blend modes, URP surface, glossiness, emission keyword, and base color", () =>
+        {
+            var std = new UnityMaterialData();
+            std.Numbers["_Mode"] = 2f;
+            check(StandardMaterialSettings.Blend(std) == StandardBlend.Alpha, "Standard Fade mode.");
+            std.Numbers["_Mode"] = 3f;
+            check(StandardMaterialSettings.Blend(std) == StandardBlend.Transparent, "Standard Transparent mode.");
+            std.Numbers["_Glossiness"] = 0.85f;
+            std.Numbers["_GlossMapScale"] = 0.65f;
+            Near(StandardMaterialSettings.Smoothness(std, hasMetallicMap: false), 0.85f);
+            Near(StandardMaterialSettings.Smoothness(std, hasMetallicMap: true), 0.65f);
+
+            std.Colors["_EmissionColor"] = (1f, 1f, 1f, 1f);
+            check(!StandardMaterialSettings.EmissionEnabled(std), "Disabled _EMISSION keyword must suppress stale _EmissionColor.");
+            std.Keywords.Add("_EMISSION");
+            check(StandardMaterialSettings.EmissionEnabled(std), "Enabled _EMISSION keyword allows emission.");
+
+            var urp = new UnityMaterialData();
+            urp.Numbers["_Surface"] = 0f;
+            urp.Numbers["_AlphaClip"] = 1f;
+            check(StandardMaterialSettings.Blend(urp) == StandardBlend.Cutout, "URP AlphaClip cutout.");
+            urp.Numbers["_Surface"] = 1f;
+            check(StandardMaterialSettings.Blend(urp) == StandardBlend.Transparent, "URP transparent surface.");
+            urp.Colors["_BaseColor"] = (0.2f, 0.3f, 0.4f, 0.9f);
+            Near(StandardMaterialSettings.AlbedoColor(urp).r, 0.2f);
+        });
     }
 }

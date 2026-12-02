@@ -29,7 +29,9 @@ internal sealed record AlphaMaskOperation(
     LayerUvTransform MaskTransform,
     LayerAlphaMode Mode,
     float Scale,
-    float Value);
+    float Value,
+    bool Invert = false,
+    float Strength = 1f);
 
 internal sealed record ColorAdjustmentSpec(
     bool Enabled,
@@ -55,6 +57,7 @@ internal sealed class MainTextureBakePlan
     private readonly GradationSpec? gradation;
     private readonly IReadOnlyList<BakeTextureOverlay> overlays;
     private readonly AlphaMaskOperation? alphaMask;
+    private readonly float alphaMod;
 
     internal bool NeedsBake { get; }
     internal bool BakeBaseColor { get; }
@@ -82,7 +85,8 @@ internal sealed class MainTextureBakePlan
         GradationSpec? gradation,
         IReadOnlyList<BakeTextureOverlay> overlays,
         AlphaMaskOperation? alphaMask,
-        IReadOnlyList<string> warnings)
+        IReadOnlyList<string> warnings,
+        float alphaMod = 0f)
     {
         NeedsBake = needsBake;
         BakeBaseColor = bakeBaseColor;
@@ -95,6 +99,7 @@ internal sealed class MainTextureBakePlan
         this.gradation = gradation;
         this.overlays = overlays;
         this.alphaMask = alphaMask;
+        this.alphaMod = alphaMod;
         Warnings = warnings;
 
         bool canKeepOutputTransform = overlays.Count == 0 && alphaMask == null && colorAdjustment?.MaskGuid == null;
@@ -133,10 +138,10 @@ internal sealed class MainTextureBakePlan
         string amKey = alphaMask == null
             ? "0"
             : string.Create(CultureInfo.InvariantCulture,
-                $"{alphaMask.MaskGuid.ToLowerInvariant()}:{alphaMask.MaskTransform.Key}:{alphaMask.Mode}:{alphaMask.Scale:R}:{alphaMask.Value:R}");
+                $"{alphaMask.MaskGuid.ToLowerInvariant()}:{alphaMask.MaskTransform.Key}:{alphaMask.Mode}:{alphaMask.Scale:R}:{alphaMask.Value:R}:{(alphaMask.Invert ? 1 : 0)}:{alphaMask.Strength:R}");
 
         Key = string.Create(CultureInfo.InvariantCulture,
-            $"mainbake-v1:{(NeedsBake ? 1 : 0)}:{(BakeBaseColor ? 1 : 0)}:{BaseUv}:{PreserveBaseOutputTransform}:{baseGuid?.ToLowerInvariant() ?? ""}:{baseTransform.Key}:{baseColor.r:R}:{baseColor.g:R}:{baseColor.b:R}:{baseColor.a:R}:ca={caKey}:grad={gradKey}:ov=[{ovKey}]:am={amKey}");
+            $"mainbake-v1:{(NeedsBake ? 1 : 0)}:{(BakeBaseColor ? 1 : 0)}:{BaseUv}:{PreserveBaseOutputTransform}:{baseGuid?.ToLowerInvariant() ?? ""}:{baseTransform.Key}:{baseColor.r:R}:{baseColor.g:R}:{baseColor.b:R}:{baseColor.a:R}:amod={alphaMod:R}:ca={caKey}:grad={gradKey}:ov=[{ovKey}]:am={amKey}");
     }
 
     internal static MainTextureBakePlan CreateLilToon(UnityMaterialData data, string? mainProperty)
@@ -165,8 +170,8 @@ internal sealed class MainTextureBakePlan
             warnings.Add("Main gradation color mapping has no gradation texture and was skipped.");
 
         var overlays = new List<BakeTextureOverlay>();
-        void ReadLayer(string enableProp, string texProp, string colorProp, string maskProp, string blendProp,
-            string alphaProp, string decalProp, string uvModeProp, string scrollProp, string angleProp, string msdfProp, string decalAnimProp, string label)
+        void ReadLayer(string enableProp, string texProp, string colorProp, string colorAliasProp, string maskProp, string blendProp,
+            string alphaProp, string decalProp, string uvModeProp, string scrollProp, string angleProp, string angleAliasProp, string msdfProp, string decalAnimProp, string label)
         {
             if (!data.Enabled(enableProp)) return;
             string? guid = data.Texture(texProp);
@@ -181,11 +186,13 @@ internal sealed class MainTextureBakePlan
                 warnings.Add($"{label} main MSDF mode is approximated as standard RGBA sampling.");
 
             var scroll = data.Color(scrollProp, (0f, 0f, 0f, 0f));
-            if (scroll.r != 0f || scroll.g != 0f || scroll.a != 0f || data.Enabled(decalAnimProp))
+            bool hasAnimatedDecalFrames = data.Color(decalAnimProp, (1f, 1f, 1f, 30f)).b > 1f;
+            if (scroll.r != 0f || scroll.g != 0f || scroll.a != 0f || hasAnimatedDecalFrames)
                 warnings.Add($"Animated {label.ToLowerInvariant()} main texture coordinates are not reproduced; baking static frame.");
 
             var layerSt = data.Textures[texProp];
-            float angle = data.Numbers.TryGetValue(angleProp, out float explicitAngle) ? explicitAngle : scroll.b;
+            float angle = data.Numbers.TryGetValue(angleProp, out float explicitAngle) ? explicitAngle
+                : data.Numbers.TryGetValue(angleAliasProp, out float aliasAngle) ? aliasAngle : scroll.b;
             bool isDecal = data.Enabled(decalProp);
             var transform = LayerUvTransform.FromUnitySt(layerSt.sx, layerSt.sy, layerSt.ox, layerSt.oy, angle, isDecal);
 
@@ -209,17 +216,18 @@ internal sealed class MainTextureBakePlan
                 4 => LayerAlphaMode.Subtract,
                 _ => LayerAlphaMode.Keep
             };
+            var layerColor = data.Color(colorProp, data.Color(colorAliasProp, (1f, 1f, 1f, 1f)));
             overlays.Add(new BakeTextureOverlay(
-                guid, transform, data.Color(colorProp, (1f, 1f, 1f, 1f)),
+                guid, transform, layerColor,
                 blend, alpha, false, 1f, maskGuid, maskTransform, 0, true));
         }
 
-        ReadLayer("_UseMain2ndTex", "_Main2ndTex", "_Main2ndTexColor", "_Main2ndBlendMask",
+        ReadLayer("_UseMain2ndTex", "_Main2ndTex", "_Color2nd", "_Main2ndTexColor", "_Main2ndBlendMask",
             "_Main2ndTexBlendMode", "_Main2ndTexAlphaMode", "_Main2ndTexIsDecal", "_Main2ndTex_UVMode",
-            "_Main2ndTex_ScrollRotate", "_Main2ndTex_Angle", "_Main2ndTexIsMSDF", "_Main2ndTexDecalAnimation", "Second");
-        ReadLayer("_UseMain3rdTex", "_Main3rdTex", "_Main3rdTexColor", "_Main3rdBlendMask",
+            "_Main2ndTex_ScrollRotate", "_Main2ndTexAngle", "_Main2ndTex_Angle", "_Main2ndTexIsMSDF", "_Main2ndTexDecalAnimation", "Second");
+        ReadLayer("_UseMain3rdTex", "_Main3rdTex", "_Color3rd", "_Main3rdTexColor", "_Main3rdBlendMask",
             "_Main3rdTexBlendMode", "_Main3rdTexAlphaMode", "_Main3rdTexIsDecal", "_Main3rdTex_UVMode",
-            "_Main3rdTex_ScrollRotate", "_Main3rdTex_Angle", "_Main3rdTexIsMSDF", "_Main3rdTexDecalAnimation", "Third");
+            "_Main3rdTex_ScrollRotate", "_Main3rdTexAngle", "_Main3rdTex_Angle", "_Main3rdTexIsMSDF", "_Main3rdTexDecalAnimation", "Third");
 
         AlphaMaskOperation? alphaMask = null;
         int alphaModeVal = (int)data.Number("_AlphaMaskMode");
@@ -275,23 +283,31 @@ internal sealed class MainTextureBakePlan
 
         if (data.Enabled("_MainColorAdjustToggle"))
         {
-            hue = data.Numbers.TryGetValue("_HueShift", out float h) ? h : data.Number("_MainHueShift");
+            bool hueToggleOff = data.Numbers.TryGetValue("_MainHueShiftToggle", out float hst) && hst == 0f;
+            hue = hueToggleOff ? 0f : (data.Numbers.TryGetValue("_HueShift", out float h) ? h : data.Number("_MainHueShift"));
             sat = data.Number("_Saturation");
             bright = data.Number("_MainBrightness");
             minBright = data.Number("_MainMinBrightness");
-            if (data.Number("_MainHueShiftSpeed") != 0f)
+            if (!hueToggleOff && data.Number("_MainHueShiftSpeed") != 0f)
                 warnings.Add("Animated Poiyomi hue shift is not reproduced; baking static hue adjustment.");
 
-            string? rawMask = data.Texture("_MainColorAdjustMask");
+            string? rawMask = data.Texture("_MainColorAdjustTexture");
+            string maskUvProp = "_MainColorAdjustTextureUV";
+            if (rawMask == null)
+            {
+                rawMask = data.Texture("_MainColorAdjustMask");
+                maskUvProp = "_MainColorAdjustMaskUV";
+            }
             if (rawMask != null)
             {
-                int maskUv = (int)data.Number("_MainColorAdjustMaskUV");
+                int maskUv = (int)data.Number(maskUvProp);
                 if (maskUv != baseUv)
                     warnings.Add($"Color adjustment mask uses UV{maskUv} instead of main UV{baseUv} and was skipped.");
                 else
                 {
                     adjustMaskGuid = rawMask;
-                    var mst = data.Textures["_MainColorAdjustMask"];
+                    string key = data.Texture("_MainColorAdjustTexture") != null ? "_MainColorAdjustTexture" : "_MainColorAdjustMask";
+                    var mst = data.Textures[key];
                     adjustMaskSt = LayerUvTransform.FromUnitySt(mst.sx, mst.sy, mst.ox, mst.oy);
                     hasMask = true;
                 }
@@ -348,8 +364,9 @@ internal sealed class MainTextureBakePlan
             }
         }
 
-        foreach (string suffix in new[] { "", "1", "2", "3" })
+        for (int decalIndex = 0; decalIndex < 4; decalIndex++)
         {
+            string suffix = decalIndex == 0 ? "" : decalIndex.ToString(CultureInfo.InvariantCulture);
             if (!data.Enabled("_DecalEnabled" + suffix)) continue;
             string texProp = "_DecalTexture" + suffix;
             string? decalGuid = data.Texture(texProp);
@@ -373,17 +390,38 @@ internal sealed class MainTextureBakePlan
 
             string? maskGuid = null;
             var maskSt = LayerUvTransform.Identity;
+            int maskChannel = 0;
+            bool maskUsesColorAlpha = true;
             string maskProp = "_DecalMask" + suffix;
-            if (data.Texture(maskProp) is string rawMask)
+            if (data.Texture(maskProp) is string perLayerMask)
             {
                 int maskUv = (int)data.Number(maskProp + "UV");
                 if (maskUv != baseUv)
                     warnings.Add($"Poiyomi decal mask uses UV{maskUv} instead of main UV{baseUv} and was skipped.");
                 else
                 {
-                    maskGuid = rawMask;
+                    maskGuid = perLayerMask;
                     var mst = data.Textures[maskProp];
                     maskSt = LayerUvTransform.FromUnitySt(mst.sx, mst.sy, mst.ox, mst.oy);
+                    if (suffix == "" && data.Numbers.TryGetValue("_Decal0MaskChannel", out float c0))
+                    {
+                        maskChannel = Math.Clamp((int)c0, 0, 3);
+                        maskUsesColorAlpha = false;
+                    }
+                }
+            }
+            else if (suffix != "" && data.Texture("_DecalMask") is string sharedMask)
+            {
+                int maskUv = (int)data.Number("_DecalMaskUV");
+                if (maskUv != baseUv)
+                    warnings.Add($"Poiyomi shared decal mask uses UV{maskUv} instead of main UV{baseUv} and was skipped.");
+                else
+                {
+                    maskGuid = sharedMask;
+                    var mst = data.Textures["_DecalMask"];
+                    maskSt = LayerUvTransform.FromUnitySt(mst.sx, mst.sy, mst.ox, mst.oy);
+                    maskChannel = Math.Clamp((int)data.Number($"_Decal{decalIndex}MaskChannel", decalIndex), 0, 3);
+                    maskUsesColorAlpha = false;
                 }
             }
 
@@ -402,14 +440,37 @@ internal sealed class MainTextureBakePlan
             var dcolor = data.Color("_DecalColor" + suffix, (1f, 1f, 1f, 1f));
             overlays.Add(new BakeTextureOverlay(
                 decalGuid, transform, dcolor, blend, LayerAlphaMode.Keep,
-                false, blendAlpha, maskGuid, maskSt, 0, true));
+                false, blendAlpha, maskGuid, maskSt, maskChannel, maskUsesColorAlpha));
         }
 
-        bool satOnlyOnToon = !pbs && MathF.Abs(sat) > 1e-5f && !hasHue && !hasBrightness && !hasMinBright && !hasMask && overlays.Count == 0;
+        AlphaMaskOperation? alphaMask = null;
+        if (data.Texture("_AlphaMask") is string poiAlphaGuid)
+        {
+            int alphaMaskUv = (int)data.Number("_AlphaMaskUV");
+            if (alphaMaskUv != baseUv)
+            {
+                warnings.Add($"Poiyomi alpha mask uses UV{alphaMaskUv} instead of main UV{baseUv} and was skipped.");
+            }
+            else
+            {
+                var ast = data.Textures["_AlphaMask"];
+                alphaMask = new AlphaMaskOperation(
+                    poiAlphaGuid,
+                    LayerUvTransform.FromUnitySt(ast.sx, ast.sy, ast.ox, ast.oy),
+                    LayerAlphaMode.Multiply,
+                    data.Number("_AlphaMaskScale", 1f),
+                    data.Number("_AlphaMaskValue", 0f),
+                    data.Enabled("_AlphaMaskInvert"),
+                    Math.Clamp(data.Number("_AlphaMaskBlendStrength", 1f), 0f, 1f));
+            }
+        }
+        float alphaMod = data.Number("_AlphaMod");
+
+        bool satOnlyOnToon = !pbs && MathF.Abs(sat) > 1e-5f && !hasHue && !hasBrightness && !hasMinBright && !hasMask && overlays.Count == 0 && alphaMask == null && MathF.Abs(alphaMod) <= 1e-5f;
         bool needColorAdjustBake = data.Enabled("_MainColorAdjustToggle") && !satOnlyOnToon &&
             (pbs ? (MathF.Abs(sat) > 1e-5f || hasHue || hasBrightness || hasMinBright) : (hasHue || hasBrightness || hasMinBright || (hasMask && MathF.Abs(sat) > 1e-5f)));
 
-        if (needColorAdjustBake || (data.Enabled("_MainColorAdjustToggle") && overlays.Count > 0 && MathF.Abs(sat) > 1e-5f))
+        if (needColorAdjustBake || (data.Enabled("_MainColorAdjustToggle") && (overlays.Count > 0 || alphaMask != null || MathF.Abs(alphaMod) > 1e-5f) && MathF.Abs(sat) > 1e-5f))
         {
             colorAdj = new ColorAdjustmentSpec(
                 true, hue, MathF.Max(0f, 1f + sat), MathF.Max(0f, 1f + bright), MathF.Max(0f, minBright), 1f,
@@ -417,12 +478,12 @@ internal sealed class MainTextureBakePlan
         }
 
         bool bakeBaseColor = overlays.Count > 0;
-        bool needsBake = colorAdj != null || overlays.Count > 0;
+        bool needsBake = colorAdj != null || overlays.Count > 0 || alphaMask != null || MathF.Abs(alphaMod) > 1e-5f;
         return new MainTextureBakePlan(
             needsBake, bakeBaseColor, colorAdj != null, baseUv,
             mainGuid, baseSt, rawBaseColor, colorAdj, null,
-            Array.AsReadOnly(overlays.ToArray()), null,
-            Array.AsReadOnly(warnings.ToArray()));
+            Array.AsReadOnly(overlays.ToArray()), alphaMask,
+            Array.AsReadOnly(warnings.ToArray()), alphaMod);
     }
 
     internal (float r, float g, float b, float a) Evaluate(
@@ -571,8 +632,9 @@ internal sealed class MainTextureBakePlan
         {
             var (au, av, inAlpha) = alphaMask.MaskTransform.TransformImageUv(uImg, vImg);
             float rawMask = inAlpha ? sample(alphaMask.MaskGuid, au, av).r : 0f;
+            if (alphaMask.Invert) rawMask = 1f - rawMask;
             float m = Math.Clamp(rawMask * alphaMask.Scale + alphaMask.Value, 0f, 1f);
-            float a = alphaMask.Mode switch
+            float targetA = alphaMask.Mode switch
             {
                 LayerAlphaMode.Replace => m,
                 LayerAlphaMode.Multiply => c.a * m,
@@ -580,8 +642,12 @@ internal sealed class MainTextureBakePlan
                 LayerAlphaMode.Subtract => Math.Clamp(c.a - m, 0f, 1f),
                 _ => c.a
             };
-            c = (c.r, c.g, c.b, Math.Clamp(a, 0f, 1f));
+            float blendedA = Lerp(c.a, targetA, alphaMask.Strength);
+            c = (c.r, c.g, c.b, Math.Clamp(blendedA, 0f, 1f));
         }
+
+        if (alphaMod != 0f)
+            c = (c.r, c.g, c.b, Math.Clamp(c.a + alphaMod, 0f, 1f));
 
         return (Math.Clamp(c.r, 0f, 1f), Math.Clamp(c.g, 0f, 1f), Math.Clamp(c.b, 0f, 1f), Math.Clamp(c.a, 0f, 1f));
     }

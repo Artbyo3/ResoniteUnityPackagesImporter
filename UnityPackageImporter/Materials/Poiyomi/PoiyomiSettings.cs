@@ -58,6 +58,26 @@ internal static class PoiyomiSettings
                 Encode(Channel("SpecularMask", 4), "_MochieSpecularMaskInvert"));
     }
 
+    internal static PoiyomiMatcapResult Matcap(UnityMaterialData data)
+    {
+        if (!data.Enabled("_MatcapEnable"))
+            return new(false, 0f, null);
+        if (data.Texture("_MatcapMask") != null)
+            return new(false, 0f, "Poiyomi masked MatCap cannot be restricted natively on XiexeToonMaterial and was skipped to avoid tinting the whole surface.");
+        bool hasModeFlags = data.Numbers.ContainsKey("_MatcapAdd") ||
+            data.Numbers.ContainsKey("_MatcapMultiply") ||
+            data.Numbers.ContainsKey("_MatcapReplace");
+        if (!hasModeFlags)
+            return new(true, 1f, null);
+        float add = Math.Clamp(data.Number("_MatcapAdd"), 0f, 1f);
+        if (add <= 0f)
+            return new(false, 0f, "Non-additive Poiyomi MatCap (multiply/replace) cannot be reproduced as additive on XiexeToonMaterial and was skipped.");
+        string note = (data.Number("_MatcapMultiply") > 0f || data.Number("_MatcapReplace") > 0f)
+            ? "Poiyomi MatCap multiply/replace blending is approximated using its additive weight on XiexeToonMaterial."
+            : null;
+        return new(true, add, note);
+    }
+
     internal static IEnumerable<string> Warnings(UnityMaterialData data, bool pbs)
     {
         if (!data.Numbers.ContainsKey("_LightingMode") || !data.Numbers.ContainsKey("_ShadingEnabled"))
@@ -68,8 +88,6 @@ internal static class PoiyomiSettings
             yield return "The SDK-compatible PBS path cannot reproduce toon outlines, rim lighting, MatCap or subsurface effects.";
         if (!pbs && data.Enabled("_Matcap2Enable"))
             yield return "Poiyomi second MatCap layer is not natively supported by XiexeToonMaterial.";
-        if (!pbs && data.Enabled("_MatcapEnable") && data.Texture("_MatcapMask") != null)
-            yield return "Poiyomi MatCap mask cannot be applied natively on XiexeToonMaterial; the primary MatCap applies across the surface.";
         if (data.Enabled("_AlphaDithering") || data.Enabled("_AlphaDistanceFade") || data.Enabled("_AlphaToCoverage"))
             yield return "Advanced Poiyomi alpha effects are approximated with alpha blending.";
         if (data.Enabled("_VertexManipulationsEnabled"))
@@ -82,3 +100,5 @@ internal static class PoiyomiSettings
             yield return "Invalid subsurface spread was clamped to keep the resulting material finite.";
     }
 }
+
+internal readonly record struct PoiyomiMatcapResult(bool Supported, float IntensityScale, string Warning);
