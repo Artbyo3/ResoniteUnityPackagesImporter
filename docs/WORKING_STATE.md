@@ -49,13 +49,13 @@ Branch `fix/real-avatar-runtime-bugs` (branched from `master` at `9190383`):
 
 ## Next actionable dependency
 
-- Owner install and live test of the updated `fix/real-avatar-runtime-bugs`
-  build (superseding installed `D3585EBB`, which does not yet include the 5
-  offline-audit fixes above): check Yumeka FX toggles, Costume selector,
-  HeartEye/KirakiraEye exclusivity, PhysBones/constraints on stripped FBX bones,
-  and whether any `GoBone`/`S1N` model-object prefab overrides still miss due to
-  FBX node-hierarchy differences beyond nested renderer paths and
-  `internalIDToNameTable`.
+- Owner live test of installed checkpoint `F7DC5362` (from
+  `fix/real-avatar-runtime-bugs`, installed 2026-12-01 with Resonite closed;
+  ready for live test, not yet live-verified): check Yumeka FX toggles, Costume
+  selector, HeartEye/KirakiraEye exclusivity, PhysBones/constraints on stripped
+  FBX bones, rigid-skin meshes in Milky Milltina, and whether any `GoBone`/`S1N`
+  model-object prefab overrides still miss due to FBX node-hierarchy differences
+  beyond nested renderer paths and `internalIDToNameTable`.
 - .NET 11 runtime (`2026.11.30`, ResoniteModLoader 5.0.4 + Harmony 3.0.0):
   both non-async `UniversalImporter.Import` overloads are hooked; engine API
   behavior on 2026.11.30 is unverified (`LastVerifiedResoniteVersion` stays
@@ -84,8 +84,8 @@ Branch `fix/real-avatar-runtime-bugs` (branched from `master` at `9190383`):
 
 - Installed 2026-12-01 (via `scripts/Install-Mod.ps1` on owner request, with
   Resonite closed): ResoniteModLoader 5.0.4, Harmony 3.0.0, and
-  UnityPackageImporter `D3585EBB` (SHA-256
-  `D3585EBB8988FB103BBBFBF1945546D8178C3BD4FECE8C9E44FB092E68958BA3`, from
+  UnityPackageImporter `F7DC5362` (SHA-256
+  `F7DC5362FC4FC1C193049B6D33B02CAE1B5955557293615EA64C938EE89C25F0`, from
   `fix/real-avatar-runtime-bugs`; ready for live test, not yet live-verified).
 - No whole-avatar live acceptance yet. The consolidated acceptance checklist
   lives in [AVATAR_CONVERSION_PROGRESS.md](AVATAR_CONVERSION_PROGRESS.md).
