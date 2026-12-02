@@ -18,19 +18,19 @@ class LocalStageTests(unittest.TestCase):
 
     def test_local_stage_separates_installed_validated_and_live_unverified(self):
         body = render_local_stage(local=True)
-        for text in ["98DB9CEA", "December 1, 2026", "1,511", "0 errors and 79 warnings",
+        for text in ["959BC57C", "December 2, 2026", "1,518", "0 errors and 79 warnings",
                      "Installed, not live-verified", "not a public release", "Wing/tail runtime playback",
                      "Missing targets", "Private local replay", "not filtered reports"]:
             self.assertIn(text.lower(), body.lower())
         state = (HERE.parent / "docs/WORKING_STATE.md").read_text(encoding="utf-8")
-        self.assertIn("98DB9CEA", state)
+        self.assertIn("959BC57C", state)
         for private in ["C:\\Users", "S1N", "scratch/", "session.log", "sharepet_"]:
             self.assertNotIn(private, body)
 
     def test_japanese_stage_and_framework_pages_are_not_placeholder_text(self):
         body = render_local_stage("ja", local=True)
-        self.assertIn("98DB9CEA", body)
-        self.assertIn("1,511", body)
+        self.assertIn("959BC57C", body)
+        self.assertIn("1,518", body)
         self.assertIn("\u672a\u78ba\u8a8d", body)
         for text in [body] + [(HERE / "pages/ja/reference/compatibility" / (name + ".md")).read_text(encoding="utf-8")
                              for name in ["vrcfury", "modular-avatar"]]:
@@ -50,7 +50,7 @@ class LocalStageTests(unittest.TestCase):
             english = (pages / "index.md").read_text(encoding="utf-8")
             japanese = (pages / "ja/index.md").read_text(encoding="utf-8")
             self.assertIn("Current mod stage", english)
-            self.assertIn("98DB9CEA", japanese)
+            self.assertIn("959BC57C", japanese)
             self.assertNotIn("Current mod stage", japanese)
             self.assertNotIn(MARKER, english + japanese)
             self.assertIn(MARKER, (HERE / "pages/documentation/index.md").read_text(encoding="utf-8"))

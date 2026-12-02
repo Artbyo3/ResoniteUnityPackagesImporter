@@ -86,12 +86,12 @@ Branch `fix/real-avatar-runtime-bugs` (branched from `master` at `9190383`):
 
 ## Next actionable dependency
 
-- Ready to install for owner live test (`scripts/Install-Mod.ps1` with
-  Resonite closed) from `fix/real-avatar-runtime-bugs` (checkpoint `98DB9CEA`
-  is still currently installed; live acceptance pending for **Create Avatar**
+- Owner live test of installed checkpoint `959BC57C` (from
+  `fix/real-avatar-runtime-bugs`, installed 2026-12-02 with Resonite closed;
+  ready for live test, not yet live-verified): confirm **Create Avatar**
   with authored visemes, standalone/inline `Avatar` rigs, multi-avatar scenes,
   composite prefabs with `m_ConstrainProportionsScale`/orphaned removals, and
-  missing nested prefabs).
+  missing nested prefabs.
 - .NET 11 runtime (`2026.11.30`, ResoniteModLoader 5.0.4 + Harmony 3.0.0):
   both non-async `UniversalImporter.Import` overloads are hooked; engine API
   behavior on 2026.11.30 is unverified (`LastVerifiedResoniteVersion` stays
@@ -118,10 +118,10 @@ Branch `fix/real-avatar-runtime-bugs` (branched from `master` at `9190383`):
 
 ## Installed versus live-verified
 
-- Installed 2026-12-01 (via `scripts/Install-Mod.ps1` on owner request, with
+- Installed 2026-12-02 (via `scripts/Install-Mod.ps1` on owner request, with
   Resonite closed): ResoniteModLoader 5.0.4, Harmony 3.0.0, and
-  UnityPackageImporter `98DB9CEA` (SHA-256
-  `98DB9CEABA23F50D24544013EE331DDA58035D8998990439B81DD4384432B6E9`, from
+  UnityPackageImporter `959BC57C` (SHA-256
+  `959BC57C629BAF4438FC40FC04B9F19517452E8985A948294CE3F5A5166CA69F`, from
   `fix/real-avatar-runtime-bugs`; ready for live test, not yet live-verified).
 - No whole-avatar live acceptance yet. The consolidated acceptance checklist
   lives in [AVATAR_CONVERSION_PROGRESS.md](AVATAR_CONVERSION_PROGRESS.md).
