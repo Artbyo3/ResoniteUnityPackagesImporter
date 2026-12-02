@@ -9,6 +9,7 @@ if (args.Length == 2 && args[0] == "--appearance-replay") return InitialAppearan
 if (args.Length >= 3 && args[0] == "--animation-clips") return AnimationClipSourceAudit.Run(long.Parse(args[1], System.Globalization.CultureInfo.InvariantCulture), args.Skip(2));
 if (args.Length == 2 && args[0] == "--engine-api") return EngineApiCheck.Run(args[1]);
 if (args.Length == 3 && args[0] == "--packages") return PackageAudit.Run(args[1], args[2]);
+if (args.Length == 2 && args[0] == "--audit-packages") return OfflinePackageAuditor.Run(args[1]);
 if (args.Length == 3 && args[0] == "--dump-type") return EngineApiCheck.DumpType(args[1], args[2]);
 if (args.Length == 3 && args[0] == "--ui-bundle") return UITemplateAudit.Run(args[1], args[2]);
 if (args.Length >= 3 && args[0] == "--serialized-skin") return SerializedSkinNativeAudit.Run(args[1], args[2], args.Skip(3));
@@ -32,6 +33,7 @@ if (args.Length > 0)
           --animation-clips <fileID> <.anim files...>
           --engine-api <assembly path>
           --packages <input directory> <output directory>
+          --audit-packages <extracted packages directory>
           --dump-type <assembly path> <type name>
           --ui-bundle <built dll> <templates directory>
           --serialized-skin <built dll> <Resonite directory> [mesh assets...]
@@ -1511,6 +1513,7 @@ FailureIsolationAndOwnershipTests.Register(Test, Check);
 TemplateBindingContractTests.Register(Test);
 EngineCompatibilityTests.Register(Test, Check);
 ModelFileIdTests.Register(Test, Check);
+OfflinePackageAuditorTests.Register(Test, Check);
 
 foreach (var test in tests)
 {

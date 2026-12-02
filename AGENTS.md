@@ -42,6 +42,7 @@ Use these; do not search for alternatives. Rename or change one only together wi
 | Build | `dotnet build UnityPackageImporter/UnityPackageImporter.csproj -c Release --no-incremental` | agent |
 | UI bundle audit (after Build) | `dotnet run --project Tests/Importer.RegressionTests.csproj -c Release -- --ui-bundle UnityPackageImporter/bin/Release/UnityPackageImporter.dll UnityPackageImporter/UI/Templates` | agent |
 | Component coverage | `dotnet run --project Tests/Importer.RegressionTests.csproj -c Release -- --component-coverage docs/AVATAR_COMPONENT_COVERAGE.json` | agent |
+| Offline package audit | `dotnet run --project Tests/Importer.RegressionTests.csproj -c Release -- --audit-packages <local extracted cache dir>` | agent |
 | Appearance compiler replay | `dotnet run --project Tests/Importer.RegressionTests.csproj -c Release -- --appearance-replay <local capsule.json>` | agent |
 | Source animation clip audit | `dotnet run --project Tests/Importer.RegressionTests.csproj -c Release -- --animation-clips <fileID> <local .anim files...>` | agent |
 | Bundle templates | `python scripts/Prepare-StationTemplates.py` | agent |
