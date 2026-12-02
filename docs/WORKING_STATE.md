@@ -35,11 +35,12 @@ Branch `fix/real-avatar-runtime-bugs` (branched from `master` at `9190383`):
 
 ## Next actionable dependency
 
-- Owner install and live test of `fix/real-avatar-runtime-bugs` (replacing
-  installed `9E044546`): check Yumeka FX toggles, Costume selector,
-  HeartEye/KirakiraEye exclusivity, PhysBones/constraints on stripped FBX bones,
-  and whether any `GoBone`/`S1N` model-object prefab overrides still miss due to
-  FBX node-hierarchy differences beyond nested renderer paths and
+- Owner live test of installed checkpoint `D3585EBB` (from
+  `fix/real-avatar-runtime-bugs`, installed 2026-12-01 with Resonite closed;
+  ready for live test, not yet live-verified): check Yumeka FX toggles, Costume
+  selector, HeartEye/KirakiraEye exclusivity, PhysBones/constraints on stripped
+  FBX bones, and whether any `GoBone`/`S1N` model-object prefab overrides still
+  miss due to FBX node-hierarchy differences beyond nested renderer paths and
   `internalIDToNameTable`.
 - .NET 11 runtime (`2026.11.30`, ResoniteModLoader 5.0.4 + Harmony 3.0.0):
   both non-async `UniversalImporter.Import` overloads are hooked; engine API
@@ -58,11 +59,14 @@ Branch `fix/real-avatar-runtime-bugs` (branched from `master` at `9190383`):
 - Docs-site tests: 95/95 passed.
 - Not run (engine-bound): `Tests/ModelUnits`, `Tests/Textures`,
   `--serialized-skin`, `--engine-api`/`--dump-type`, `scripts/RunStationDemo.py`,
-  `scripts/Install-Mod.ps1`, and all in-game checks.
+  and all in-game checks.
 
 ## Installed versus live-verified
 
-- Installed 2026-12-01 (with Resonite closed): ResoniteModLoader 5.0.4, Harmony
-  3.0.0, and UnityPackageImporter `9E044546` (from `v0.0.7` / `master`).
+- Installed 2026-12-01 (via `scripts/Install-Mod.ps1` on owner request, with
+  Resonite closed): ResoniteModLoader 5.0.4, Harmony 3.0.0, and
+  UnityPackageImporter `D3585EBB` (SHA-256
+  `D3585EBB8988FB103BBBFBF1945546D8178C3BD4FECE8C9E44FB092E68958BA3`, from
+  `fix/real-avatar-runtime-bugs`; ready for live test, not yet live-verified).
 - No whole-avatar live acceptance yet. The consolidated acceptance checklist
   lives in [AVATAR_CONVERSION_PROGRESS.md](AVATAR_CONVERSION_PROGRESS.md).
