@@ -4,6 +4,68 @@ Local work on 2026-10-24, based on master a93144b. This ledger is not a release
 announcement or a claim of complete avatar compatibility. No changes in this
 ledger have been confirmed by a live Resonite import.
 
+## `4BC449D2` live verification, paused runtime colliders, and embedded FBX materials (`fix/live-test-addons-mbones-physbones`, 2026-12-02)
+
+Live test of `4BC449D2` across 4 packages (`2026.11.30.1384`, 0 mod `[ERROR]`
+lines) confirmed that standalone addon deferral, `m_Bones` override mapping,
+harmless override filtering, and PhysBone virtual endpoints eliminated all
+corresponding warnings and false Error Report popups. Follow-up fixes added on
+the branch (verified against 1,530 C# regression tests; not yet installed):
+
+- Paused runtime PhysBone colliders and self-collision
+  (`AvatarPhysBoneRuntime`, `PreparedImportItem`): added optional
+  `attachColliders = false` parameter on `BuildAsync`, set
+  `CollideWithOwnBody = false`, and logged `PHYSBONE_COLLIDERS_SKIPPED` when
+  colliders are present so `DynamicBoneChain` physics keep clean armatures
+  without converted colliders shoving bones out of place (planner parsing and
+  diagnostics stay active for future fidelity improvements).
+- Preserved native materials for embedded `.fbx` material GUIDs and supported
+  trailing `.mat` YAML documents (`UnityMaterialData`, `SkinnedMeshRenderer`,
+  `FileImportTaskScene`, `UnityProjectImporter`): added
+  `UnityMaterialData.IsYamlMaterialPath` so non-`.mat` references (such as
+  embedded model materials pointing to `.fbx` GUIDs) retain the model's
+  already-imported native material instead of failing YAML parsing with
+  `Did not find expected <document end>.`, and updated `UnityMaterialData.Parse`
+  to locate the single `Material:` document when trailing editor extension
+  documents are present.
+
+## Standalone addon deferral, `m_Bones` overrides, and PhysBone fidelity (`fix/real-avatar-runtime-bugs` / `fix/live-test-addons-mbones-physbones`, 2026-12-02)
+
+Based on the `8B130B63` live test log (Resonite `2026.11.30.1384`, 5 imported
+packages, 0 mod `[ERROR]` lines) and owner feedback on inconsistent PhysBone
+conversions, implemented offline and verified against 1,529 C# regression
+tests (not yet installed or live-verified in Resonite):
+
+- Standalone host-avatar addon deferral (`AvatarConversionOperations`,
+  `ImportResult`, `UnityPrefabImportTask`): helper/locomotion addon prefabs
+  bundled alongside avatars (no descriptor, no `Animator`, no humanoid model,
+  and all operations targeting external humanoid/unmapped bones) are now
+  classified with `AvatarOperationExecutionState.RequiresHostAvatar` (`Info`
+  diagnostic `REQUIRES_HOST_AVATAR`) instead of executing standalone and
+  failing `TARGET_NOT_FOUND`, keeping keep-in-world `StructureReady` and ending
+  false Error Report popups.
+- `SkinnedMeshRenderer.m_Bones` overrides and Unity editor metadata filtering
+  (`UnityPropertyPath`, `MModificationsParser`, `SkinBoneMapping`,
+  `SkinnedMeshRenderer`): filtered harmless Unity editor/renderer overrides
+  (`m_ConstrainProportionsScale`, `m_ProbeAnchor`, `m_ReceiveShadows`,
+  `m_CastShadows`, `m_DirtyAABB`, etc.) before `TrySet`, added `SourceObj` ->
+  `Dictionary<string, ulong>` reference conversion for `m_Bones.Array.data[N]`,
+  and merged/rebound overridden bones on inline prefab renderers via
+  `SkinBoneMapping.MergeOverrideCandidates`.
+- PhysBone fidelity, safety, and driver conflict guards (`AvatarPhysBoneModel`,
+  `AvatarPhysBonePlanner`, `PhysBoneTuning`, `AvatarPhysBoneRuntime`,
+  `AvatarConstraintRuntime`): skipped `InsideBounds` and plane colliders to
+  prevent inverted repulsion, approximated tall capsules with symmetric Y-axis
+  `DynamicBoneSphereCollider` segments under normalized local collider
+  rotations, synthesized `PhysBoneEndpoint` children for terminal bones with
+  non-zero `endpointPosition` (fixing single-bone zero-length gravity skips),
+  applied authored `Stiffness` on `IntegrationType == 1` (Advanced) chains while
+  preserving `IntegrationType == 0` (Simplified) defaults, emitted per-import
+  `Info` diagnostics for skipped colliders and dropped parameters
+  (`PHYSBONE_PARAMETERS_APPROXIMATED`, `PHYSBONE_COLLIDER_*`), rejected unknown
+  integration/shape types, and prevented overlapping chains and
+  `LookAt`/`Aim`/`Scale` constraints from overwriting driven or claimed fields.
+
 ## Deferred missing-prefab alias handoff for initial appearance (`fix/real-avatar-runtime-bugs`, 2026-12-02)
 
 Implemented offline and verified against 1,523 C# regression tests (not yet

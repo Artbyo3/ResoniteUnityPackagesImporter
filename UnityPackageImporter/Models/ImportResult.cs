@@ -170,6 +170,7 @@ internal sealed class ImportResult
                     deferredNestedPrefab?.Invoke(operation) == true) continue;
                 var scope = ownership?.Invoke(operation) ?? ImportOwnership.Owned;
                 if (scope == ImportOwnership.Other) continue;
+                if (operation.ExecutionState == AvatarOperationExecutionState.RequiresHostAvatar) continue;
                 operations++;
                 if (scope == ImportOwnership.Unknown)
                 {

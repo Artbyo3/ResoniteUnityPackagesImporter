@@ -75,6 +75,11 @@ public static class AvatarConstraintRuntime
                 case AvatarConstraintType.LookAt:
                 case AvatarConstraintType.Aim:
                 {
+                    if (targetSlot.Rotation_Field.IsDriven || targetSlot.Rotation_Field.IsLinked)
+                    {
+                        UnityPackageImporter.Warn($"Skipping {constraint.Type} constraint on '{targetSlot.Name}' because its rotation field is already driven.");
+                        continue;
+                    }
                     var lookAt = targetSlot.AttachComponent<LookAt>();
                     lookAt.Target.Target = sourceSlot;
                     lookAt.RotationOffset.Value = new floatQ(constraint.RotationOffset.X, constraint.RotationOffset.Y, constraint.RotationOffset.Z, constraint.RotationOffset.W);
@@ -82,6 +87,11 @@ public static class AvatarConstraintRuntime
                 }
                 case AvatarConstraintType.Scale:
                 {
+                    if (targetSlot.Scale_Field.IsDriven || targetSlot.Scale_Field.IsLinked)
+                    {
+                        UnityPackageImporter.Warn($"Skipping {constraint.Type} constraint on '{targetSlot.Name}' because its scale field is already driven.");
+                        continue;
+                    }
                     var copyScale = targetSlot.AttachComponent<CopyGlobalScale>();
                     copyScale.Source.Target = sourceSlot;
                     copyScale.NonUniform.Value = true;

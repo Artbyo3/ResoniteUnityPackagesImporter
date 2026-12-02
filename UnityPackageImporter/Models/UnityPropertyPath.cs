@@ -1,6 +1,7 @@
 #nullable disable
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Reflection;
 
@@ -11,7 +12,39 @@ internal static class UnityPropertyPath
 {
     private const int MaxArraySize = 65536;
 
-    public static bool TrySet(object target, string path, string scalar, object reference, out string error)
+    private static readonly HashSet<string> IgnoredUnityEditorProperties = new(StringComparer.Ordinal)
+    {
+        "m_ConstrainProportionsScale",
+        "m_ProbeAnchor",
+        "m_ReceiveShadows",
+        "m_CastShadows",
+        "m_DirtyAABB",
+        "m_Quality",
+        "m_UpdateWhenOffscreen",
+        "m_LightProbeUsage",
+        "m_ReflectionProbeUsage",
+        "m_MotionVectors",
+        "m_DynamicOccludee",
+        "m_RenderingLayerMask",
+        "m_RendererPriority",
+        "m_SkinnedMotionVectors",
+        "m_StitchLightmapSeams",
+        "m_RayTracingMode",
+        "m_RayTraceProcedural",
+        "m_StaticBatchInfo"
+    };
+
+    internal static bool IsIgnoredUnityEditorProperty(string propertyPath)
+    {
+        if (string.IsNullOrWhiteSpace(propertyPath))
+            return false;
+        int dot = propertyPath.IndexOf('.');
+        string root = dot >= 0 ? propertyPath.Substring(0, dot) : propertyPath;
+        return IgnoredUnityEditorProperties.Contains(root);
+    }
+
+    public static bool TrySet(object target, string path, string scalar, object reference, out string error,
+        Func<object, Type, object> convertReference = null)
     {
         try
         {
@@ -19,7 +52,7 @@ internal static class UnityPropertyPath
                 throw new ArgumentException("Target and property path are required.");
             var segments = path.Split('.');
             if (segments.Length > 128) throw new ArgumentException("Property path is too deep.");
-            Set(target, target.GetType(), segments, 0, scalar, reference);
+            Set(target, target.GetType(), segments, 0, scalar, reference, convertReference);
             error = null;
             return true;
         }
@@ -31,11 +64,20 @@ internal static class UnityPropertyPath
         }
     }
 
-    private static object Set(object current, Type type, string[] path, int index, string scalar, object reference)
+    private static object Set(object current, Type type, string[] path, int index, string scalar, object reference,
+        Func<object, Type, object> convertReference)
     {
         if (index == path.Length)
         {
-            if (reference != null && type.IsInstanceOfType(reference)) return reference;
+            if (reference != null)
+            {
+                if (type.IsInstanceOfType(reference)) return reference;
+                if (convertReference != null)
+                {
+                    var converted = convertReference(reference, type);
+                    if (converted != null && type.IsInstanceOfType(converted)) return converted;
+                }
+            }
             if (type == typeof(string)) return scalar ?? string.Empty;
             var valueType = Nullable.GetUnderlyingType(type) ?? type;
             if (valueType == typeof(bool) && scalar is "0" or "1") return scalar == "1";
@@ -70,7 +112,7 @@ internal static class UnityPropertyPath
             for (int i = 0; i < size; i++)
             {
                 var value = original != null && i < original.Count ? original[i] : Default(elementType);
-                if (i == elementIndex) value = Set(value, elementType, path, index + 2, scalar, reference);
+                if (i == elementIndex) value = Set(value, elementType, path, index + 2, scalar, reference, convertReference);
                 if (type.IsArray) replacement[i] = value;
                 else replacement.Add(value);
             }
@@ -84,7 +126,7 @@ internal static class UnityPropertyPath
             if (arguments.Length != 2 || arguments[0] != typeof(string))
                 throw new ArgumentException("Only string-keyed Unity dictionaries are supported.");
             var key = path[index];
-            dictionary[key] = Set(dictionary.Contains(key) ? dictionary[key] : null, arguments[1], path, index + 1, scalar, reference);
+            dictionary[key] = Set(dictionary.Contains(key) ? dictionary[key] : null, arguments[1], path, index + 1, scalar, reference, convertReference);
             return current;
         }
 
@@ -92,13 +134,13 @@ internal static class UnityPropertyPath
         var field = type.GetField(path[index], flags);
         if (field != null && !field.IsInitOnly)
         {
-            field.SetValue(current, Set(field.GetValue(current), field.FieldType, path, index + 1, scalar, reference));
+            field.SetValue(current, Set(field.GetValue(current), field.FieldType, path, index + 1, scalar, reference, convertReference));
             return current;
         }
         var property = type.GetProperty(path[index], flags);
         if (property != null && property.CanRead && property.CanWrite && property.GetIndexParameters().Length == 0)
         {
-            property.SetValue(current, Set(property.GetValue(current), property.PropertyType, path, index + 1, scalar, reference));
+            property.SetValue(current, Set(property.GetValue(current), property.PropertyType, path, index + 1, scalar, reference, convertReference));
             return current;
         }
         throw new MissingMemberException(type.Name, path[index]);

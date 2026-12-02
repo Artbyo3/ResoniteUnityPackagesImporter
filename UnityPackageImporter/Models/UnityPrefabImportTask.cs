@@ -43,6 +43,17 @@ internal class UnityPrefabImportTask : IUnityStructureImporter
     internal PreparedImportItem PreparedItem { get; private set; }
     internal string ComposedYaml { get; private set; }
     internal AuthoredAppearanceSnapshot AppearanceSnapshot { get; private set; }
+
+    private static bool HasImportedHumanoidModel(IReadOnlyDictionary<ulong, IUnityObject> unityObjects)
+    {
+        foreach (var instance in unityObjects.Values.OfType<FrooxEngineRepresentation.GameObjectTypes.PrefabInstance>())
+        {
+            if (instance.importask == null) continue;
+            if (ModelMetaParser.ParseFile(instance.importask.file + UnityPackageImporter.UNITY_META_EXTENSION).HumanBones.Count > 0)
+                return true;
+        }
+        return false;
+    }
     internal IReadOnlyDictionary<long, InitialAppearanceRenderer> AuthoredAppearanceRenderers { get; private set; } =
         new Dictionary<long, InitialAppearanceRenderer>();
     public UnityProjectImporter unityProjectImporter { get; set; }
@@ -212,11 +223,16 @@ internal class UnityPrefabImportTask : IUnityStructureImporter
             if (avatarManifest != null)
             {
                 ConversionPlan = AvatarBuildPlanner.CreatePlan(avatarManifest, Path.GetFileName(ID.Value));
+                bool hasHumanoidModel = HasImportedHumanoidModel(existingIUnityObjects);
                 if (avatarManifest.IsModularAvatarAttachment)
                 {
 
 
                     AvatarPlanExecution.DeferSupportedInstallation(ConversionPlan);
+                }
+                else if (!ConversionPlan.HasErrors && AvatarPlanExecution.IsStandaloneAvatarAddon(avatarManifest, ConversionPlan, hasHumanoidModel))
+                {
+                    AvatarPlanExecution.DeferStandaloneAddon(ConversionPlan);
                 }
                 else if (!ConversionPlan.HasErrors)
                 {

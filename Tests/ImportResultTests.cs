@@ -268,6 +268,49 @@ internal static class ImportResultTests
             check(snapshot.Count == 1 && metrics.Snapshot().Count == 2, "Snapshots must be stable and disposal idempotent.");
             check(snapshot[0].ScheduledItems == 3 && snapshot[0].Elapsed >= TimeSpan.Zero, "Stage timing must describe scheduled work.");
         });
+        test("Standalone avatar addon prefab defers host-target attachment without failing keep-in-world readiness", () =>
+        {
+            var addonManifest = new AvatarPackageManifest
+            {
+                ModularAvatarComponents = new[]
+                {
+                    new ModularAvatarComponentDefinition { Kind = ModularAvatarComponentKind.BoneProxy, BoneReference = 10, BoneProxySubPath = "HeadProxy" }
+                }
+            };
+            var addonPlan = new AvatarBuildPlan();
+            addonPlan.AddOperation(new BoneAttachmentOperation
+            {
+                Source = new() { Framework = "ModularAvatar", ComponentFileId = 10 },
+                SourceObjectFileId = 1,
+                TargetHumanoidBone = 10
+            });
+            addonPlan.AddOperation(new ArmatureMergeOperation
+            {
+                Source = new() { Framework = "VRCFury", ComponentFileId = 11 },
+                SourceArmatureRootFileId = 2,
+                TargetHumanoidBone = 10
+            });
+
+            check(AvatarPlanExecution.IsStandaloneAvatarAddon(addonManifest, addonPlan, hasHumanoidModel: false),
+                "Standalone BoneProxy / VRCFury humanoid-target prefab must classify as standalone avatar addon.");
+            check(!AvatarPlanExecution.IsStandaloneAvatarAddon(addonManifest, addonPlan, hasHumanoidModel: true),
+                "Prefab with an imported humanoid model must not skip host attachment.");
+            check(!AvatarPlanExecution.IsStandaloneAvatarAddon(
+                new AvatarPackageManifest { Avatars = new[] { new VrcAvatarDefinition() } }, addonPlan, hasHumanoidModel: false),
+                "Avatar prefab must not skip attachment.");
+            check(!AvatarPlanExecution.IsStandaloneAvatarAddon(
+                new AvatarPackageManifest { Animators = new[] { new UnityAnimatorDefinition() } }, addonPlan, hasHumanoidModel: false),
+                "Prefab with an Animator must not be treated as a hostless addon.");
+
+            AvatarPlanExecution.DeferStandaloneAddon(addonPlan);
+            check(addonPlan.Operations.All(op => op.ExecutionState == AvatarOperationExecutionState.RequiresHostAvatar),
+                "Standalone addon operations must be deferred with RequiresHostAvatar.");
+            var result = Result(addonPlan, native: NativeAvatarReadiness.NotApplicable);
+            check(result.StructureReady && result.CanPerform(ImportOutputAction.KeepObject) &&
+                !result.Issues.Contains(ImportResultIssue.ConversionFailed) &&
+                !result.Issues.Contains(ImportResultIssue.ConversionNotCompleted),
+                "Deferred standalone addon must stay keep-in-world ready without blocking ConversionFailed/ConversionNotCompleted.");
+        });
     }
 
     private static AvatarBuildPlan Plan(int count = 1)

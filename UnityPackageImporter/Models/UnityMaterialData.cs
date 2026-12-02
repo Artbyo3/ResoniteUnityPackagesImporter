@@ -26,6 +26,10 @@ internal sealed class UnityMaterialData
         Colors.TryGetValue(name, out var value) ? value : fallback;
     public string? Texture(string name) => Textures.TryGetValue(name, out var value) ? value.guid : null;
 
+    internal static bool IsYamlMaterialPath(string? path) =>
+        !string.IsNullOrWhiteSpace(path) &&
+        string.Equals(Path.GetExtension(path), ".mat", StringComparison.OrdinalIgnoreCase);
+
     public static UnityMaterialData Parse(string yaml)
     {
         var stream = new YamlStream();
@@ -33,8 +37,15 @@ internal sealed class UnityMaterialData
             @"(?m)^  stringTagMap:[ \t]*\r?\n    :[ \t]*\r?\n(?=  [^ \t\r\n]|\z)",
             "  stringTagMap: {}\n", RegexOptions.CultureInvariant);
         stream.Load(new StringReader(normalized));
-        if (stream.Documents.Count != 1 || Child(stream.Documents[0].RootNode, "Material") is not YamlMappingNode material)
+        var materialDocs = new List<YamlMappingNode>();
+        foreach (var doc in stream.Documents)
+        {
+            if (Child(doc.RootNode, "Material") is YamlMappingNode docMaterial)
+                materialDocs.Add(docMaterial);
+        }
+        if (materialDocs.Count != 1)
             throw new InvalidDataException("Expected one Unity Material document.");
+        var material = materialDocs[0];
         var data = new UnityMaterialData
         {
             Name = Text(Child(material, "m_Name")),

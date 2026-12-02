@@ -37,6 +37,7 @@ public partial class SkinnedMeshRenderer : IUnityObject
         if (instanciated) return;
         if (importer is UnitySceneImportTask scene && scene.TryDeferObject(this)) return;
         bool NotFromInLinePrefab = true;
+        PrefabInstance resolvedPrefab = null;
         instanciated = true;
 
         if (IsStaticMesh)
@@ -62,6 +63,7 @@ public partial class SkinnedMeshRenderer : IUnityObject
                             await parentobj_inc.InstanciateAsync(importer);
                             await default(ToWorld);
                             prefab = parentobj_inc as PrefabInstance;
+                            resolvedPrefab = prefab;
 
                             if (prefab != null && prefab.TryFindObject(this.m_CorrespondingSourceObject, out IUnityObject gameobj))
                             {
@@ -284,6 +286,66 @@ public partial class SkinnedMeshRenderer : IUnityObject
 
             await default(ToBackground);
         }
+        else if (!IsStaticMesh && m_Bones != null && m_Bones.Count > 0)
+        {
+            await default(ToWorld);
+            await ImportMeshReadiness.WaitAsync(new[] { FoundMesh }, importer.unityProjectImporter.Session?.Token ?? default);
+            await default(ToWorld);
+            var overrideCandidates = new List<(string Name, Slot Bone)>();
+            foreach (var reference in m_Bones)
+            {
+                if (reference == null || !reference.TryGetValue("fileID", out var fileId) || fileId == 0)
+                    continue;
+                Transform transform = null;
+                if (importer.existingIUnityObjects.TryGetValue(fileId, out var entry) && entry is Transform directTransform)
+                {
+                    transform = directTransform;
+                }
+                else if (resolvedPrefab?.PrefabHashes != null)
+                {
+                    var matching = resolvedPrefab.PrefabHashes
+                        .Where(pair => pair.Key.fileID == unchecked((long)fileId) && pair.Value is Transform)
+                        .Select(pair => (Transform)pair.Value)
+                        .Distinct()
+                        .Take(2)
+                        .ToArray();
+                    if (matching.Length == 1)
+                        transform = matching[0];
+                }
+                if (transform == null) continue;
+                await transform.InstanciateAsync(importer);
+                await default(ToWorld);
+                importer.unityProjectImporter.Session?.Check();
+                Slot boneSlot = transform.parentHashedGameObj?.frooxEngineSlot;
+                if (boneSlot == null &&
+                    importer.existingIUnityObjects.TryGetValue(transform.m_GameObjectID, out var gameEntry) &&
+                    gameEntry is GameObject game)
+                    boneSlot = game.frooxEngineSlot;
+                if (boneSlot == null || boneSlot.IsDestroyed) continue;
+                overrideCandidates.Add((boneSlot.Name, boneSlot));
+            }
+
+            if (overrideCandidates.Count > 0 && FoundMesh.Mesh.Asset?.Data is { } meshData && meshData.BoneCount > 0)
+            {
+                var existingCandidates = FoundMesh.Bones
+                    .Where(slot => slot != null && !slot.IsDestroyed)
+                    .Select(slot => (slot.Name, slot));
+                var merged = SkinBoneMapping.MergeOverrideCandidates(existingCandidates, overrideCandidates);
+                try
+                {
+                    var mapped = SkinBoneMapping.Resolve(meshData.Bones.Select(bone => bone.Name), merged,
+                        readInfluences: () => (meshData.VertexCount, ReadSkinInfluences(meshData)));
+                    FoundMesh.Bones.Clear();
+                    foreach (var bone in mapped) FoundMesh.Bones.Add().Target = bone;
+                    SkinnedBoundsPolicy.ApplyAfterBones(FoundMesh, "Unity prefab override");
+                }
+                catch (InvalidDataException ex)
+                {
+                    UnityPackageImporter.Warn($"Skipped partial m_Bones override on '{FoundMesh.Slot.Name}': {ex.Message}");
+                }
+            }
+            await default(ToBackground);
+        }
 
         await default(ToWorld);
         BlendShapeDefaults.ApplyNamed(m_BlendShapeWeights, SourceBlendShapeNames, FoundMesh.BlendShapeIndex,
@@ -310,15 +372,32 @@ public partial class SkinnedMeshRenderer : IUnityObject
                         await default(ToWorld);
                         importer.unityProjectImporter.ClearMissingMaterial(FoundMesh, i);
                         string filemat = importer.unityProjectImporter.AssetIDDict[material.guid];
-                        if (MaterialSlotAssignment.ReplacesExistingSlot(i, materials.Count))
+                        if (UnityMaterialData.IsYamlMaterialPath(filemat))
                         {
-                            materials[i] = new FileImportHelperTaskMaterial(material.guid, filemat, importer.unityProjectImporter);
-                            UnityPackageImporter.Msg("Imported a material at index \"" + i + "\" on skinnedmeshrenderer named \"" + FoundMesh.Slot.Name + "\" by replacing one of the indices");
+                            if (MaterialSlotAssignment.ReplacesExistingSlot(i, materials.Count))
+                            {
+                                materials[i] = new FileImportHelperTaskMaterial(material.guid, filemat, importer.unityProjectImporter);
+                                UnityPackageImporter.Msg("Imported a material at index \"" + i + "\" on skinnedmeshrenderer named \"" + FoundMesh.Slot.Name + "\" by replacing one of the indices");
+                            }
+                            else
+                            {
+                                materials.Add(new FileImportHelperTaskMaterial(material.guid, filemat, importer.unityProjectImporter));
+                                UnityPackageImporter.Msg("Imported a material at index \"" + i + "\" on skinnedmeshrenderer named \"" + FoundMesh.Slot.Name + "\" by tacking onto the end.");
+                            }
+                        }
+                        else if (MaterialSlotAssignment.ReplacesExistingSlot(i, materials.Count))
+                        {
+                            if (materials[i].ismissing && i < FoundMesh.Materials.Count && FoundMesh.Materials[i] != null)
+                                materials[i] = new FileImportHelperTaskMaterial(importer.unityProjectImporter, FoundMesh.Materials[i]);
+                            UnityPackageImporter.Msg("Preserved native material at index \"" + i + "\" on skinnedmeshrenderer named \"" + FoundMesh.Slot.Name + "\" for non-.mat asset reference.");
                         }
                         else
                         {
-                            materials.Add(new FileImportHelperTaskMaterial(material.guid, filemat, importer.unityProjectImporter));
-                            UnityPackageImporter.Msg("Imported a material at index \"" + i + "\" on skinnedmeshrenderer named \"" + FoundMesh.Slot.Name + "\" by tacking onto the end.");
+                            var preserved = i < FoundMesh.Materials.Count && FoundMesh.Materials[i] != null
+                                ? new FileImportHelperTaskMaterial(importer.unityProjectImporter, FoundMesh.Materials[i])
+                                : new FileImportHelperTaskMaterial(importer.unityProjectImporter);
+                            materials.Add(preserved);
+                            UnityPackageImporter.Msg("Preserved native material at index \"" + i + "\" on skinnedmeshrenderer named \"" + FoundMesh.Slot.Name + "\" for non-.mat asset reference.");
                         }
 
                         await default(ToBackground);

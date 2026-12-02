@@ -304,5 +304,57 @@ internal static class AvatarPhysBoneTests
             check(authoredPlan.CanBuild && authoredPlan.Bones.Count == 1 && authoredPlan.Bones[0].RootTransformId == 80,
                 "Expected PhysBone targeting stripped transform via AuthoredAppearanceHierarchy to resolve Transform 80.");
         });
+
+        test("PhysBone tuning honors Advanced stiffness while preserving Simplified defaults and capsule/endpoint helpers", () =>
+        {
+            var simplified = PhysBoneTuning.Map(new AvatarPhysBoneDefinition { IntegrationType = 0, Stiffness = 0.75f, LimitType = 0 }, 0.05f);
+            check(simplified.Stiffness == 0f, "Simplified integration with no angle limit must preserve zero stiffness, got " + simplified.Stiffness);
+            var advanced = PhysBoneTuning.Map(new AvatarPhysBoneDefinition { IntegrationType = 1, Stiffness = 0.75f, LimitType = 0 }, 0.05f);
+            check(Math.Abs(advanced.Stiffness - 0.75f) < 0.0001f, "Advanced integration must apply authored stiffness, got " + advanced.Stiffness);
+            var advancedWithLimit = PhysBoneTuning.Map(new AvatarPhysBoneDefinition { IntegrationType = 1, Stiffness = 0.25f, LimitType = 1, MaxAngle = 60f }, 0.05f);
+            check(Math.Abs(advancedWithLimit.Stiffness - 0.5f) < 0.0001f, "Advanced integration must take Max(stiffness, limitStiffness), got " + advancedWithLimit.Stiffness);
+
+            check(!PhysBoneTuning.HasNonZeroEndpoint(new UnityPosition(0f, 0f, 0f)), "Zero endpoint must not synthesize child bone.");
+            check(PhysBoneTuning.HasNonZeroEndpoint(new UnityPosition(0f, -0.1f, 0f)), "Non-zero endpoint must synthesize child bone.");
+
+            var shortCapsule = PhysBoneTuning.CapsuleSphereOffsets(0.1f, 0.2f);
+            check(shortCapsule.Length == 1 && shortCapsule[0] == 0f, "Sphere-sized capsule must emit single centered offset.");
+            var tallCapsule = PhysBoneTuning.CapsuleSphereOffsets(0.05f, 0.30f);
+            check(tallCapsule.Length is >= 2 and <= 5 &&
+                  Math.Abs(tallCapsule[0] + 0.1f) < 0.0001f &&
+                  Math.Abs(tallCapsule[^1] - 0.1f) < 0.0001f,
+                "Tall capsule must emit 2..5 symmetric offsets spanning [-halfSpan, +halfSpan].");
+        });
+
+        test("PhysBone planner validates integration/shape types and emits diagnostics for approximated settings", () =>
+        {
+            string advancedYaml = BaseScene() + PhysBone()
+                .Replace("  multiChildType: 0\n", "  multiChildType: 2\n")
+                .Replace("  allowPosing: 1\n", "  integrationType: 1\n  isAnimated: 1\n  immobileType: 1\n  maxStretch: 0.25\n  allowPosing: 0\n");
+            var plan = AvatarPhysBonePlanner.Compile(advancedYaml, 1);
+            check(plan.CanBuild && plan.Bones.Count == 1 && plan.Bones[0].IntegrationType == 1 &&
+                  plan.Bones[0].IsAnimated && plan.Bones[0].ImmobileType == 1, Describe(plan));
+            check(plan.Diagnostics.Any(d => d.Code == "PHYSBONE_PARAMETERS_APPROXIMATED" &&
+                  d.Message.Contains("maxStretch") && d.Message.Contains("isAnimated") &&
+                  d.Message.Contains("immobileType") && d.Message.Contains("multiChildType") && d.Message.Contains("allowPosing=false")),
+                Describe(plan));
+
+            var badIntegration = AvatarPhysBonePlanner.Compile(BaseScene() + PhysBone().Replace("  allowPosing: 1\n", "  integrationType: 4\n  allowPosing: 1\n"), 1);
+            check(badIntegration.Bones.Count == 0 && badIntegration.Diagnostics.Any(d => d.Code == "PHYSBONE_INTEGRATION_TYPE"), Describe(badIntegration));
+
+            var badCollider = AvatarPhysBonePlanner.Compile(BaseScene() + PhysBoneCollider(shapeType: 9), 1);
+            check(badCollider.Colliders.Count == 0 && badCollider.Diagnostics.Any(d => d.Code == "PHYSBONE_COLLIDER_SHAPE_TYPE"), Describe(badCollider));
+
+            string colliderModes = BaseScene() +
+                PhysBoneCollider(compId: 601, shapeType: 1, radius: 0.05f, height: 0.25f) +
+                PhysBoneCollider(compId: 602, shapeType: 2) +
+                PhysBoneCollider(compId: 603, shapeType: 0).Replace("  insideBounds: 0\n", "  insideBounds: 1\n");
+            var modePlan = AvatarPhysBonePlanner.Compile(colliderModes, 1);
+            check(modePlan.CanBuild &&
+                  modePlan.Diagnostics.Any(d => d.Code == "PHYSBONE_COLLIDER_CAPSULE_APPROXIMATED" && d.SourceId == 601) &&
+                  modePlan.Diagnostics.Any(d => d.Code == "PHYSBONE_COLLIDER_PLANE_UNSUPPORTED" && d.SourceId == 602) &&
+                  modePlan.Diagnostics.Any(d => d.Code == "PHYSBONE_COLLIDER_INSIDE_BOUNDS_UNSUPPORTED" && d.SourceId == 603),
+                Describe(modePlan));
+        });
     }
 }

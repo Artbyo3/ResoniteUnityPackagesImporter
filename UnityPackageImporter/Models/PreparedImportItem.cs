@@ -355,11 +355,17 @@ internal sealed class PreparedImportItem
                             ? AvatarOperationSeverity.Info : AvatarOperationSeverity.Warning, diagnostic.Message,
                             diagnostic.SourceId.ToString(System.Globalization.CultureInfo.InvariantCulture), diagnostic.Code);
                     }
-                    if (physBonePlan.CanBuild && (physBonePlan.Bones.Count > 0 || physBonePlan.Colliders.Count > 0))
+                    if (physBonePlan.CanBuild && physBonePlan.Colliders.Count > 0)
+                    {
+                        ConversionPlan.AddDiagnostic(AvatarOperationSeverity.Info,
+                            $"Skipped {physBonePlan.Colliders.Count} VRCPhysBoneCollider(s): Resonite DynamicBoneSphereColliders lack native capsule/plane/insideBounds and rest-pose exclusion; add colliders manually if needed.",
+                            avatar.GameObjectFileId.ToString(System.Globalization.CultureInfo.InvariantCulture), "PHYSBONE_COLLIDERS_SKIPPED");
+                    }
+                    if (physBonePlan.CanBuild && physBonePlan.Bones.Count > 0)
                     {
                         await AvatarPhysBoneRuntime.BuildAsync(physBonePlan, root, existingIUnityObjects, Project, token, authoredSnapshot);
                         ConversionPlan.AddDiagnostic(AvatarOperationSeverity.Info,
-                            $"Created {physBonePlan.Bones.Count} native DynamicBone chains and {physBonePlan.Colliders.Count} colliders from VRCPhysBones. Native Resonite physics behavior approximates PhysBone.",
+                            $"Created {physBonePlan.Bones.Count} native DynamicBone chains from VRCPhysBones (colliders skipped for manual setup).",
                             avatar.GameObjectFileId.ToString(System.Globalization.CultureInfo.InvariantCulture), "PHYSBONE_BUILT");
                     }
                 }

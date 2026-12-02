@@ -321,7 +321,16 @@ public class FileImportTaskScene
                         if (copy.importer.AssetIDDict.TryGetValue(material.guid, out string matPath))
                         {
                             await default(ToWorld);
-                            materialtask = new FileImportHelperTaskMaterial(material.guid, matPath, copy.importer);
+                            if (UnityMaterialData.IsYamlMaterialPath(matPath))
+                            {
+                                materialtask = new FileImportHelperTaskMaterial(material.guid, matPath, copy.importer);
+                            }
+                            else
+                            {
+                                materialtask = i < mesh.Materials.Count && mesh.Materials[i] != null
+                                    ? new FileImportHelperTaskMaterial(copy.importer, mesh.Materials[i])
+                                    : new FileImportHelperTaskMaterial(copy.importer);
+                            }
                             await default(ToBackground);
                         }
                         else

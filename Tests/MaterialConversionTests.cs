@@ -71,6 +71,40 @@ internal static class MaterialConversionTests
             Check(!LilToonSettings.NeedsMainBake(data), "Identity HSVG needs no bake.");
         });
         test("Material parser rejects non-material files", () => Reject<InvalidDataException>(() => UnityMaterialData.Parse("GameObject: {}")));
+        test("Material parser accepts trailing editor extension documents and validates .mat paths", () =>
+        {
+            var multiDoc = UnityMaterialData.Parse("""
+                %YAML 1.1
+                %TAG !u! tag:unity3d.com,2011:
+                --- !u!21 &2100000
+                Material:
+                  m_Name: TrailingDocMat
+                  m_Shader: {fileID: 4800000, guid: shader, type: 3}
+                  m_SavedProperties:
+                    m_Floats:
+                    - _Cutoff: 0.25
+                --- !u!1002 &2100001
+                EditorExtensionImpl:
+                  serializedVersion: 6
+                """);
+            Check(multiDoc.Name == "TrailingDocMat" && multiDoc.ShaderGuid == "shader" && multiDoc.Number("_Cutoff") == 0.25f,
+                "Expected single Material document beside trailing EditorExtensionImpl document to parse.");
+            Reject<InvalidDataException>(() => UnityMaterialData.Parse("""
+                %YAML 1.1
+                %TAG !u! tag:unity3d.com,2011:
+                --- !u!21 &1
+                Material: {}
+                --- !u!21 &2
+                Material: {}
+                """));
+            Check(UnityMaterialData.IsYamlMaterialPath("Assets/Mats/Skin.mat") && UnityMaterialData.IsYamlMaterialPath("SKIN.MAT"),
+                "Expected .mat paths to be recognized.");
+            Check(!UnityMaterialData.IsYamlMaterialPath("Assets/Model/Mesh.fbx") &&
+                  !UnityMaterialData.IsYamlMaterialPath("Assets/Tex.png") &&
+                  !UnityMaterialData.IsYamlMaterialPath("") &&
+                  !UnityMaterialData.IsYamlMaterialPath(null),
+                "Expected non-.mat asset paths to be rejected.");
+        });
         test("lilToon Multi blend modes follow the SDK", () =>
         {
             var data = new UnityMaterialData();
