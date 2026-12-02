@@ -194,8 +194,10 @@ internal sealed class PreparedImportItem
             Dictionary<string, VrcParameter> parsedParameters = null;
             try
             {
+                string avatarId = avatar.GameObjectFileId.ToString(System.Globalization.CultureInfo.InvariantCulture);
                 (menu, parsedParameters) = ExpressionMenuParser.LoadMenuHierarchy(
-                    avatar.ExpressionsMenu?.Guid, avatar.ExpressionParameters?.Guid, Project.AssetIDDict);
+                    avatar.ExpressionsMenu?.Guid, avatar.ExpressionParameters?.Guid, Project.AssetIDDict,
+                    (code, message) => ConversionPlan.AddDiagnostic(AvatarOperationSeverity.Warning, message, avatarId, code));
                 if (menu != null && menu.Controls.Count > 0)
                 {
                     var bind = await BuildFxTogglesAsync(avatar, root, composedYaml, authoredRenderers, parsedParameters);

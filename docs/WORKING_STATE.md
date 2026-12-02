@@ -32,15 +32,29 @@ Branch `fix/real-avatar-runtime-bugs` (branched from `master` at `9190383`):
   `MoveTo`, and replaced actively corrupting/unwired runtime stubs (`Talking`,
   `VisemeBindings`, `WorldConstraint`, `WorldFixedObject`, `Blinking`,
   `VisibleInFirstPerson`) with warning diagnostics.
+- Fixed top 5 offline package-audit blockers (`--audit-packages` sweep across
+  17 local cached extracted directories, read-only):
+  - Constraint sequence/3-component Euler offsets (`SourceNumberReader`,
+    `AvatarConstraintPlanner`).
+  - Stripped FBX transform handling in Modular Avatar initial appearance and
+    wardrobe hierarchy (`ModularAvatarInitialAppearance`,
+    `ModularAvatarWardrobeCompiler`, `AvatarPackageIndex.RequiresAuthoredSnapshot`).
+  - VRChat FX `Bool`-as-`Float` parameters via `Greater`/`Less` transitions
+    (`VrcFxLayerCompiler`).
+  - Diagnostic-tolerant `ExpressionMenuParser.ParseParameterYamlWithDiagnostics`
+    for empty slots, duplicate names, and out-of-range defaults (wired in
+    `PreparedImportItem` and `OfflinePackageAuditor`).
+  - 1-bone rigid serialized skins (`UnitySerializedMesh`) and unused all-zero
+    bind poses (`UnitySerializedSkinData`).
 
 ## Next actionable dependency
 
-- Owner live test of installed checkpoint `D3585EBB` (from
-  `fix/real-avatar-runtime-bugs`, installed 2026-12-01 with Resonite closed;
-  ready for live test, not yet live-verified): check Yumeka FX toggles, Costume
-  selector, HeartEye/KirakiraEye exclusivity, PhysBones/constraints on stripped
-  FBX bones, and whether any `GoBone`/`S1N` model-object prefab overrides still
-  miss due to FBX node-hierarchy differences beyond nested renderer paths and
+- Owner install and live test of the updated `fix/real-avatar-runtime-bugs`
+  build (superseding installed `D3585EBB`, which does not yet include the 5
+  offline-audit fixes above): check Yumeka FX toggles, Costume selector,
+  HeartEye/KirakiraEye exclusivity, PhysBones/constraints on stripped FBX bones,
+  and whether any `GoBone`/`S1N` model-object prefab overrides still miss due to
+  FBX node-hierarchy differences beyond nested renderer paths and
   `internalIDToNameTable`.
 - .NET 11 runtime (`2026.11.30`, ResoniteModLoader 5.0.4 + Harmony 3.0.0):
   both non-async `UniversalImporter.Import` overloads are hooked; engine API
@@ -53,13 +67,18 @@ Branch `fix/real-avatar-runtime-bugs` (branched from `master` at `9190383`):
 ## Latest automated validation (2026-12-01, `fix/real-avatar-runtime-bugs`)
 
 - Build (`--no-incremental`, Release): 0 errors, 79 warnings.
-- Test: 1495/1495 passed.
+- Test: 1502/1502 passed.
 - UI bundle audit: 3/3 PASS (station, pre-import, error-report, version 1.0.10).
 - Python tests: 28/28 passed.
 - Docs-site tests: 95/95 passed.
+- Offline package audit (`--audit-packages` across local extracted cache,
+  read-only): 17 packages, 151/151 serialized meshes parsed, 16 constraints,
+  1387 PhysBones, 692 colliders, 5 FX layers; `CONSTRAINT_MALFORMED_NUMBER`,
+  `MA_WARDROBE_HIERARCHY` duplicate ownership, `FX_PARAMETER_TYPE`, and
+  `MENU_LOAD_FAILED` dropped to 0.
 - Not run (engine-bound): `Tests/ModelUnits`, `Tests/Textures`,
   `--serialized-skin`, `--engine-api`/`--dump-type`, `scripts/RunStationDemo.py`,
-  and all in-game checks.
+  `scripts/Install-Mod.ps1`, and all in-game checks.
 
 ## Installed versus live-verified
 

@@ -61,39 +61,132 @@ public static class ExpressionMenuParser
         foreach (var node in entries.Children)
         {
             token.ThrowIfCancellationRequested();
-            if (node is not YamlMappingNode entry || Get(entry, "name") is not YamlScalarNode name ||
-                string.IsNullOrWhiteSpace(name.Value) || name.Value.Contains('\0'))
-                throw new InvalidDataException("Expression parameter requires an exact scalar name.");
-            if (Get(entry, "valueType") is not YamlScalarNode typeNode ||
-                !int.TryParse(typeNode.Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int type) || type is < 0 or > 2)
-                throw new InvalidDataException("Expression parameter requires a known value type.");
-            float value = 0;
-            var valueNode = Get(entry, "defaultValue");
-            if (valueNode != null && (valueNode is not YamlScalarNode scalar ||
-                !float.TryParse(scalar.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out value) || !float.IsFinite(value)))
-                throw new InvalidDataException("Expression parameter default must be finite.");
-            if (type == 0 && (value < 0 || value > 255 || value != MathF.Truncate(value)) ||
-                type == 1 && (value < -1 || value > 1) || type == 2 && value is not (0 or 1))
-                throw new InvalidDataException("Expression parameter default is outside its declared SDK type.");
-            var parameter = new VrcParameter
-            {
-                Name = name.Value, ValueType = type, DefaultValue = value, HasDefaultValue = valueNode != null,
-                Saved = Flag(entry, "saved", true), Synced = Flag(entry, "networkSynced", true)
-            };
-            if (!result.TryAdd(parameter.Name, parameter)) throw new InvalidDataException("Duplicate expression parameter name: " + parameter.Name);
+            if (!TryParseParameterEntry(node, out var parameter, out _, out string error))
+                throw new InvalidDataException(error);
+            if (!result.TryAdd(parameter.Name, parameter))
+                throw new InvalidDataException("Duplicate expression parameter name: " + parameter.Name);
         }
         return result;
     }
 
+    internal static Dictionary<string, VrcParameter> ParseParameterYamlWithDiagnostics(
+        string yaml,
+        Action<string, string> onDiagnostic,
+        CancellationToken token = default)
+    {
+        var body = ParseAssetBody(yaml, token);
+        if (Get(body, "parameters") is not YamlSequenceNode entries)
+            throw new InvalidDataException("Expression parameters require one unambiguous serialized parameter asset.");
+        var result = new Dictionary<string, VrcParameter>(StringComparer.Ordinal);
+        var conflictedNames = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var node in entries.Children)
+        {
+            token.ThrowIfCancellationRequested();
+            if (!TryParseParameterEntry(node, out var parameter, out string code, out string error))
+            {
+                onDiagnostic?.Invoke(code, error);
+                continue;
+            }
+            if (conflictedNames.Contains(parameter.Name))
+                continue;
+            if (result.TryGetValue(parameter.Name, out var existing))
+            {
+                if (existing.ValueType == parameter.ValueType && existing.DefaultValue == parameter.DefaultValue)
+                {
+                    onDiagnostic?.Invoke("EXPRESSION_PARAM_DUPLICATE", "Duplicate expression parameter name '" + parameter.Name + "'; retained identical definition.");
+                }
+                else
+                {
+                    onDiagnostic?.Invoke("EXPRESSION_PARAM_CONFLICT", "Conflicting duplicate expression parameter '" + parameter.Name + "'; omitted ambiguous parameter.");
+                    result.Remove(parameter.Name);
+                    conflictedNames.Add(parameter.Name);
+                }
+                continue;
+            }
+            result.Add(parameter.Name, parameter);
+        }
+        return result;
+    }
+
+    private static bool TryParseParameterEntry(YamlNode node, out VrcParameter parameter, out string code, out string error)
+    {
+        parameter = null;
+        code = "";
+        error = "";
+        if (node is not YamlMappingNode entry || Get(entry, "name") is not YamlScalarNode name)
+        {
+            code = "EXPRESSION_PARAM_INVALID";
+            error = "Expression parameter requires an exact scalar name.";
+            return false;
+        }
+        if (string.IsNullOrWhiteSpace(name.Value))
+        {
+            code = "EXPRESSION_PARAM_EMPTY";
+            error = "Expression parameter has an empty name and was skipped.";
+            return false;
+        }
+        if (name.Value.Contains('\0'))
+        {
+            code = "EXPRESSION_PARAM_INVALID";
+            error = "Expression parameter requires an exact scalar name.";
+            return false;
+        }
+        if (Get(entry, "valueType") is not YamlScalarNode typeNode ||
+            !int.TryParse(typeNode.Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int type) || type is < 0 or > 2)
+        {
+            code = "EXPRESSION_PARAM_INVALID";
+            error = "Expression parameter requires a known value type.";
+            return false;
+        }
+        float value = 0;
+        var valueNode = Get(entry, "defaultValue");
+        if (valueNode != null && (valueNode is not YamlScalarNode scalar ||
+            !float.TryParse(scalar.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out value) || !float.IsFinite(value)))
+        {
+            code = "EXPRESSION_PARAM_DEFAULT";
+            error = "Expression parameter default must be finite.";
+            return false;
+        }
+        if (type == 0 && (value < 0 || value > 255 || value != MathF.Truncate(value)) ||
+            type == 1 && (value < -1 || value > 1) || type == 2 && value is not (0 or 1))
+        {
+            code = "EXPRESSION_PARAM_DEFAULT";
+            error = "Expression parameter default is outside its declared SDK type.";
+            return false;
+        }
+        if (!TryFlag(entry, "saved", true, out bool saved, out error) ||
+            !TryFlag(entry, "networkSynced", true, out bool synced, out error))
+        {
+            code = "EXPRESSION_PARAM_INVALID";
+            return false;
+        }
+        parameter = new VrcParameter
+        {
+            Name = name.Value, ValueType = type, DefaultValue = value, HasDefaultValue = valueNode != null,
+            Saved = saved, Synced = synced
+        };
+        return true;
+    }
+
     private static YamlNode Get(YamlMappingNode node, string key) => node.Children.TryGetValue(new YamlScalarNode(key), out var value) ? value : null;
 
-    private static bool Flag(YamlMappingNode node, string key, bool fallback)
+    private static bool TryFlag(YamlMappingNode node, string key, bool fallback, out bool result, out string error)
     {
+        error = "";
         var value = Get(node, key);
-        if (value == null) return fallback;
+        if (value == null)
+        {
+            result = fallback;
+            return true;
+        }
         if (value is not YamlScalarNode scalar || scalar.Value is not ("0" or "1" or "false" or "true"))
-            throw new InvalidDataException("Expression parameter flag must be a boolean: " + key);
-        return scalar.Value is "1" or "true";
+        {
+            result = fallback;
+            error = "Expression parameter flag must be a boolean: " + key;
+            return false;
+        }
+        result = scalar.Value is "1" or "true";
+        return true;
     }
 
     public static VrcMenu ParseMenu(string filePath, string guid)
@@ -210,11 +303,20 @@ public static class ExpressionMenuParser
     public static (VrcMenu RootMenu, Dictionary<string, VrcParameter> Parameters) LoadMenuHierarchy(
         string rootMenuGuid,
         string parametersGuid,
-        IDictionary<string, string> assetIdDict)
+        IDictionary<string, string> assetIdDict) =>
+        LoadMenuHierarchy(rootMenuGuid, parametersGuid, assetIdDict, null);
+
+    public static (VrcMenu RootMenu, Dictionary<string, VrcParameter> Parameters) LoadMenuHierarchy(
+        string rootMenuGuid,
+        string parametersGuid,
+        IDictionary<string, string> assetIdDict,
+        Action<string, string> onParameterDiagnostic)
     {
         var parameters = new Dictionary<string, VrcParameter>(StringComparer.Ordinal);
         if (TryResolveAsset(parametersGuid, assetIdDict, out string parametersPath) && File.Exists(parametersPath))
-            parameters = ParseParameters(parametersPath);
+            parameters = onParameterDiagnostic != null
+                ? ParseParameterYamlWithDiagnostics(File.ReadAllText(parametersPath), onParameterDiagnostic)
+                : ParseParameters(parametersPath);
 
         if (!TryResolveAsset(rootMenuGuid, assetIdDict, out string rootMenuPath) || !File.Exists(rootMenuPath))
             return (null, parameters);

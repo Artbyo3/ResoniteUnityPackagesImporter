@@ -49,19 +49,8 @@ public static partial class ModularAvatarInitialAppearance
         if (!documents.Values.Any(item => maMenuOrReactiveGuids.Contains(Script(item))))
             return Result();
 
-        var gameObjects = documents.Values.Where(item => item.ClassId == 1).ToDictionary(item => item.Id);
-        var transformByObject = new Dictionary<long, Document>();
-        var parent = new Dictionary<long, long>();
-        foreach (var transform in documents.Values.Where(item => item.ClassId is 4 or 224))
-        {
-            token.ThrowIfCancellationRequested();
-            long owner = Reference(transform.Body, "m_GameObject");
-            if (!transformByObject.TryAdd(owner, transform)) Report("HIERARCHY", "Duplicate Transform ownership.", transform.Id);
-            long father = Reference(transform.Body, "m_Father");
-            if (father != 0 && (!documents.TryGetValue(father, out var parentTransform) || parentTransform.ClassId is not (4 or 224)))
-                Report("HIERARCHY", "Unresolved parent Transform.", transform.Id);
-            else parent[owner] = father == 0 ? 0 : Reference(documents[father].Body, "m_GameObject");
-        }
+        var (gameObjects, transformByObject, parent, transformOwners) = BuildHierarchy(
+            documents, context.AuthoredHierarchy, (code, msg, src) => Report(code, msg, src), token);
         bool Within(long candidate, long ancestor)
         {
             var visited = new HashSet<long>();
@@ -83,26 +72,9 @@ public static partial class ModularAvatarInitialAppearance
             (Script(item) == MenuItemGuid || IsReactive(Script(item)) || Script(item) == AvatarPackageIndex.MenuInstallerScriptGuid)))
             return Result();
 
-        var ordered = new List<long>();
-        var visitedObjects = new HashSet<long>();
-        void Visit(long identity)
-        {
-            token.ThrowIfCancellationRequested();
-            if (!visitedObjects.Add(identity)) { Report("HIERARCHY", "Cyclic or repeated hierarchy child.", identity); return; }
-            ordered.Add(identity);
-            if (!transformByObject.TryGetValue(identity, out var transform)) { Report("HIERARCHY", "Missing Transform.", identity); return; }
-            foreach (var child in Sequence(transform.Body, "m_Children"))
-            {
-                long childTransform = ReferenceNode(child);
-                if (!documents.TryGetValue(childTransform, out var childDocument) || childDocument.ClassId is not (4 or 224))
-                { Report("HIERARCHY", "Unresolved child Transform.", identity); continue; }
-                long childObject = Reference(childDocument.Body, "m_GameObject");
-                if (!scoped.Contains(childObject) || parent.GetValueOrDefault(childObject) != identity)
-                    Report("HIERARCHY", "Child and parent identities disagree.", childTransform);
-                else Visit(childObject);
-            }
-        }
-        Visit(context.AvatarRootId);
+        var ordered = OrderScopedObjects(
+            context.AvatarRootId, documents, transformByObject, parent, transformOwners, scoped,
+            context.AuthoredHierarchy, (code, msg, src) => Report(code, msg, src), token);
         if (!scoped.SetEquals(ordered)) Report("HIERARCHY", "Incomplete child order; precedence cannot be inferred.");
         var components = new List<Document>();
         foreach (long identity in ordered)

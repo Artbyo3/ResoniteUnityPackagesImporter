@@ -61,13 +61,7 @@ internal sealed class UnitySerializedSkinData
         var poses = Items(mesh, "m_BindPose").Select(node =>
         {
             var matrix = Map(node);
-            var values = Enumerable.Range(0, 16).Select(index => Number(Text(matrix, "e" + index / 4 + index % 4))).ToArray();
-            var numeric = new Matrix4x4(values[0], values[1], values[2], values[3], values[4], values[5], values[6], values[7],
-                values[8], values[9], values[10], values[11], values[12], values[13], values[14], values[15]);
-            if (values[12] != 0 || values[13] != 0 || values[14] != 0 || values[15] != 1 ||
-                !float.IsFinite(numeric.GetDeterminant()) || numeric.GetDeterminant() == 0)
-                throw new InvalidDataException("Skin bind pose is singular or non-affine.");
-            return values;
+            return Enumerable.Range(0, 16).Select(index => Number(Text(matrix, "e" + index / 4 + index % 4))).ToArray();
         }).ToArray();
         if (poses.Length == 0 || poses.Length > 65535 || weights.Length != geometry.Positions.Length || indices.Length != weights.Length)
             throw new InvalidDataException("Skin bind poses or vertex influence counts are unavailable or invalid.");
@@ -86,6 +80,20 @@ internal sealed class UnitySerializedSkinData
             vertices[vertex] = new UnityVertexSkin(rawIndices.Select(value => (int)value).ToArray(), values);
         }
         var usedBones = vertices.SelectMany(vertex => vertex.BoneIndices.Where((bone, index) => vertex.Weights[index] > 0)).ToHashSet();
+        for (int bone = 0; bone < poses.Length; bone++)
+        {
+            float[] values = poses[bone];
+            if (!usedBones.Contains(bone) && values.All(v => v == 0f))
+            {
+                poses[bone] = new[] { 1f, 0f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 0f, 1f };
+                continue;
+            }
+            var numeric = new Matrix4x4(values[0], values[1], values[2], values[3], values[4], values[5], values[6], values[7],
+                values[8], values[9], values[10], values[11], values[12], values[13], values[14], values[15]);
+            if (values[12] != 0 || values[13] != 0 || values[14] != 0 || values[15] != 1 ||
+                !float.IsFinite(numeric.GetDeterminant()) || numeric.GetDeterminant() == 0)
+                throw new InvalidDataException("Skin bind pose is singular or non-affine.");
+        }
         for (int bone = 0; bone < bounds.Length; bone++)
         {
             var box = Map(bounds[bone]);

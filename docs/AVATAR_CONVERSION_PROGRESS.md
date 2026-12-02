@@ -4,6 +4,40 @@ Local work on 2026-10-24, based on master a93144b. This ledger is not a release
 announcement or a claim of complete avatar compatibility. No changes in this
 ledger have been confirmed by a live Resonite import.
 
+## Offline audit top-blocker fixes (`fix/real-avatar-runtime-bugs`, 2026-12-01)
+
+Implemented offline and verified against 1,502 C# regression tests and the
+offline `--audit-packages` sweep across 17 local extracted package directories
+(not yet installed or live-verified in Resonite):
+
+- Constraint offsets (`SourceNumberReader`, `AvatarConstraintPlanner`):
+  added `Vector3OrSequence` and `Vector4OrSequence` accepting sequence-encoded
+  `m_TranslationOffsets` / `m_RotationOffsets`, singular `m_TranslationOffset` /
+  `m_RotationOffset`, and 3-component Euler offsets (`w` defaults to 1);
+  `CONSTRAINT_MALFORMED_NUMBER` dropped from 16 to 0 and compiled constraints
+  rose from 0 to 16.
+- Modular Avatar stripped transforms (`ModularAvatarInitialAppearance`,
+  `ModularAvatarWardrobeCompiler`, `AvatarPackageIndex`): shared
+  `BuildHierarchy` and `OrderScopedObjects` now skip stripped FBX transforms
+  without `m_GameObject` when `AuthoredHierarchy` is absent and resolve
+  inherited transforms when present; `RequiresAuthoredSnapshot` now also covers
+  avatars with Modular Avatar components. `MA_WARDROBE_HIERARCHY` duplicate
+  Transform ownership dropped from 693 to 0.
+- VRChat FX `Bool`-as-`Float` parameters (`VrcFxLayerCompiler`): compiled
+  `Bool` expression parameters mapped to `Float` controller parameters via
+  in-range `Greater`/`Less` transition thresholds; `FX_PARAMETER_TYPE` dropped
+  from 129 to 0.
+- Diagnostic-tolerant expression parameters (`ExpressionMenuParser`,
+  `PreparedImportItem`): added `ParseParameterYamlWithDiagnostics` so blank
+  slots, identical duplicates, conflicting duplicates, and out-of-range
+  defaults produce per-entry diagnostics without aborting valid sibling
+  parameters (`MENU_LOAD_FAILED` dropped to 0).
+- Serialized skin decoding (`UnitySerializedMesh`, `UnitySerializedSkinData`):
+  added 1-bone rigid skin decoding (`ch12.dim == 0` with `ch13.dim == 1`) and
+  identity normalization for unused bones with all-zero `m_BindPose` matrices;
+  parsed serialized meshes across the local extracted cache rose from 124/151
+  to 151/151.
+
 ## Real-avatar runtime bug fixes (`fix/real-avatar-runtime-bugs`, 2026-12-01)
 
 Implemented offline and compiled (not yet installed or live-verified in Resonite):

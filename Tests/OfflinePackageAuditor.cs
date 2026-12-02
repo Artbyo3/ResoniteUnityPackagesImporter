@@ -16,6 +16,8 @@ internal static class OfflinePackageAuditor
         RegexOptions.Multiline | RegexOptions.CultureInvariant);
     private static readonly Regex AnyHeaderRegex = new(@"^--- !u!\d+ &-?\d+",
         RegexOptions.Multiline | RegexOptions.CultureInvariant);
+    private static readonly Regex NonEmptySkinFieldRegex = new(@"^\s*(?:m_BindPose|m_BonesAABB|m_Skin):\s*(?:\r?\n\s*-|\[[^\]]+\])",
+        RegexOptions.Multiline | RegexOptions.CultureInvariant);
 
     internal static int Run(string rootDirectory)
     {
@@ -89,9 +91,7 @@ internal static class OfflinePackageAuditor
                     var nextHeader = AnyHeaderRegex.Match(text, matches[i].Index + matches[i].Length);
                     int end = nextHeader.Success ? nextHeader.Index : text.Length;
                     string slice = text.Substring(start, end - start);
-                    bool hasSkin = slice.Contains("m_BindPose:", StringComparison.Ordinal) ||
-                                   slice.Contains("m_BonesAABB:", StringComparison.Ordinal) ||
-                                   slice.Contains("m_Skin:", StringComparison.Ordinal);
+                    bool hasSkin = NonEmptySkinFieldRegex.IsMatch(slice);
                     try
                     {
                         UnitySerializedMesh.Parse(text, fileId, includeSkin: hasSkin, out _);
@@ -169,7 +169,8 @@ internal static class OfflinePackageAuditor
                     try
                     {
                         (menu, parameters) = ExpressionMenuParser.LoadMenuHierarchy(
-                            avatar.ExpressionsMenu?.Guid ?? "", avatar.ExpressionParameters?.Guid ?? "", index.Assets);
+                            avatar.ExpressionsMenu?.Guid ?? "", avatar.ExpressionParameters?.Guid ?? "", index.Assets,
+                            (code, message) => RecordIssue("Menu", code, message));
                     }
                     catch (Exception ex) when (ex is InvalidDataException or YamlException or FormatException or OverflowException or IOException)
                     {

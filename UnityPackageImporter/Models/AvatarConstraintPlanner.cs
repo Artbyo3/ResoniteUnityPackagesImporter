@@ -162,8 +162,8 @@ public static class AvatarConstraintPlanner
             bool isActive = numbers.Int(body, 1, "m_IsContraintActive", "IsActive") != 0;
             float weight = Math.Clamp(numbers.Float(body, 1.0f, "m_Weight", "Weight"), 0f, 1f);
 
-            var posOffset = numbers.Vector3(body, "m_TranslationOffsets", "PositionOffset");
-            var rotOffset = numbers.Vector4(body, "m_RotationOffsets", "RotationOffset");
+            var posOffset = numbers.Vector3OrSequence(body, "m_TranslationOffset", "m_TranslationOffsets", "PositionOffset");
+            var rotOffset = numbers.Vector4OrSequence(body, "m_RotationOffset", "m_RotationOffsets", "RotationOffset");
 
             bool affX = numbers.Int(body, 1, "m_AffectTranslationX", "AffectTranslationX") != 0;
             bool affY = numbers.Int(body, 1, "m_AffectTranslationY", "AffectTranslationY") != 0;

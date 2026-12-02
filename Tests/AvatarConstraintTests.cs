@@ -282,5 +282,33 @@ internal static class AvatarConstraintTests
             check(authoredPlan.CanBuild && authoredPlan.Constraints.Count == 1 && authoredPlan.Constraints[0].TargetTransformId == 80,
                 "Expected constraint resolved via AuthoredAppearanceHierarchy to compile.");
         });
+
+        test("Constraints accept sequence offsets, empty offset lists, and 3-component Euler offsets while rejecting malformed sequence entries", () =>
+        {
+            string emptyList = BaseScene() + UnityParentConstraint(compId: 520, goId: 2, srcTransId: 103) +
+                "  m_TranslationOffsets: []\n  m_RotationOffsets: []\n";
+            var emptyPlan = AvatarConstraintPlanner.Compile(emptyList, 1);
+            check(emptyPlan.CanBuild && emptyPlan.Constraints.Count == 1, Describe(emptyPlan));
+
+            string seqOffsets = BaseScene() + UnityParentConstraint(compId: 521, goId: 2, srcTransId: 103) +
+                "  m_TranslationOffsets:\n  - {x: 0.1, y: 0.2, z: 0.3}\n" +
+                "  m_RotationOffsets:\n  - {x: 10, y: 20, z: 30}\n";
+            var seqPlan = AvatarConstraintPlanner.Compile(seqOffsets, 1);
+            check(seqPlan.CanBuild && seqPlan.Constraints.Count == 1, Describe(seqPlan));
+            check(Math.Abs(seqPlan.Constraints[0].PositionOffset.X - 0.1f) < 0.001f &&
+                  Math.Abs(seqPlan.Constraints[0].RotationOffset.Y - 20f) < 0.001f, "Expected sequence offset values.");
+
+            string singularAim = BaseScene() + UnityAimConstraint(compId: 522, goId: 2, srcTransId: 103) +
+                "  m_RotationOffset: {x: -90, y: 0, z: 180}\n";
+            var aimPlan = AvatarConstraintPlanner.Compile(singularAim, 1);
+            check(aimPlan.CanBuild && aimPlan.Constraints.Count == 1, Describe(aimPlan));
+            check(Math.Abs(aimPlan.Constraints[0].RotationOffset.X + 90f) < 0.001f, "Expected 3-component Aim offset.");
+
+            string badSeq = BaseScene() + UnityParentConstraint(compId: 523, goId: 2, srcTransId: 103) +
+                "  m_TranslationOffsets:\n  - {x: 0, y: bad, z: 0}\n";
+            var badPlan = AvatarConstraintPlanner.Compile(badSeq, 1);
+            check(!badPlan.CanBuild && badPlan.Diagnostics.Any(d => d.Code == "CONSTRAINT_MALFORMED_NUMBER" && d.SourceId == 523),
+                "Malformed sequence offset must fail with CONSTRAINT_MALFORMED_NUMBER.");
+        });
     }
 }

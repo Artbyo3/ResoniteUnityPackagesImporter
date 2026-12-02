@@ -121,6 +121,44 @@ internal static class UnitySerializedSkinTests
             ("invalid frame flag", yaml => yaml.Replace("hasTangents: 1", "hasTangents: 2"))
         })
             test("Serialized skin rejects " + mutation.Name, () => Reject(() => UnitySerializedMesh.Parse(mutation.Apply(Fixture()), 4300000, true, out _)));
+
+        test("Serialized skin accepts 1-bone rigid index channel without explicit weight channel", () =>
+        {
+            using var stream = new MemoryStream();
+            using var writer = new BinaryWriter(stream);
+            foreach (var position in new[] { Vector3.Zero, Vector3.UnitX, Vector3.UnitY })
+            {
+                foreach (float value in new[] { position.X, position.Y, position.Z, 0, 0, 1, 1, 0, 0, 1, position.X, position.Y }) writer.Write(value);
+                writer.Write(1);
+            }
+            string matrix(float translation) => "{e00: 1, e01: 0, e02: 0, e03: " + translation.ToString(CultureInfo.InvariantCulture) + ", e10: 0, e11: 1, e12: 0, e13: 0, e20: 0, e21: 0, e22: 1, e23: 0, e30: 0, e31: 0, e32: 0, e33: 1}";
+            string yaml = "--- !u!43 &4300000\nMesh:\n  serializedVersion: 11\n  m_MeshCompression: 0\n  m_BindPose:\n  - " + matrix(0) + "\n  - " + matrix(-2) + "\n" +
+                "  m_BoneNameHashes: 0000000001000000\n  m_Skin: []\n  m_VariableBoneCountWeights: \n  m_IndexFormat: 0\n  m_IndexBuffer: 000001000200\n" +
+                "  m_SubMeshes:\n  - {firstByte: 0, indexCount: 3, topology: 0, baseVertex: 0}\n" +
+                "  m_VertexData:\n    m_VertexCount: 3\n    m_Channels:\n    - {stream: 0, offset: 0, format: 0, dimension: 3}\n    - {stream: 0, offset: 12, format: 0, dimension: 3}\n" +
+                "    - {stream: 0, offset: 24, format: 0, dimension: 4}\n    - {stream: 0, offset: 0, format: 0, dimension: 0}\n    - {stream: 0, offset: 40, format: 0, dimension: 2}\n" +
+                string.Concat(Enumerable.Repeat("    - {stream: 0, offset: 0, format: 0, dimension: 0}\n", 7)) +
+                "    - {stream: 0, offset: 0, format: 0, dimension: 0}\n    - {stream: 0, offset: 48, format: 10, dimension: 1}\n" +
+                $"    m_DataSize: {stream.Length}\n    _typelessdata: " + Convert.ToHexString(stream.ToArray()) + "\n";
+            UnitySerializedMesh.Parse(yaml, 4300000, true, out var skin);
+            check(skin != null && skin.Vertices.Length == 3 && skin.Vertices.All(v => v.BoneIndices[0] == 1 && v.Weights[0] == 1f),
+                "1-bone rigid skin did not decode to weight 1 on bone index 1.");
+        });
+
+        test("Serialized skin normalizes all-zero bind pose only on unused bones", () =>
+        {
+            string zeroMatrix = "{e00: 0, e01: 0, e02: 0, e03: 0, e10: 0, e11: 0, e12: 0, e13: 0, e20: 0, e21: 0, e22: 0, e23: 0, e30: 0, e31: 0, e32: 0, e33: 0}";
+            string unusedZero = Fixture(1f, 0f).Replace(
+                "- {e00: 1, e01: 0, e02: 0, e03: -2, e10: 0, e11: 1, e12: 0, e13: 0, e20: 0, e21: 0, e22: 1, e23: 0, e30: 0, e31: 0, e32: 0, e33: 1}",
+                "- " + zeroMatrix);
+            UnitySerializedMesh.Parse(unusedZero, 4300000, true, out var skin);
+            check(skin != null && skin.BindPoses[1][0] == 1f && skin.BindPoses[1][15] == 1f, "Unused zero bind pose was not normalized to identity.");
+
+            string usedZero = Fixture(0.5f, 0.5f).Replace(
+                "- {e00: 1, e01: 0, e02: 0, e03: -2, e10: 0, e11: 1, e12: 0, e13: 0, e20: 0, e21: 0, e22: 1, e23: 0, e30: 0, e31: 0, e32: 0, e33: 1}",
+                "- " + zeroMatrix);
+            Reject(() => UnitySerializedMesh.Parse(usedZero, 4300000, true, out _));
+        });
     }
 
     private static void Reject(Action action)

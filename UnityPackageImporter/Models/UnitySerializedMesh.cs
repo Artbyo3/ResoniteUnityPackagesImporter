@@ -174,10 +174,17 @@ internal static class UnitySerializedMesh
         {
             if (Integer(mesh, "serializedVersion") != 11)
                 throw new InvalidDataException("Unsupported serialized skin mesh version.");
-            if (channels.Length != 14 || channels[12].Dimension is < 1 or > 4 || channels[13].Dimension != channels[12].Dimension ||
-                channels[12].Format is not (0 or 1 or 2 or 4) || channels[13].Format is not (6 or 8 or 10))
+            bool explicitWeighted = channels.Length == 14 && channels[12].Dimension is >= 1 and <= 4 &&
+                channels[13].Dimension == channels[12].Dimension &&
+                channels[12].Format is (0 or 1 or 2 or 4) && channels[13].Format is (6 or 8 or 10);
+            bool rigidSingleBone = channels.Length == 14 && channels[12].Dimension == 0 &&
+                channels[13].Dimension == 1 && channels[13].Format is (6 or 8 or 10);
+            if (!explicitWeighted && !rigidSingleBone)
                 throw new InvalidDataException("Serialized skin requires matching one-to-four weights and unsigned bone indices per vertex.");
-            skin = UnitySerializedSkinData.Decode(mesh, result, ReadChannel(12, 1, 2, 3, 4), ReadChannel(13, 1, 2, 3, 4));
+            Vector4[] skinWeights = rigidSingleBone
+                ? Enumerable.Repeat(new Vector4(1f, 0f, 0f, 0f), count).ToArray()
+                : ReadChannel(12, 1, 2, 3, 4);
+            skin = UnitySerializedSkinData.Decode(mesh, result, skinWeights, ReadChannel(13, 1, 2, 3, 4));
         }
         return result;
     }
