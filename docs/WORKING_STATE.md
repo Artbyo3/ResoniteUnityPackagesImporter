@@ -99,11 +99,11 @@ Branch `fix/real-avatar-runtime-bugs` (branched from `master` at `9190383`):
 
 ## Next actionable dependency
 
-- Ready to install (`scripts/Install-Mod.ps1` with Resonite closed) to
-  supersede installed checkpoint `959BC57C` on `fix/real-avatar-runtime-bugs`
-  and verify multi-avatar scene ownership resolution, full FBX skeleton path
-  disambiguation on duplicated bone hierarchies, and **Create Avatar** /
-  runtime behavior in Resonite.
+- Owner live test of installed checkpoint `1A33D544` (from
+  `fix/real-avatar-runtime-bugs`, installed 2026-12-02 with Resonite closed;
+  ready for live test, not yet live-verified): verify multi-avatar scene
+  ownership resolution, full FBX skeleton path disambiguation on duplicated
+  bone hierarchies, and **Create Avatar** / runtime behavior in Resonite.
 - .NET 11 runtime (`2026.11.30`, ResoniteModLoader 5.0.4 + Harmony 3.0.0):
   both non-async `UniversalImporter.Import` overloads are hooked; engine API
   behavior on 2026.11.30 is unverified (`LastVerifiedResoniteVersion` stays
@@ -132,8 +132,8 @@ Branch `fix/real-avatar-runtime-bugs` (branched from `master` at `9190383`):
 
 - Installed 2026-12-02 (via `scripts/Install-Mod.ps1` on owner request, with
   Resonite closed): ResoniteModLoader 5.0.4, Harmony 3.0.0, and
-  UnityPackageImporter `959BC57C` (SHA-256
-  `959BC57C629BAF4438FC40FC04B9F19517452E8985A948294CE3F5A5166CA69F`, from
+  UnityPackageImporter `1A33D544` (SHA-256
+  `1A33D544C6214399A242254CC322D556F627C3C35D4FD57F0DDA52A39F50B086`, from
   `fix/real-avatar-runtime-bugs`; ready for live test, not yet live-verified).
 - No whole-avatar live acceptance yet. The consolidated acceptance checklist
   lives in [AVATAR_CONVERSION_PROGRESS.md](AVATAR_CONVERSION_PROGRESS.md).
