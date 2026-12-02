@@ -6,6 +6,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
+using YamlDotNet.Core.Events;
 using YamlDotNet.RepresentationModel;
 
 namespace UnityPackageImporter.Models;
@@ -15,6 +16,7 @@ internal sealed class PrefabCompositionDiagnostics
     internal HashSet<long> MaterializedLocalObjects { get; } = new();
     internal HashSet<long> DeferredMissingAliases { get; } = new();
     internal HashSet<long> SkippedOrphanedOverrides { get; } = new();
+    internal HashSet<long> SkippedOrphanedRemovals { get; } = new();
 }
 
 internal static class UnityPrefabComposer
@@ -166,7 +168,7 @@ internal static class UnityPrefabComposer
                     if (!string.Equals(Scalar(target, "guid"), guid, StringComparison.OrdinalIgnoreCase))
                         throw new InvalidDataException("Native prefab override target is unavailable: " + Reference(change, "target"));
                     string path = Scalar(change, "propertyPath");
-                    if (path == "m_RootOrder") continue;
+                    if (path is "m_RootOrder" or "m_ConstrainProportionsScale") continue;
                     if (!bySource.TryGetValue(Reference(change, "target"), out var document))
                     {
                         long missingTargetId = Reference(change, "target");
@@ -205,7 +207,7 @@ internal static class UnityPrefabComposer
                         ApplyProperty(document.Body, path, value);
                     }
                 }
-                ApplyStructuralChanges(modification, documents, copies, bySource, map, guid);
+                ApplyStructuralChanges(modification, documents, copies, bySource, map, guid, diagnostics);
                 documents.Remove(instance);
                 foreach (var alias in aliases) documents.Remove(alias);
                 documents.AddRange(copies);
@@ -256,7 +258,7 @@ internal static class UnityPrefabComposer
             foreach (var change in changes)
             {
                 string path = Scalar(change, "propertyPath");
-                if (path == "m_RootOrder") continue;
+                if (path is "m_RootOrder" or "m_ConstrainProportionsScale") continue;
                 var reference = Mapping(change, "objectReference");
                 YamlNode value = reference != null && (Reference(change, "objectReference") != 0 || !string.IsNullOrEmpty(Scalar(reference, "guid")))
                     ? Clone(reference) : new YamlScalarNode(Scalar(change, "value"));
@@ -354,15 +356,23 @@ internal static class UnityPrefabComposer
     };
 
     private static void ApplyStructuralChanges(YamlMappingNode? modification, List<Document> documents,
-        List<Document> copies, Dictionary<long, Document> bySource, Dictionary<long, long> map, string sourceGuid)
+        List<Document> copies, Dictionary<long, Document> bySource, Dictionary<long, long> map, string sourceGuid,
+        PrefabCompositionDiagnostics? diagnostics)
     {
         var removed = new HashSet<long>();
         foreach (var node in Sequence(modification, "m_RemovedComponents").Concat(Sequence(modification, "m_RemovedGameObjects")))
         {
             if (node is not YamlMappingNode reference ||
-                (!string.IsNullOrEmpty(Scalar(reference, "guid")) && !string.Equals(Scalar(reference, "guid"), sourceGuid, StringComparison.OrdinalIgnoreCase)) ||
-                !map.TryGetValue(Number(Scalar(reference, "fileID")), out var removedId))
+                (!string.IsNullOrEmpty(Scalar(reference, "guid")) && !string.Equals(Scalar(reference, "guid"), sourceGuid, StringComparison.OrdinalIgnoreCase)))
                 throw new InvalidDataException("Removed prefab object cannot resolve its source identity.");
+            long removedFileId = Number(Scalar(reference, "fileID"));
+            if (!map.TryGetValue(removedFileId, out var removedId))
+            {
+                if (diagnostics == null)
+                    throw new InvalidDataException("Removed prefab object cannot resolve its source identity.");
+                diagnostics.SkippedOrphanedRemovals.Add(removedFileId);
+                continue;
+            }
             removed.Add(removedId);
         }
         bool changed;
@@ -414,7 +424,7 @@ internal static class UnityPrefabComposer
     private static int ClassForProperty(string path) => path switch
     {
         "m_Name" or "m_IsActive" or "m_Layer" or "m_TagString" => 1,
-        _ when path.StartsWith("m_Local", StringComparison.Ordinal) || path == "m_RootOrder" => 4,
+        _ when path.StartsWith("m_Local", StringComparison.Ordinal) || path is "m_RootOrder" or "m_ConstrainProportionsScale" => 4,
         _ when path.StartsWith("m_BlendShapeWeights", StringComparison.Ordinal) => 137,
         _ => 0
     };
@@ -473,7 +483,7 @@ internal static class UnityPrefabComposer
     private static long Reference(YamlMappingNode? mapping, string key) => Number(Scalar(Mapping(mapping, key), "fileID"));
     private static IEnumerable<YamlNode> Sequence(YamlMappingNode? mapping, string key) => (Get(mapping, key) as YamlSequenceNode)?.Children ?? Enumerable.Empty<YamlNode>();
     private static void Set(YamlMappingNode mapping, string key, YamlNode value) => mapping.Children[new YamlScalarNode(key)] = value;
-    private static YamlMappingNode Ref(long id) => new() { { "fileID", new YamlScalarNode(id.ToString(CultureInfo.InvariantCulture)) } };
+    private static YamlMappingNode Ref(long id) => new() { Style = MappingStyle.Flow, Children = { { new YamlScalarNode("fileID"), new YamlScalarNode(id.ToString(CultureInfo.InvariantCulture)) } } };
 
     private static YamlSequenceNode EnsureSequence(YamlMappingNode mapping, string key)
     {

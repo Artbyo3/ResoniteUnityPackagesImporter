@@ -48,5 +48,46 @@ internal static class UnityAvatarAssetParserTests
             check(manifest.Animators[0].GameObjectFileId == 10 &&
                 manifest.Animators[0].Avatar.Guid == "aabbccddeeff00112233445566778899", "Animator avatar reference mismatch.");
         });
+
+        test("AvatarPackageIndex reads inline Animator avatars, SourcePath, and block-style references", () =>
+        {
+            string yaml =
+                "--- !u!1 &10\nGameObject:\n  m_Name: AvatarRoot\n" +
+                "--- !u!95 &20\nAnimator:\n  m_GameObject:\n    fileID: 10\n  m_Avatar:\n    fileID: 9001\n";
+            var manifest = AvatarPackageIndex.ParseText(yaml, "inline.prefab");
+            check(manifest.Animators.Count == 1, $"Expected 1 inline Animator, got {manifest.Animators.Count}");
+            check(manifest.Animators[0].SourcePath == "inline.prefab" &&
+                manifest.Animators[0].GameObjectFileId == 10 &&
+                manifest.Animators[0].Avatar.FileId == 9001 &&
+                !manifest.Animators[0].Avatar.HasGuid, "Inline Animator metadata mismatch.");
+        });
+
+        test("UnityAvatarAssetParser parses inline Avatar document and disambiguates m_TOS paths", () =>
+        {
+            string yaml =
+                "--- !u!1 &1\nGameObject:\n  m_Name: Root\n" +
+                "--- !u!90 &9001\nAvatar:\n  m_Name: InlineRig\n  m_Avatar:\n    m_TOS:\n      1: Armature/Hips/Spine/Head\n" +
+                "  m_HumanDescription:\n    m_Human:\n    - m_BoneName: Head\n      m_HumanName: Head\n" +
+                "--- !u!90 &9002\nAvatar:\n  m_Name: OtherRig\n  m_HumanDescription:\n    m_Human:\n    - m_BoneName: Wrong\n      m_HumanName: Head\n";
+            var parsed = UnityAvatarAssetParser.ParseInlineAvatar(yaml, 9001);
+            check(parsed.HumanBones.Single() == ("Head", "Head"), "Inline Avatar parser failed to select fileID 9001.");
+
+            var root = new TestNode("Root");
+            var armature = new TestNode("Armature", root);
+            var hips = new TestNode("Hips", armature);
+            var spine = new TestNode("Spine", hips);
+            var head = new TestNode("Head", spine);
+            var extraHead = new TestNode("Head", new TestNode("Extra", root));
+            var resolved = UnityAvatarAssetParser.ResolveBones(root, parsed, n => n.Children, n => n.Name,
+                new[] { root, armature, hips, spine, head, extraHead });
+            check(resolved["Head"] == head && resolved["Head"] != extraHead, "ResolveBones did not prefer exact m_TOS path.");
+        });
+    }
+
+    private sealed class TestNode
+    {
+        internal string Name { get; }
+        internal System.Collections.Generic.List<TestNode> Children { get; } = new();
+        internal TestNode(string name, TestNode? parent = null) { Name = name; parent?.Children.Add(this); }
     }
 }

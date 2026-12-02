@@ -4,6 +4,37 @@ Local work on 2026-10-24, based on master a93144b. This ledger is not a release
 announcement or a claim of complete avatar compatibility. No changes in this
 ledger have been confirmed by a live Resonite import.
 
+## `98DB9CEA` live-session blocker fixes (`fix/real-avatar-runtime-bugs`, 2026-12-02)
+
+Implemented offline and verified against 1,518 C# regression tests and the
+offline `--audit-packages` sweep across 21 local extracted package directories
+(not yet installed or live-verified in Resonite):
+
+- Viseme link access (`AvatarVisemeRuntime`): replaced non-public
+  `FieldDrive<float>.IsLinkGranted` property accesses (blocked under .NET 11
+  publicizer runtime rules with `MethodAccessException` during
+  **Create Avatar**) with public `ILinkable.ActiveLink` reference checks.
+- Prefab composition and index (`UnityPrefabComposer`,
+  `UnityStructureComposition`, `OfflinePackageAuditor`, `AvatarPackageIndex`,
+  `AvatarImportSelection`): skipped editor-only `m_ConstrainProportionsScale`
+  overrides, added diagnostic-gated skipping for orphaned same-GUID
+  `m_RemovedComponents`/`m_RemovedGameObjects`, switched composed `Ref(...)`
+  output to flow-style `{fileID: ...}` YAML and extended `ReadReferenceAt`
+  for block-style references, indexed inline `m_Avatar` references with
+  `SourcePath`, and retained scoped `Animators` in `AvatarImportSelection.Scope`.
+  Across 21 local extracted cache directories (`154` prefabs, `17` scenes,
+  `59` avatars, `151/151` meshes), both `composeErr` and `planErr` reached `0`.
+- Deferred missing-source aliases (`AuthoredAppearanceSnapshot`): skipped
+  stripped aliases owned by `PrefabInstance` entries already marked
+  `HasMissingSource`, preserving strict errors on present prefab instances.
+- Authored `Avatar` bone resolution (`UnityAvatarAssetParser`,
+  `AuthoredHumanoidTargets`, `AvatarBuildPlanExecutor`, `HumanoidRigSetup`,
+  `PreparedImportItem`, `MetaDataFile`): added `ReadAvatarAssetReference` for
+  standalone `.asset` (`type: 2`) and inline (`!u!90`) `Avatar` documents,
+  wired both into rig setup and build-plan bone resolution, and scoped
+  `MetaDataFile.ScanFile` slots strictly to `ModelRootSlot` with skeleton-path
+  disambiguation for shared-FBX fallbacks.
+
 ## Live-test blocker fixes (`fix/real-avatar-runtime-bugs`, 2026-12-01)
 
 Implemented offline and verified against 1,511 C# regression tests and the

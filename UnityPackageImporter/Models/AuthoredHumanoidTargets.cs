@@ -17,6 +17,37 @@ internal static class AuthoredHumanoidTargets
     internal static bool ReadAvatarGuid(string yaml, long rootId, out string? guid)
     {
         guid = null;
+        if (!TryFindSingleAnimator(yaml, rootId, out var avatar)) return false;
+        if (avatar == null || Number(avatar, "fileID") != 9000000 || Number(avatar, "type") != 3) return true;
+        string candidate = Text(avatar, "guid");
+        if (candidate.Length == 32 && System.Guid.TryParseExact(candidate, "N", out var parsed) && parsed != System.Guid.Empty)
+            guid = candidate;
+        return true;
+    }
+
+    internal static bool ReadAvatarAssetReference(string yaml, long rootId, out string? guid, out long localFileId)
+    {
+        guid = null;
+        localFileId = 0;
+        if (!TryFindSingleAnimator(yaml, rootId, out var avatar)) return false;
+        if (avatar == null) return true;
+        long fileId = Number(avatar, "fileID");
+        if (fileId == 0) return true;
+        if (Local(avatar))
+        {
+            localFileId = fileId;
+            return true;
+        }
+        if (Number(avatar, "type") != 2) return true;
+        string candidate = Text(avatar, "guid");
+        if (candidate.Length == 32 && System.Guid.TryParseExact(candidate, "N", out var parsed) && parsed != System.Guid.Empty)
+            guid = candidate;
+        return true;
+    }
+
+    private static bool TryFindSingleAnimator(string yaml, long rootId, out YamlMappingNode? avatar)
+    {
+        avatar = null;
         var headers = Header.Matches(yaml).Cast<Match>().ToArray();
         var animators = new List<(long Id, YamlMappingNode Body)>();
         YamlMappingNode? root = null;
@@ -46,21 +77,25 @@ internal static class AuthoredHumanoidTargets
         var selected = owners[0];
         if (Get(selected.Body, "m_GameObject") is not YamlMappingNode localOwner || !Local(localOwner) || Number(localOwner, "fileID") != rootId ||
             components.Children.Count(item => item is YamlMappingNode component &&
-                Get(component, "component") is YamlMappingNode reference && Local(reference) && Number(reference, "fileID") == selected.Id) != 1 ||
-            Get(selected.Body, "m_Avatar") is not YamlMappingNode avatar || Number(avatar, "fileID") != 9000000 ||
-            Number(avatar, "type") != 3) return true;
-        string candidate = Text(avatar, "guid");
-        if (candidate.Length == 32 && System.Guid.TryParseExact(candidate, "N", out var parsed) && parsed != System.Guid.Empty)
-            guid = candidate;
+                Get(component, "component") is YamlMappingNode reference && Local(reference) && Number(reference, "fileID") == selected.Id) != 1)
+            return true;
+        avatar = Get(selected.Body, "m_Avatar") as YamlMappingNode;
         return true;
     }
 
     internal static IReadOnlyDictionary<string, T?> Resolve<T>(T avatarRoot, string avatarGuid, ParsedModelMeta metadata,
         Func<T, IEnumerable<T>> children, Func<T, string> nameOf) where T : class
     {
+        if (!metadata.IsAuthoredHumanoid || !string.Equals(metadata.Guid, avatarGuid, StringComparison.OrdinalIgnoreCase))
+            return new Dictionary<string, T?>(StringComparer.Ordinal);
+        return ResolveSkeleton(avatarRoot, metadata, children, nameOf);
+    }
+
+    internal static IReadOnlyDictionary<string, T?> ResolveSkeleton<T>(T avatarRoot, ParsedModelMeta metadata,
+        Func<T, IEnumerable<T>> children, Func<T, string> nameOf) where T : class
+    {
         var result = new Dictionary<string, T?>(StringComparer.Ordinal);
-        if (!metadata.IsAuthoredHumanoid || !string.Equals(metadata.Guid, avatarGuid, StringComparison.OrdinalIgnoreCase) ||
-            metadata.Skeleton.Count == 0 || metadata.HumanBones.Count == 0) return result;
+        if (metadata.Skeleton.Count == 0 || metadata.HumanBones.Count == 0) return result;
         var skeleton = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var entry in metadata.Skeleton)
             if (string.IsNullOrEmpty(entry.Name) || entry.Name.Contains('/') || entry.Name.Contains('\\') ||

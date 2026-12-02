@@ -142,6 +142,7 @@ public sealed class VrcFuryComponentDefinition
 
 public sealed class UnityAnimatorDefinition
 {
+    public string SourcePath { get; init; } = "";
     public long ComponentFileId { get; init; }
     public long GameObjectFileId { get; init; }
     public UnityAssetReference Avatar { get; init; }
@@ -350,9 +351,10 @@ public static class AvatarPackageIndex
         {
             var gameObject = ReadReference(document.Lines, "m_GameObject");
             var avatar = ReadReference(document.Lines, "m_Avatar");
-            if (gameObject == null || gameObject.FileId == 0 || avatar == null || !avatar.HasGuid) continue;
+            if (gameObject == null || gameObject.FileId == 0 || avatar == null || (!avatar.HasGuid && avatar.FileId == 0)) continue;
             animators.Add(new UnityAnimatorDefinition
             {
+                SourcePath = sourcePath,
                 ComponentFileId = document.FileId,
                 GameObjectFileId = gameObject.FileId,
                 Avatar = avatar
@@ -563,10 +565,33 @@ public static class AvatarPackageIndex
     {
         string text = lines[index].Trim();
         int startingIndent = CountIndent(lines[index]);
-        for (int i = index + 1; i < lines.Count && text.Contains('{') && !text.Contains('}'); i++)
+        if (text.Contains('{'))
         {
-            if (CountIndent(lines[i]) <= startingIndent) break;
-            text += " " + lines[i].Trim();
+            for (int i = index + 1; i < lines.Count && !text.Contains('}'); i++)
+            {
+                if (CountIndent(lines[i]) <= startingIndent) break;
+                text += " " + lines[i].Trim();
+            }
+        }
+        else
+        {
+            string bare = text.StartsWith("- ", StringComparison.Ordinal) ? text.Substring(2).TrimStart() : text;
+            int colon = bare.IndexOf(':');
+            bool hasEmptyValue = bare == "-" || (colon >= 0 && colon == bare.Length - 1);
+            if (hasEmptyValue || bare.StartsWith("fileID:", StringComparison.Ordinal))
+            {
+                for (int i = index + 1; i < lines.Count; i++)
+                {
+                    if (string.IsNullOrWhiteSpace(lines[i])) continue;
+                    if (CountIndent(lines[i]) <= startingIndent) break;
+                    string child = lines[i].Trim();
+                    if (!child.StartsWith("fileID:", StringComparison.Ordinal) &&
+                        !child.StartsWith("guid:", StringComparison.Ordinal) &&
+                        !child.StartsWith("type:", StringComparison.Ordinal))
+                        break;
+                    text += " " + child;
+                }
+            }
         }
 
         var fileIdMatch = FileIdPattern.Match(text);

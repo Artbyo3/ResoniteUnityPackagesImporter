@@ -95,16 +95,34 @@ internal sealed class PreparedImportItem
         if (CurrentStructureRootSlot.GetComponentsInChildren<BipedRig>().Any(rig => rig.IsBiped)) return;
         var avatarRootIds = Manifest.Avatars.Select(a => a.GameObjectFileId).ToHashSet();
         var animators = Manifest.Animators
-            .Where(a => a.Avatar?.HasGuid == true)
+            .Where(a => a.Avatar != null && (a.Avatar.HasGuid || a.Avatar.FileId != 0))
             .OrderByDescending(a => avatarRootIds.Contains(a.GameObjectFileId))
             .ToArray();
+        string composedYaml = source switch
+        {
+            UnityPrefabImportTask prefab => prefab.ComposedYaml,
+            UnitySceneImportTask scene => scene.ComposedYaml,
+            _ => null
+        };
         foreach (var animator in animators)
         {
             Project.Session?.Check();
-            if (!Project.AssetIDDict.TryGetValue(animator.Avatar.Guid, out string assetPath)) continue;
             Slot targetRoot = ResolveGameObject(animator.GameObjectFileId);
             if (!Contains(CurrentStructureRootSlot, targetRoot)) continue;
-            var prepared = await HumanoidRigSetup.SetupFromAvatarAssetAsync(assetPath, targetRoot);
+            ImportedHumanoidRig prepared = null;
+            if (animator.Avatar.HasGuid)
+            {
+                if (!Project.AssetIDDict.TryGetValue(animator.Avatar.Guid, out string assetPath)) continue;
+                prepared = await HumanoidRigSetup.SetupFromAvatarAssetAsync(assetPath, targetRoot);
+            }
+            else if (!string.IsNullOrWhiteSpace(composedYaml))
+            {
+                await default(ToBackground);
+                var parsed = UnityAvatarAssetParser.ParseInlineAvatar(composedYaml, animator.Avatar.FileId);
+                await default(ToWorld);
+                if (parsed.HumanBones.Count > 0)
+                    prepared = await HumanoidRigSetup.SetupFromParsedAvatarAsync(parsed, Path.GetFileName(ID.Value), targetRoot);
+            }
             await default(ToWorld);
             if (prepared != null) preparedHumanoids.Add(prepared);
             if (CurrentStructureRootSlot.GetComponentsInChildren<BipedRig>().Any(rig => rig.IsBiped)) break;

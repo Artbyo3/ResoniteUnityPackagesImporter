@@ -124,6 +124,8 @@ internal static class OfflinePackageAuditor
                     composedYaml = UnityPrefabComposer.Compose(rawYaml, index.Prefabs, diagnostics: composeDiagnostics);
                     if (composeDiagnostics.SkippedOrphanedOverrides.Count > 0)
                         RecordIssue("Compose", "COMPOSE_ORPHANED_OVERRIDE", "Skipped orphaned same-GUID prefab override target.");
+                    if (composeDiagnostics.SkippedOrphanedRemovals.Count > 0)
+                        RecordIssue("Compose", "COMPOSE_ORPHANED_REMOVAL", "Skipped orphaned same-GUID prefab removal target.");
                 }
                 catch (Exception ex) when (ex is InvalidDataException or YamlException or FormatException or OverflowException or IOException or ArgumentException)
                 {

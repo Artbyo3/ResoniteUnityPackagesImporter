@@ -43,6 +43,7 @@ internal static class AvatarImportSelection
         {
             SourcePath = source.SourcePath,
             Avatars = source.Avatars.Where(a => Local(a.SourcePath, source.SourcePath) && owns(a.GameObjectFileId)).ToArray(),
+            Animators = source.Animators.Where(a => Local(a.SourcePath, source.SourcePath) && owns(a.GameObjectFileId)).ToArray(),
             ModularAvatarComponents = source.ModularAvatarComponents.Where(c => Local(c.SourcePath, source.SourcePath) && owns(c.GameObjectFileId)).ToArray(),
             VrcFuryComponents = source.VrcFuryComponents.Where(c => Local(c.SourcePath, source.SourcePath) && owns(c.GameObjectFileId)).ToArray()
         };

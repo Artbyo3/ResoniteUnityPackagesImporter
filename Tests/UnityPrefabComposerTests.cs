@@ -306,6 +306,36 @@ MonoBehaviour:
             Reject(() => UnityPrefabComposer.Compose(Native + Native, paths));
         }, ("native", Native)));
 
+        test("Native prefab composition skips m_ConstrainProportionsScale and diagnostics-gated orphaned removals", () => Sources(paths =>
+        {
+            string scaleYaml = Instance(10, "native", Change(2, "m_ConstrainProportionsScale", "1")) + Alias(102, 4, 2, 10, "native");
+            string scaleOut = UnityPrefabComposer.Compose(scaleYaml, paths);
+            check(Documents(scaleOut).ContainsKey(102), "m_ConstrainProportionsScale override failed.");
+
+            string staleRemoval = Instance(10, "native").Replace("m_RemovedComponents: []", "m_RemovedComponents:\n    - {fileID: 999999, guid: native, type: 3}");
+            Reject(() => UnityPrefabComposer.Compose(staleRemoval, paths));
+            var diagnostics = new PrefabCompositionDiagnostics();
+            UnityPrefabComposer.Compose(staleRemoval, paths, diagnostics: diagnostics);
+            check(diagnostics.SkippedOrphanedRemovals.Contains(999999), "Orphaned same-GUID removal was not recorded.");
+
+            string foreignRemoval = Instance(10, "native").Replace("m_RemovedComponents: []", "m_RemovedComponents:\n    - {fileID: 3, guid: foreign, type: 3}");
+            Reject(() => UnityPrefabComposer.Compose(foreignRemoval, paths, diagnostics: new PrefabCompositionDiagnostics()));
+        }, ("native", Native)));
+
+        test("Nested prefab m_AddedComponents on stripped alias preserves m_GameObject ownership", () => Sources(paths =>
+        {
+            string outer = Instance(100, "inner") + Alias(102, 4, 12, 100, "inner");
+            string output = UnityPrefabComposer.Compose(outer, paths);
+            var manifest = AvatarPackageIndex.ParseText(output, "scene.unity");
+            var proxy = manifest.ModularAvatarComponents.SingleOrDefault(c => c.Kind == ModularAvatarComponentKind.BoneProxy);
+            check(proxy != null && proxy.GameObjectFileId != 0, "Nested added component lost its owning GameObjectFileId.");
+        },
+        ("base", "--- !u!1 &1\nGameObject:\n  m_Name: Base\n  m_IsActive: 1\n  m_Component:\n  - component: {fileID: 2}\n--- !u!4 &2\nTransform:\n  m_GameObject: {fileID: 1}\n  m_Father: {fileID: 0}\n  m_Children: []\n"),
+        ("inner", Instance(10, "base").Replace("m_AddedComponents: []",
+            "m_AddedComponents:\n    - targetCorrespondingSourceObject: {fileID: 1, guid: base, type: 3}\n      insertIndex: -1\n      addedObject: {fileID: 20}") +
+            Alias(11, 1, 1, 10, "base") + Alias(12, 4, 2, 10, "base") +
+            "--- !u!114 &20\nMonoBehaviour:\n  m_GameObject: {fileID: 11}\n  m_Script: {fileID: 11500000, guid: 42581d8044b64899834d3d515ab3a144, type: 3}\n  boneReference: 55\n  subPath: $$AVATAR\n")));
+
         test("Avatar conversion scope never borrows another avatar or picks an ambiguous bone", () =>
         {
             string first = "AvatarA";

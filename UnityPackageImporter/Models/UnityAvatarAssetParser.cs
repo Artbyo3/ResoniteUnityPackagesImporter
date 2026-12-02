@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using YamlDotNet.Core;
 using YamlDotNet.RepresentationModel;
 
@@ -14,6 +15,64 @@ internal sealed record ParsedAvatarAsset(
 
 internal static class UnityAvatarAssetParser
 {
+    private static readonly Regex Header = new(@"^--- !u!(?<class>\d+) &(?<id>-?\d+)(?: stripped)?[ \t]*\r?$",
+        RegexOptions.Multiline | RegexOptions.CultureInvariant);
+
+    internal static ParsedAvatarAsset ParseInlineAvatar(string yamlContent, long fileId)
+    {
+        if (string.IsNullOrWhiteSpace(yamlContent) || fileId == 0)
+            return new ParsedAvatarAsset(Array.Empty<(string, string)>(), Array.Empty<string>());
+        var headers = Header.Matches(yamlContent);
+        for (int index = 0; index < headers.Count; index++)
+        {
+            var header = headers[index];
+            if (header.Groups["class"].Value != "90") continue;
+            if (!long.TryParse(header.Groups["id"].Value, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out long id) || id != fileId)
+                continue;
+            int start = header.Index + header.Length;
+            int end = index + 1 < headers.Count ? headers[index + 1].Index : yamlContent.Length;
+            return Parse(yamlContent.Substring(start, end - start));
+        }
+        return new ParsedAvatarAsset(Array.Empty<(string, string)>(), Array.Empty<string>());
+    }
+
+    internal static IReadOnlyDictionary<string, T> ResolveBones<T>(T avatarRoot, ParsedAvatarAsset parsed,
+        Func<T, IEnumerable<T>> children, Func<T, string> nameOf, IReadOnlyList<T> candidateNodes) where T : class
+    {
+        var result = new Dictionary<string, T>(StringComparer.Ordinal);
+        if (avatarRoot == null || parsed == null || parsed.HumanBones.Count == 0) return result;
+        foreach (var (boneName, humanName) in parsed.HumanBones)
+        {
+            if (string.IsNullOrEmpty(humanName) || result.ContainsKey(humanName)) continue;
+            T? bone = ResolveBoneByTosPath(avatarRoot, parsed.BonePaths, boneName, children, nameOf)
+                ?? ModelBoneIndex<T>.FindOwned(candidateNodes, boneName, nameOf);
+            if (bone != null) result.Add(humanName, bone);
+        }
+        return result;
+    }
+
+    private static T? ResolveBoneByTosPath<T>(T root, IReadOnlyList<string> bonePaths, string boneName,
+        Func<T, IEnumerable<T>> children, Func<T, string> nameOf) where T : class
+    {
+        if (bonePaths.Count == 0 || string.IsNullOrEmpty(boneName)) return null;
+        string? matchingPath = AvatarConversionScope.Unique(bonePaths.Where(path =>
+        {
+            int slash = path.LastIndexOf('/');
+            string leaf = slash >= 0 ? path.Substring(slash + 1) : path;
+            return string.Equals(leaf, boneName, StringComparison.Ordinal);
+        }));
+        if (string.IsNullOrEmpty(matchingPath)) return null;
+        T? current = root;
+        foreach (string segment in matchingPath.Split('/'))
+        {
+            if (string.IsNullOrEmpty(segment)) continue;
+            if (current == null) return null;
+            current = AvatarConversionScope.Unique(children(current).Where(child => string.Equals(nameOf(child), segment, StringComparison.Ordinal)));
+            if (current == null) return null;
+        }
+        return current;
+    }
+
     internal static ParsedAvatarAsset ParseFile(string assetPath)
     {
         if (string.IsNullOrWhiteSpace(assetPath) || !File.Exists(assetPath))

@@ -321,17 +321,26 @@ public static class AvatarBuildPlanExecutor
             UnitySceneImportTask scene => scene.ComposedYaml,
             _ => File.ReadAllText(importer.ID.Value)
         };
-        var declarations = new List<(long RootId, string Guid, ParsedModelMeta Metadata)>();
+        var declarations = new List<(long RootId, string Guid, ParsedModelMeta Metadata, ParsedAvatarAsset AvatarAsset)>();
         foreach (var avatar in avatars)
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (!AuthoredHumanoidTargets.ReadAvatarGuid(yaml, avatar.GameObjectFileId, out string guid)) continue;
             ParsedModelMeta metadata = null;
+            ParsedAvatarAsset avatarAsset = null;
             if (guid != null && !importer.unityProjectImporter.ConflictedGuids.Contains(guid, StringComparer.OrdinalIgnoreCase) &&
                 importer.unityProjectImporter.AssetIDDict.TryGetValue(guid, out string path) &&
                 string.Equals(Path.GetExtension(path), ".fbx", StringComparison.OrdinalIgnoreCase) && File.Exists(path))
                 metadata = ModelMetaParser.ParseFile(path + UnityPackageImporter.UNITY_META_EXTENSION);
-            declarations.Add((avatar.GameObjectFileId, guid, metadata));
+            else if (guid == null && AuthoredHumanoidTargets.ReadAvatarAssetReference(yaml, avatar.GameObjectFileId, out string assetGuid, out long inlineFileId))
+            {
+                if (assetGuid != null && !importer.unityProjectImporter.ConflictedGuids.Contains(assetGuid, StringComparer.OrdinalIgnoreCase) &&
+                    importer.unityProjectImporter.AssetIDDict.TryGetValue(assetGuid, out string assetPath) && File.Exists(assetPath))
+                    avatarAsset = UnityAvatarAssetParser.ParseAssetOrModelMeta(assetPath);
+                else if (inlineFileId != 0)
+                    avatarAsset = UnityAvatarAssetParser.ParseInlineAvatar(yaml, inlineFileId);
+            }
+            declarations.Add((avatar.GameObjectFileId, guid, metadata, avatarAsset));
         }
         await default(ToWorld);
         foreach (var declaration in declarations)
@@ -341,9 +350,26 @@ public static class AvatarBuildPlanExecutor
             if (root == null || root.IsDestroyed || unityObjects.Values
                 .OfType<FrooxEngineRepresentation.GameObjectTypes.PrefabInstance>()
                 .Any(instance => instance.ImportRoot?.frooxEngineSlot == root)) continue;
-            var targets = declaration.Metadata == null ? new Dictionary<string, Slot>() :
-                AuthoredHumanoidTargets.Resolve(root, declaration.Guid, declaration.Metadata,
+            IReadOnlyDictionary<string, Slot> targets;
+            if (declaration.Metadata != null)
+            {
+                targets = AuthoredHumanoidTargets.Resolve(root, declaration.Guid, declaration.Metadata,
                     slot => slot.Children.Where(child => !child.IsDestroyed), slot => slot.Name);
+            }
+            else if (declaration.AvatarAsset != null && declaration.AvatarAsset.HumanBones.Count > 0)
+            {
+                var candidateObjects = root.GetAllChildren()
+                    .Where(slot => slot != null && !slot.IsDestroyed &&
+                        slot.GetComponent<FrooxEngine.SkinnedMeshRenderer>() == null &&
+                        slot.GetComponent<FrooxEngine.MeshRenderer>() == null)
+                    .ToArray();
+                targets = UnityAvatarAssetParser.ResolveBones(root, declaration.AvatarAsset,
+                    slot => slot.Children.Where(child => !child.IsDestroyed), slot => slot.Name, candidateObjects);
+            }
+            else
+            {
+                targets = new Dictionary<string, Slot>();
+            }
             var mapped = new Dictionary<BodyNode, Slot>();
             foreach (var target in targets)
             {

@@ -43,6 +43,14 @@ internal static class HumanoidRigSetup
         if (parsed.HumanBones.Count == 0)
             return null;
 
+        return await SetupFromParsedAvatarAsync(parsed, System.IO.Path.GetFileName(assetPath), rootSlot);
+    }
+
+    internal static async Task<ImportedHumanoidRig> SetupFromParsedAvatarAsync(ParsedAvatarAsset parsed, string label, Slot rootSlot)
+    {
+        if (parsed == null || parsed.HumanBones.Count == 0 || rootSlot == null || rootSlot.IsDestroyed)
+            return null;
+
         await default(ToWorld);
         if (rootSlot.IsDestroyed || rootSlot.GetComponent<VRIK>() != null)
             return null;
@@ -52,44 +60,21 @@ internal static class HumanoidRigSetup
                 slot.GetComponent<FrooxEngine.SkinnedMeshRenderer>() == null &&
                 slot.GetComponent<FrooxEngine.MeshRenderer>() == null)
             .ToArray();
+        var targets = UnityAvatarAssetParser.ResolveBones(rootSlot, parsed,
+            slot => slot.Children.Where(c => !c.IsDestroyed), slot => slot.Name, candidateObjects);
         var mapped = new Dictionary<BodyNode, Slot>();
-        foreach (var (boneName, humanName) in parsed.HumanBones)
+        foreach (var pair in targets)
         {
-            BodyNode node = MetaDataFile.HumanoidNameToEnum(humanName);
-            if (node == BodyNode.NONE || mapped.ContainsKey(node))
+            BodyNode node = MetaDataFile.HumanoidNameToEnum(pair.Key);
+            if (node == BodyNode.NONE || mapped.ContainsKey(node) || pair.Value == null)
                 continue;
-            Slot boneSlot = ResolveBoneByTosPath(rootSlot, parsed.BonePaths, boneName)
-                ?? ModelBoneIndex<Slot>.FindOwned(candidateObjects, boneName, slot => slot.Name);
-            if (boneSlot != null)
-                mapped.Add(node, boneSlot);
+            mapped.Add(node, pair.Value);
         }
         if (mapped.Count == 0)
             return null;
 
-        UnityPackageImporter.Msg($"Mapped {mapped.Count} humanoid bone(s) from avatar asset '{System.IO.Path.GetFileName(assetPath)}' on '{rootSlot.Name}'.");
-        return await SetupFromMappedBonesAsync(rootSlot, System.IO.Path.GetFileName(assetPath), mapped);
-    }
-
-    private static Slot ResolveBoneByTosPath(Slot rootSlot, IReadOnlyList<string> bonePaths, string boneName)
-    {
-        if (bonePaths == null || bonePaths.Count == 0 || string.IsNullOrEmpty(boneName))
-            return null;
-        string matchingPath = AvatarConversionScope.Unique(bonePaths.Where(path =>
-        {
-            int slash = path.LastIndexOf('/');
-            string leaf = slash >= 0 ? path.Substring(slash + 1) : path;
-            return string.Equals(leaf, boneName, StringComparison.Ordinal);
-        }));
-        if (string.IsNullOrEmpty(matchingPath))
-            return null;
-        Slot current = rootSlot;
-        foreach (string segment in matchingPath.Split('/'))
-        {
-            if (string.IsNullOrEmpty(segment)) continue;
-            current = AvatarConversionScope.Unique(current.Children.Where(c => !c.IsDestroyed && string.Equals(c.Name, segment, StringComparison.Ordinal)));
-            if (current == null) return null;
-        }
-        return current;
+        UnityPackageImporter.Msg($"Mapped {mapped.Count} humanoid bone(s) from avatar '{label}' on '{rootSlot.Name}'.");
+        return await SetupFromMappedBonesAsync(rootSlot, label, mapped);
     }
 
     private static async Task<ImportedHumanoidRig> SetupFromMappedBonesAsync(Slot taskSlot, string label, IReadOnlyDictionary<BodyNode, Slot> mappedBones)

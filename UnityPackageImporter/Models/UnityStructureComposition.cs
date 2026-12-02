@@ -32,6 +32,8 @@ internal static class UnityStructureComposition
         string composed = UnityPrefabComposer.Compose(File.ReadAllText(path), project.ListOfPrefabs, models, diagnostics);
         if (diagnostics != null && diagnostics.SkippedOrphanedOverrides.Count > 0)
             UnityPackageImporter.Warn($"Skipped {diagnostics.SkippedOrphanedOverrides.Count} orphaned prefab override target(s) in '{Path.GetFileName(path)}'.");
+        if (diagnostics != null && diagnostics.SkippedOrphanedRemovals.Count > 0)
+            UnityPackageImporter.Warn($"Skipped {diagnostics.SkippedOrphanedRemovals.Count} orphaned prefab removal(s) in '{Path.GetFileName(path)}'.");
         return composed;
     }
 

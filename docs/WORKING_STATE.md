@@ -1,6 +1,6 @@
 # Current working state
 
-Last updated: 2026-12-01. Short entry point; history lives in the
+Last updated: 2026-12-02. Short entry point; history lives in the
 [conversion ledger](AVATAR_CONVERSION_PROGRESS.md). Updated in the same commit as
 the work it describes (rules in AGENTS.md).
 
@@ -62,19 +62,36 @@ Branch `fix/real-avatar-runtime-bugs` (branched from `master` at `9190383`):
     `UnityStructureComposition`, `OfflinePackageAuditor`).
   - Multi-avatar scene sibling ownership exclusion for implicit-target operations
     (`ImportResultScope`, `ImportResultAdapter`).
+- Fixed 6 live-test blockers identified from the `98DB9CEA` session log
+  (validated offline, ready to install for live test):
+  - `AvatarVisemeRuntime`: replaced non-public `FieldDrive<float>.IsLinkGranted`
+    calls with public `ILinkable.ActiveLink` checks to prevent
+    `MethodAccessException` during **Create Avatar**.
+  - `UnityPrefabComposer`, `UnityStructureComposition`, `OfflinePackageAuditor`,
+    `AvatarPackageIndex`, and `AvatarImportSelection`: skipped editor-only
+    `m_ConstrainProportionsScale` overrides, added diagnostic-gated skipping
+    for orphaned same-GUID `m_RemovedComponents`/`m_RemovedGameObjects`, emitted
+    flow-style `{fileID: ...}` references in composed YAML and parsed
+    block-style YAML references in `AvatarPackageIndex`, indexed inline `m_Avatar`
+    references (`SourcePath` included), and preserved `Animators` across
+    `AvatarImportSelection.Scope`.
+  - `AuthoredAppearanceSnapshot`: skipped stripped aliases whose owning
+    `PrefabInstance` has `HasMissingSource`.
+  - `UnityAvatarAssetParser`, `AuthoredHumanoidTargets`,
+    `AvatarBuildPlanExecutor`, `HumanoidRigSetup`, `PreparedImportItem`, and
+    `MetaDataFile`: added standalone `.asset` (`type: 2`) and inline `Avatar`
+    (`!u!90`) bone resolution for both rig setup and conversion-plan bone
+    mapping, and scoped `MetaDataFile.ScanFile` slots strictly under
+    `ModelRootSlot` with skeleton-path disambiguation on template fallbacks.
 
 ## Next actionable dependency
 
-- Owner live test of installed checkpoint `98DB9CEA` (from
-  `fix/real-avatar-runtime-bugs`, installed 2026-12-01 with Resonite closed;
-  ready for live test, not yet live-verified): confirm **Create Avatar**
-  enablement across VRCFury scaling/legacy Auto outfits and standalone
-  `Avatar` `.asset` prefabs, missing-texture FBX material import, Yumeka FX
-  toggles, Costume selector, and physbone/constraint behavior.
-- Remaining offline package audit items (outside the current 5-fix batch):
-  1 remaining structural `planErr` and 4 remaining `composeErr` items (`3x`
-  unresolvable `m_RemovedComponents` / `m_RemovedGameObjects`, `1x`
-  `m_ConstrainProportionsScale`) in 1 of 17 cached packages.
+- Ready to install for owner live test (`scripts/Install-Mod.ps1` with
+  Resonite closed) from `fix/real-avatar-runtime-bugs` (checkpoint `98DB9CEA`
+  is still currently installed; live acceptance pending for **Create Avatar**
+  with authored visemes, standalone/inline `Avatar` rigs, multi-avatar scenes,
+  composite prefabs with `m_ConstrainProportionsScale`/orphaned removals, and
+  missing nested prefabs).
 - .NET 11 runtime (`2026.11.30`, ResoniteModLoader 5.0.4 + Harmony 3.0.0):
   both non-async `UniversalImporter.Import` overloads are hooked; engine API
   behavior on 2026.11.30 is unverified (`LastVerifiedResoniteVersion` stays
@@ -83,19 +100,18 @@ Branch `fix/real-avatar-runtime-bugs` (branched from `master` at `9190383`):
   unrebound; needs engine-side rebinding and a reproducing package.
 - Runtime wing/tail playback is unimplemented and stays a visible limitation.
 
-## Latest automated validation (2026-12-01, `fix/real-avatar-runtime-bugs`)
+## Latest automated validation (2026-12-02, `fix/real-avatar-runtime-bugs`)
 
 - Build (`--no-incremental`, Release): 0 errors, 79 warnings.
-- Test: 1511/1511 passed.
+- Test: 1518/1518 passed.
 - UI bundle audit: 3/3 PASS (station, pre-import, error-report, version 1.0.10).
 - Python tests: 28/28 passed.
 - Docs-site tests: 95/95 passed.
-- Offline package audit (`--audit-packages` across 17 local extracted cache
-  directories, read-only): 16/17 packages clean on both composition and plans
-  (TOTAL: 49 avatars, 151/151 serialized meshes, `composeErr` 10 -> 4, `planErr`
-  26 -> 1, `VRCFURY_AUTO_REQUIRES_SKIN_ANALYSIS` 18 -> 0,
-  `VRCFURY_UNSUPPORTED_SCALE_OPTIONS` error count 0, `physBones` 1475,
-  `colliders` 990, `constraints` 16, `behaviors` 6, `fxLayers` 5).
+- Offline package audit (`--audit-packages` across 21 local extracted cache
+  directories, read-only): 21/21 packages clean on both composition and plans
+  (TOTAL: 154 prefabs, 17 scenes, 59 avatars, 151/151 serialized meshes,
+  `composeErr=0`, `planErr=0`, `physBones` 1694, `colliders` 1064,
+  `constraints` 32, `behaviors` 6, `fxLayers` 5).
 - Not run (engine-bound): `Tests/ModelUnits`, `Tests/Textures`,
   `--serialized-skin`, `--engine-api`/`--dump-type`, `scripts/RunStationDemo.py`,
   and all in-game checks.

@@ -80,6 +80,22 @@ internal static class AvatarImportSelectionTests
             check(source.Avatars.Count == 3 && source.VrcFuryComponents.Count == 3, "Scoping mutated the source manifest.");
         });
 
+        test("Scene manifest scopes Animators using SourcePath and GameObject ownership", () =>
+        {
+            var source = new AvatarPackageManifest
+            {
+                SourcePath = "scene.unity",
+                Animators = new[]
+                {
+                    new UnityAnimatorDefinition { SourcePath = "scene.unity", ComponentFileId = 95, GameObjectFileId = 100, Avatar = new UnityAssetReference { FileId = 9001 } },
+                    new UnityAnimatorDefinition { SourcePath = "scene.unity", ComponentFileId = 96, GameObjectFileId = 200, Avatar = new UnityAssetReference { FileId = 9002 } },
+                    new UnityAnimatorDefinition { SourcePath = "nested.prefab", ComponentFileId = 97, GameObjectFileId = 100, Avatar = new UnityAssetReference { FileId = 9003 } }
+                }
+            };
+            var scoped = AvatarImportSelection.Scope(source, id => id == 100);
+            check(scoped.Animators.Count == 1 && scoped.Animators[0].ComponentFileId == 95, "Scene Animator scoping dropped or leaked Animators.");
+        });
+
         foreach (bool descriptors in new[] { false, true })
             foreach (bool prepared in new[] { false, true })
                 test($"Scene publication policy: descriptors={descriptors}, avatar/outfit outputs={prepared}", () =>
