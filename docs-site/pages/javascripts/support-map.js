@@ -1,4 +1,5 @@
 (() => {
+  const isJa = document.documentElement.lang === "ja";
   window.initializeSupportMaps = (root = document) => {
     for (const map of root.querySelectorAll("[data-support-map]")) {
       if (map.dataset.enhanced) continue;
@@ -51,7 +52,9 @@
         map.querySelector("[data-support-partial]").textContent = partial;
         const slots = map.querySelector("[data-support-slots]");
         slots.style.setProperty("--support-slot-count", Math.max(1, applicable.length));
-        slots.setAttribute("aria-label", `${supported} supported, ${partial} partial, ${applicable.length - supported - partial} not supported`);
+        slots.setAttribute("aria-label", isJa
+          ? `対応 ${supported}、一部対応 ${partial}、非対応 ${applicable.length - supported - partial}`
+          : `${supported} supported, ${partial} partial, ${applicable.length - supported - partial} not supported`);
         for (const segment of slots.querySelectorAll("[data-support-segment]")) segment.hidden = framework && framework.value !== "all" && segment.dataset.framework !== framework.value;
         const terms = search.value.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
         const matches = rows.filter(row => {
@@ -64,7 +67,19 @@
         for (const row of rows) row.hidden = !visible.has(row);
         for (const group of map.querySelectorAll("[data-support-group]")) group.hidden = !group.querySelector("[data-support-row]:not([hidden])");
         count.hidden = !terms.length && status.value === "current";
-        count.textContent = matches.length ? `${matches.length} components${terms.length ? " matching your search" : ""}` : status.value === "scheduled" ? "No scheduled work is recorded in this local snapshot." : "No matching component. Try its source name or another filter.";
+        if (isJa) {
+          count.textContent = matches.length
+            ? `${matches.length} 件のコンポーネント${terms.length ? "（検索条件に一致）" : ""}`
+            : status.value === "scheduled"
+              ? "このローカルスナップショットには予定された作業が記録されていません。"
+              : "一致するコンポーネントがありません。ソース名や別のフィルターをお試しください。";
+        } else {
+          count.textContent = matches.length
+            ? `${matches.length} components${terms.length ? " matching your search" : ""}`
+            : status.value === "scheduled"
+              ? "No scheduled work is recorded in this local snapshot."
+              : "No matching component. Try its source name or another filter.";
+        }
       };
       for (const control of [search, framework, status].filter(Boolean)) {
         control.addEventListener(control === search ? "input" : "change", update);

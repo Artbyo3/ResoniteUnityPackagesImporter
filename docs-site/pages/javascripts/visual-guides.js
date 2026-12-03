@@ -1,4 +1,5 @@
 (() => {
+  const isJa = document.documentElement.lang === "ja";
   window.initializeVisualGuides = (root = document) => {
     for (const comparison of root.querySelectorAll("[data-field-comparison]")) {
       if (comparison.dataset.fieldReady) continue;
@@ -6,7 +7,7 @@
       if (!input) continue;
       const update = () => {
         comparison.style.setProperty("--field-position", `${input.value}%`);
-        input.setAttribute("aria-valuetext", `${input.value} percent source appearance`);
+        input.setAttribute("aria-valuetext", isJa ? `変換元の外観を ${input.value}% 表示` : `${input.value} percent source appearance`);
       };
       comparison.dataset.fieldReady = "true";
       input.hidden = false;

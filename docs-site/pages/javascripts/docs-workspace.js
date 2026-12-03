@@ -1,7 +1,9 @@
 (() => {
   const workspace = document.querySelector("[data-doc-workspace]");
   if (!workspace) return;
-  const base = new URL("../", document.currentScript.src);
+  const siteRoot = new URL("../", document.currentScript.src);
+  const isJa = workspace.dataset.docLang === "ja" || document.documentElement.lang === "ja";
+  const base = isJa ? new URL("ja/", siteRoot) : siteRoot;
   const reader = workspace.querySelector("[data-doc-reader]");
   const context = workspace.querySelector("[data-doc-context]");
   const announcement = workspace.querySelector("[data-doc-announcement]");
@@ -100,7 +102,7 @@
     if (drawer) drawer.checked = false;
     document.title = `${topic.title} - Unity Package Importer`;
     const headerTopic = document.querySelector('[data-md-component="header-topic"] .md-ellipsis');
-    if (headerTopic) headerTopic.textContent = "Documentation";
+    if (headerTopic) headerTopic.textContent = isJa ? "ドキュメント" : "Documentation";
     clearSearch();
     if (push) history.pushState({ docTopic: identifier }, "", url || urlFor(topic));
     announcement.textContent = `${topic.title}. ${group.label}.`;
@@ -165,7 +167,11 @@
     results.replaceChildren();
     const heading = document.createElement("p");
     heading.className = "docs-find__count";
-    heading.textContent = matches.length ? `${matches.length} ${matches.length === 1 ? "answer" : "answers"}` : "No documented answer found. Try the asset, shader, or symptom.";
+    if (isJa) {
+      heading.textContent = matches.length ? `${matches.length} 件の回答` : "該当する回答が見つかりませんでした。アセット名、シェーダー名、または症状で検索してください。";
+    } else {
+      heading.textContent = matches.length ? `${matches.length} ${matches.length === 1 ? "answer" : "answers"}` : "No documented answer found. Try the asset, shader, or symptom.";
+    }
     results.append(heading);
     for (const match of matches) {
       const link = makeLink(match.topic, "");

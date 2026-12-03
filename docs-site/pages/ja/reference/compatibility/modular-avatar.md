@@ -1,9 +1,7 @@
 # Modular Avatar
 
-**対応する衣装構造、独立した衣装切り替え、継続的なブレンドシェイプ同期を変換します。複雑なコントローラーやセッションをまたぐ状態保存は再現しません。** コンポーネントが存在しても Unity のビルド処理全体が Resonite で実行されるわけではありません。
+**衣装構造、独立した衣装トグル、継続的なブレンドシェイプ同期が引き継がれます。複雑なコントローラーとセッションをまたぐ状態保持は引き継がれません。** パッケージ内にコンポーネントが存在していても、Unity のビルド処理全体が Resonite 上で実行されるわけではありません。
 
-Merge Armature と Bone Proxy は対応する構造操作へ変換します。独立した二値の衣装操作には `ModularAvatarMenuItem` の SubMenu と Toggle、`ModularAvatarMenuInstaller`、`ModularAvatarMenuGroup`、型付き定義を持つ `ModularAvatarParameters` を使用します。
+Merge Armature と Bone Proxy は対応する構造操作を変換します。独立した二値の衣装コントロール（`ModularAvatarMenuItem` の SubMenu と Toggle、`ModularAvatarMenuInstaller`、`ModularAvatarMenuGroup`、型定義付き `ModularAvatarParameters`）はネイティブの Resonite コントロールへコンパイルされます。リアクティブな表示切り替え（`ModularAvatarObjectToggle`）、ブレンドシェイプ（`ModularAvatarShapeChanger` の Set モード）、マテリアルスロット（`m_inverted` 対応の `ModularAvatarMaterialSetter`）は、オフにしたときにオーサリングされた基準状態を復元します。ライブの継続的なブレンドシェイプミラーリングは、`ModularAvatarBlendshapeSync` を通じてネイティブの `ValueCopy<float>` によって駆動されます。任意の多層 Animator コントローラー、パペット操作、破壊的カット、およびセッション間の状態保存は未コンパイルのままです。
 
-対応する表示切り替え（`ModularAvatarObjectToggle`）、ブレンドシェイプ（`ModularAvatarShapeChanger` の Set モード）、マテリアルスロット（`m_inverted` を含む `ModularAvatarMaterialSetter`）は、無効にしたときに元の基準状態へ戻します。`ModularAvatarBlendshapeSync` の継続的な同期にはネイティブの `ValueCopy<float>` を使用します。
-
-任意の多層 Animator コントローラー、パペット操作、破壊的な切断、セッションをまたぐ状態保存は変換されません。各コンポーネントの範囲と制限を確認してください。ソース確認や自動テストは実機での外観や動作の確認とは別です。
+下記のサポートマップは、各コンポーネントの実際の対応範囲と残っているギャップをまとめています。このガイドを離れることなく、行を開いて理由と実装の根拠を確認できます。

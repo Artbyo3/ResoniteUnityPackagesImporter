@@ -100,7 +100,7 @@ project has no bugs. See `PROJECT_STATUS.md` for maintenance and troubleshooting
 
 ## Integrated documentation reader
 
-All English functional documentation and legal pages share one reader, task-based
+All English and Japanese functional documentation and legal pages share one reader, task-based
 navigation, and a full-text answer finder opened through the existing header
 search or Ctrl+K. The original theme and site navigation are retained; there is
 no second documentation shell or duplicate search bar. Essential actions and limits stay visible. Functional topics lead with real screenshots,
@@ -109,20 +109,19 @@ reference remains available in place; component rows disclose rationale and evid
 real URL, and support browser Back/Forward. History navigation restores the previous reading position. Search shows matching
 passages and highlights them in the selected answer.
 
-`workspace.toml` defines the groups, topic labels, existing routes, source files
+`workspace.toml` and `workspace.ja.toml` define the groups, topic labels, existing routes, source files
 or named source sections, and a small set of related tasks. The Markdown pages
-remain the source of truth. Do not duplicate full answer text in this manifest.
+remain the source of truth. Do not duplicate full answer text in these manifests.
 `docs_workspace.py` stages the shared layout before the normal site build, then
-exports the rendered answer bodies to `site/assets/docs-workspace.json` (one
-shared payload, fetched once per document). Link and image URLs remain valid
+exports the rendered answer bodies to `site/assets/docs-workspace.json` and
+`site/ja/assets/docs-workspace.json` (one shared payload per language, fetched once per document). Link and image URLs remain valid
 under both localhost and the GitHub Pages project prefix.
 
 The initial answer is server-rendered. With JavaScript disabled or the shared
 payload unavailable, documentation and ordinary links remain usable. Source
-pages with several topics render all of those answers for this fallback. The
-English homepage, documentation landing page, avatar comparison, and project
-status presentation are unchanged. Japanese content retains its current layout;
-this proposal does not supply a translation or change runtime mod behavior.
+pages with several topics render all of those answers for this fallback. Both
+homepages, documentation landing pages, avatar comparisons, and project
+status presentations follow the shared structure without changing runtime mod behavior.
 
 Run workspace compiler tests with:
 
@@ -138,17 +137,17 @@ to GitHub Pages automatically. A manual workflow run can also publish when
 its `publish` input is `true`; the repository's Pages source must be configured
 as **GitHub Actions**.
 
-The unchanged landing pages follow GitHub's latest-release ZIP. The English
-installation guide deliberately links to the documented release's versioned
-archive, so its instructions and compatibility claims refer to the same build.
-Advance that link together with `release-baseline.json` when reviewing a release.
+The unchanged landing pages follow GitHub's latest-release ZIP. Both the English and Japanese
+installation guides deliberately link to the documented release's versioned
+archive, so their instructions and compatibility claims refer to the same build.
+Advance those links together with `release-baseline.json` when reviewing a release.
 
 ## Component support and delivery map
 
-`capabilities.json` is the single authoring source for the English MA/VRCFury
-inventory, generated at build time by `support_map.py`. Each record keeps a
+`capabilities.json` is the single authoring source for the MA/VRCFury
+inventory (with Japanese translations in `capabilities-ja.json`), generated at build time by `support_map.py`. Each record keeps a
 stable ID, pinned upstream type, current outcome, limits, released-source code/test
-references, and a separate delivery state. `workspace.toml` embeds each framework
+references, and a separate delivery state. `workspace.toml` and `workspace.ja.toml` embed each framework
 inventory only in its dedicated guide. The compatibility overview uses the
 separate `vrchat-capabilities.json` inventory instead of repeating MA/VRCFury. Counts are
 inventory counts, not completion percentages. Legacy migration models and
@@ -175,7 +174,7 @@ real URLs/history without adding cross-topic links to the body.
 
 ### Visual-first guides
 
-`visual-guides.json` defines the short visual front for all 22 functional topics.
+`visual-guides.json` and `visual-guides.ja.json` define the short visual front for all 22 functional topics.
 `visual_guides.py` validates existing media, renders informational diagrams and
 keeps the complete authoritative Markdown in a native technical-reference disclosure.
 Legal topics retain their complete prose. Do not put essential safety limits or

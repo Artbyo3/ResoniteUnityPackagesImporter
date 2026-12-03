@@ -1,5 +1,3 @@
-
-
 import argparse
 import json
 import os
@@ -28,13 +26,11 @@ def get_zensical_cmd() -> list[str]:
 def run_build(config_file: str, clean: bool = False) -> None:
     config = (HERE / config_file).read_text(encoding="utf-8")
     project = tomllib.loads(config)["project"]
+    language = "en" if config_file == "zensical.toml" else "ja"
     with tempfile.TemporaryDirectory(prefix=".inline-pages-", dir=HERE) as temporary:
         staging = Path(temporary)
-        if config_file == "zensical.toml":
-            prepare_workspace(HERE / project["docs_dir"], staging / "pages")
-        else:
-            shutil.copytree(HERE / project["docs_dir"], staging / "pages")
-        prepare_local_stage(staging / "pages", "en" if config_file == "zensical.toml" else "ja")
+        prepare_workspace(HERE / project["docs_dir"], staging / "pages", language=language)
+        prepare_local_stage(staging / "pages", language)
         paths = {
             "docs_dir": (staging / "pages").relative_to(HERE).as_posix(),
             "site_dir": project["site_dir"],
@@ -67,12 +63,10 @@ def main() -> None:
 
     print("\n--- [1/3] Building English documentation site ---")
     run_build("zensical.toml", clean=True)
-    export_workspace(HERE / "site")
-
+    export_workspace(HERE / "site", language="en")
 
     print("\n--- [2/3] Building Japanese documentation site ---")
     run_build("zensical.ja.toml", clean=False)
-
 
     print("\n--- [3/3] Synchronizing shared media assets ---")
     site_images = HERE / "site" / "images"
@@ -86,8 +80,10 @@ def main() -> None:
     ja_assets = HERE / "site" / "ja" / "assets"
     if site_assets.exists():
         ja_assets.mkdir(parents=True, exist_ok=True)
-        shutil.copytree(site_assets, ja_assets, dirs_exist_ok=True)
+        shutil.copytree(site_assets, ja_assets, dirs_exist_ok=True, ignore=shutil.ignore_patterns("docs-workspace.json"))
         print("Synchronized landing video/assets to site/ja/assets")
+
+    export_workspace(HERE / "site" / "ja", language="ja")
 
     print("\n=== Documentation build complete! ===")
     print("English site:  docs-site/site/index.html")

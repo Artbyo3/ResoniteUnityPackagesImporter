@@ -1,4 +1,5 @@
 (() => {
+  const isJa = document.documentElement.lang === "ja";
   const initializeContributors = () => {
     const section = document.querySelector("[data-github-contributors]");
     if (!section) return;
@@ -66,9 +67,6 @@
       lastViewportWidth = viewport.clientWidth;
       if (list.scrollWidth === 0) return;
 
-
-
-
       while (list.scrollWidth < lastViewportWidth) {
         list.append(...contributorItems.map(makeVisualCopy));
       }
@@ -91,7 +89,7 @@
 
     const loadContributors = async () => {
       section.setAttribute("aria-busy", "true");
-      setStatus("Loading contributors…");
+      setStatus(isJa ? "コントリビューターを読み込み中…" : "Loading contributors…");
 
       try {
         const endpoint = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repository)}/contributors?per_page=20`;
@@ -107,7 +105,7 @@
 
         if (contributorItems.length === 0) {
           section.classList.add("is-static");
-          setStatus("No contributors were returned. The full list is on GitHub.");
+          setStatus(isJa ? "コントリビューター情報が返されませんでした。完全な一覧は GitHub をご覧ください。" : "No contributors were returned. The full list is on GitHub.");
           return;
         }
 
@@ -117,7 +115,7 @@
         if (document.fonts?.ready) document.fonts.ready.then(() => requestAnimationFrame(buildLoop));
       } catch {
         section.classList.add("is-static");
-        setStatus("Contributors could not be loaded. The full list is on GitHub.");
+        setStatus(isJa ? "コントリビューターを読み込めませんでした。完全な一覧は GitHub をご覧ください。" : "Contributors could not be loaded. The full list is on GitHub.");
       } finally {
         section.removeAttribute("aria-busy");
       }
