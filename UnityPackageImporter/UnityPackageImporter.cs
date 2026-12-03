@@ -77,36 +77,11 @@ public class UnityPackageImporter : ResoniteMod
 
 
 
-            var constructor = FrooxInternalBridge.ImportExtensionConstructor;
-            if (constructor == null)
+            if (!FrooxInternalBridge.TryRegisterSpecialAssetExtension(extension, out string error))
             {
-                Error(EngineCompatibilityCheck.MissingMemberMessage("AssetHelper.ImportExtension..ctor(string, bool)"));
+                Error(error);
                 return;
             }
-            var importExt = constructor.Invoke(new object[] { extension, true });
-
-
-            var extensionsField = FrooxInternalBridge.AssociatedExtensionsField;
-
-            if (extensionsField == null)
-            {
-                Error(EngineCompatibilityCheck.MissingMemberMessage("AssetHelper.associatedExtensions"));
-                return;
-            }
-
-
-            var extensions = extensionsField.GetValue(null);
-            var dictType = extensions.GetType();
-            var specialValue = dictType.GetMethod("get_Item").Invoke(extensions, new object[] { AssetClass.Special });
-
-            if (specialValue == null)
-            {
-                Error("AssetHelper.associatedExtensions has no Special asset class list. The feature will not work on this Resonite version.");
-                return;
-            }
-
-
-            specialValue.GetType().GetMethod("Add").Invoke(specialValue, new[] { importExt });
 
             Debug($"{extension} import extension added successfully");
         }

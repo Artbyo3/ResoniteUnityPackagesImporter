@@ -86,6 +86,32 @@ public static class FrooxInternalBridge
         ("ModelImporter.ModelImportData..ctor(string, Assimp.Scene, Slot, Slot, ModelImportSettings, IProgressIndicator)", _modelImportDataConstructor)
     };
 
+    internal static bool TryRegisterSpecialAssetExtension(string extension, out string error)
+    {
+        if (ImportExtensionConstructor == null)
+        {
+            error = EngineCompatibilityCheck.MissingMemberMessage("AssetHelper.ImportExtension..ctor(string, bool)");
+            return false;
+        }
+        var importExt = ImportExtensionConstructor.Invoke(new object[] { extension, true });
+        if (AssociatedExtensionsField == null)
+        {
+            error = EngineCompatibilityCheck.MissingMemberMessage("AssetHelper.associatedExtensions");
+            return false;
+        }
+        var extensions = AssociatedExtensionsField.GetValue(null);
+        var dictType = extensions.GetType();
+        var specialValue = dictType.GetMethod("get_Item").Invoke(extensions, new object[] { AssetClass.Special });
+        if (specialValue == null)
+        {
+            error = "AssetHelper.associatedExtensions has no Special asset class list. The feature will not work on this Resonite version.";
+            return false;
+        }
+        specialValue.GetType().GetMethod("Add").Invoke(specialValue, new[] { importExt });
+        error = null;
+        return true;
+    }
+
     public static void ValidateModelImportApi()
     {
         if (_preprocessSceneMethod == null || _importNodeMethod == null ||

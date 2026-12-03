@@ -1538,6 +1538,7 @@ AssetIdentityConflictTests.Register(Test, Check);
 BoundedTaskSchedulerTests.Register(Test, Check);
 FailureIsolationAndOwnershipTests.Register(Test, Check);
 TemplateBindingContractTests.Register(Test);
+RepoHygieneTests.Register(Test, Check);
 EngineCompatibilityTests.Register(Test, Check);
 ModelFileIdTests.Register(Test, Check);
 ModelTexturePathResolverTests.Register(Test, Check);
