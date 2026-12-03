@@ -1,18 +1,18 @@
 # lilToon
 
-**ステータス: 一部対応 (Partial)**。インポーターは lilToon のマテリアルプロパティの対応サブセットを Resonite ネイティブの `XiexeToonMaterial` へと変換します。変換結果は視覚的な近似であり、Unity シェーダーを完全に再現するものではありません。
+lilToon プロパティの対応サブセットは Resonite ネイティブマテリアル（`XiexeToonMaterial`）へ変換されます。**これは近似であり、Unity シェーダーの完全な再現ではありません。**
 
 ## 変換される内容
 
-- **ベーステクスチャとベイク合成:** `_MainTex` と `_Color` に加え、HSVG 色調補正（`_MainTexHSVG`）、グラデーションマップ（`_MainGradationTex`）、第2・第3メインテクスチャオーバーレイ（`_UseMain2ndTex`, `_UseMain3rdTex` の各種ブレンド／アルファ／デカール／回転／マスク）、およびアルファマスク（`_AlphaMask`）を単一の RGBA テクスチャへベイクします。
-- **ノーマルマップ合成:** 第1・第2ノーマルマップ（`_UseBumpMap` + `_UseBump2ndMap`、`_Bump2ndScaleMask` を含む）を Reoriented Normal Mapping (RNM) で合成します。
-- **静的マルチレイヤー Emission:** 第1・第2 Emission レイヤー（`_UseEmission` + `_UseEmission2nd`）をブレンドマスク・メインテクスチャ Transform・蛍光減衰・HDR カラー正規化を含めて単一 Emission マップへ統合します。
-- **ライティング・反射・リム:** 3段階シャドウランプ（`_ShadowColorTex` 等の平均色反映を含む）、アウトライン（`_OutlineTex` 平均色反映を含む）、リムライト（`_UseRim`）／バックライト近似（`_UseBacklight`）、メタリック・スムースネス・スペキュラ反射（`_UseReflection`）、およびマスク無し Additive / Screen MatCap をマッピングします。
+- **ベースアルベドとベイク合成:** `_MainTex` + `_Color`、HSVG 色調調整（`_MainTexHSVG`）、グラデーションマッピング（`_MainGradationTex`）、第 2・第 3 メインテクスチャオーバーレイ（`_UseMain2ndTex`、`_UseMain3rdTex` のブレンドモード、アルファモード、デカール範囲、静的回転、ブレンドマスク）、および `_AlphaMask` モードがメインの RGBA テクスチャへベイクされます。
+- **ノーマル:** 単一ノーマルマップおよびデュアルノーマルマップ（`_UseBumpMap` + `_UseBump2ndMap`、`_Bump2ndScaleMask` を含む）が Reoriented Normal Mapping（RNM）で合成されます。
+- **静的マルチレイヤー Emission:** 第 1・第 2 の静的 Emission レイヤー（`_UseEmission` + `_UseEmission2nd`）が、RGB+アルファのブレンドマスク、メインテクスチャ Transform、蛍光スケーリング、HDR カラー正規化とともに合成されます。
+- **ライティング、反射、リム:** 3 段階シャドウランプ（平均化された `_ShadowColorTex` / `_Shadow2ndColorTex` / `_Shadow3rdColorTex` の色味を含む）、アウトライン（平均化された `_OutlineTex` の色味を含む）、リムライト（`_UseRim`）およびバックライト近似（`_UseBacklight`）、メタリック／スムースネス／スペキュラ反射（`_UseReflection` とパック済み `_MetallicGlossMap` または個別の `_MetallicMap` / `_SmoothnessTex`）、マスクなしの Additive / Screen MatCap。
 
-## 非対応・近似となる機能
+## このパスで処理されない内容
 
-- アニメーション座標・点滅・AudioLink・ラメ（Glitter）・パララックス・加算以外の Emission ブレンド・ベースカラー依存の Emission。
-- UV0 以外を使用する第2・第3レイヤーや第2ノーマルマップ。
-- マスク付き MatCap および第2 MatCap レイヤー（全体の白飛びを防ぐため警告を出してスキップします）。
+- アニメーションする UV スクロール／回転、点滅、音声連動エフェクト（`_UseAudioLink`）、ラメ（Glitter）、パララックス、非加算の Emission ブレンド、および陰影付きベースカラーと合成される Emission。
+- UV0 以外の別 UV チャンネルに依存するクロス UV の第 2／第 3 レイヤーや第 2 ノーマルマップ。
+- マスク付き MatCap レイヤーおよび第 2 MatCap レイヤー（サーフェス全体が白飛びするのを防ぐため警告付きでスキップされます）。
 
-制限事項や近似機能はアイテムの統合インポートステータスに記録され、ステーションのタブレット UI やゲーム内インポートレシートで確認できます。視覚的な制限のみでアバター生成がブロックされることはありません。
+非対応または近似された機能は、アイテムの統合インポートステータス、ステーションのタブレット、およびワールド内レシートに表示されます。視覚的な制限だけではアバター作成はブロックされません。構造上の準備状況は別途チェックされます。

@@ -1,0 +1,288 @@
+repository = "https://github.com/Artbyo3/ResoniteUnityPackagesImporter"
+
+[[groups]]
+id = "start"
+label = "はじめに"
+short = "開始"
+default = "first-import"
+
+[[groups]]
+id = "import"
+label = "コンテンツのインポート"
+short = "インポート"
+default = "avatars"
+
+[[groups]]
+id = "compatibility"
+label = "互換性"
+short = "対応状況"
+default = "compatibility"
+
+[[groups]]
+id = "help"
+label = "問題の解決"
+short = "ヘルプ"
+default = "no-prompt"
+
+[[groups]]
+id = "about"
+label = "プロジェクトと法的情報"
+short = "概要"
+default = "license"
+
+[[topics]]
+id = "first-import"
+group = "start"
+label = "最初のインポート"
+title = "最初のインポート"
+page = "getting-started/index.md"
+route = "getting-started/"
+keywords = "最初 導入 チュートリアル 手順 インポート"
+sources = [{ file = "getting-started/index.md", section = "はじめる前に" }, { file = "getting-started/installation.md", section = "前提要件", heading = "必要なもの" }, { file = "getting-started/installation.md", section = "Mod のインストール", heading = "インポーターのインストール" }, { file = "getting-started/index.md", section = "インポートと確認", heading = "インポートと確認" }]
+
+[[topics]]
+id = "install"
+group = "start"
+label = "インストール"
+title = "インポーターのインストール"
+page = "getting-started/installation.md"
+route = "getting-started/installation/"
+keywords = "ダウンロード download DLL YamlDotNet RML Windows インストール"
+sources = [{ file = "getting-started/installation.md", section = "前提要件", heading = "必要なもの" }, { file = "getting-started/installation.md", section = "Mod のインストール", heading = "ファイルの導入" }]
+
+[[topics]]
+id = "update"
+group = "start"
+label = "更新と削除"
+title = "アップデート・ロールバック・アンインストール"
+page = "getting-started/installation.md"
+route = "getting-started/installation/"
+keywords = "更新 アップデート ロールバック アンインストール 削除"
+anchor = "updating"
+sources = [{ file = "getting-started/installation.md", section = "アップデート" }, { file = "getting-started/installation.md", section = "ロールバックとアンインストール", heading = "ロールバックまたは削除" }]
+
+[[topics]]
+id = "settings"
+group = "start"
+label = "設定"
+title = "インポーターの設定"
+page = "getting-started/installation.md"
+route = "getting-started/installation/"
+keywords = "config 設定 importPrefab dumpPackageContents importAsRawFiles"
+anchor = "configuration"
+sources = [{ file = "getting-started/installation.md", section = "設定" }]
+
+[[topics]]
+id = "avatars"
+group = "import"
+label = "アバター"
+title = "アバターをインポートする"
+page = "importing/avatars.md"
+route = "importing/avatars/"
+keywords = "アバター avatar ステーション レシート BipedRig VRIK"
+sources = [{ file = "importing/avatars.md" }]
+
+[[topics]]
+id = "clothing"
+group = "import"
+label = "衣装・小物"
+title = "アバターに衣装を取り付ける"
+page = "importing/clothing.md"
+route = "importing/clothing/"
+keywords = "衣装 着せ替え 小物 outfit clothing"
+sources = [{ file = "importing/clothing.md" }]
+
+[[topics]]
+id = "companions"
+group = "import"
+label = "不足している依存パッケージ"
+title = "コンパニオンパッケージを追加する"
+page = "importing/companion-packages.md"
+route = "importing/companion-packages/"
+keywords = "テクスチャ欠落 紫 ピンク 白いマテリアル 依存関係 companion missing textures"
+sources = [{ file = "importing/companion-packages.md" }]
+
+[[topics]]
+id = "compatibility"
+capabilities = "vrchat"
+group = "compatibility"
+label = "概要"
+title = "何をインポートできる？"
+page = "reference/compatibility/index.md"
+route = "reference/compatibility/"
+keywords = "互換性 VRChat SDK PhysBone AvatarDescriptor 対応状況"
+sources = [{ file = "reference/compatibility/index.md" }]
+
+[[topics]]
+id = "packages"
+group = "compatibility"
+label = "パッケージの内容"
+title = "Unity パッケージから引き継がれる内容"
+page = "reference/compatibility/unity-packages.md"
+route = "reference/compatibility/unity-packages/"
+keywords = "mesh scene prefab nested blendshape rig メッシュ シーン プレハブ リグ"
+status = "制限付きで対応"
+sources = [{ file = "reference/compatibility/unity-packages.md" }]
+
+[[topics]]
+id = "materials"
+group = "compatibility"
+label = "マテリアル"
+title = "マテリアルの変換方法"
+page = "reference/compatibility/shaders/index.md"
+route = "reference/compatibility/shaders/"
+keywords = "shader PBS toon シェーダー 自動 見た目が違う"
+sources = [{ file = "reference/compatibility/shaders/index.md" }]
+
+[[topics]]
+id = "standard"
+group = "compatibility"
+label = "Standard / PBS"
+title = "Standard および PBS マテリアル"
+page = "reference/compatibility/shaders/standard.md"
+route = "reference/compatibility/shaders/standard/"
+keywords = "metallic smoothness albedo normal emission メタリック ノーマル 発光"
+status = "対応"
+sources = [{ file = "reference/compatibility/shaders/standard.md" }]
+
+[[topics]]
+id = "liltoon"
+group = "compatibility"
+label = "lilToon"
+title = "lilToon"
+page = "reference/compatibility/shaders/liltoon.md"
+route = "reference/compatibility/shaders/liltoon/"
+keywords = "lilToon トゥーン シェーダー ベイク"
+status = "制限付きで対応"
+sources = [{ file = "reference/compatibility/shaders/liltoon.md" }]
+
+[[topics]]
+id = "poiyomi"
+group = "compatibility"
+label = "Poiyomi"
+title = "Poiyomi"
+page = "reference/compatibility/shaders/poiyomi.md"
+route = "reference/compatibility/shaders/poiyomi/"
+keywords = "locked AudioLink MatCap mask HDR emission ロック マスク"
+status = "制限付きで対応"
+sources = [{ file = "reference/compatibility/shaders/poiyomi.md" }]
+
+[[topics]]
+id = "modular-avatar"
+capabilities = "ma"
+group = "compatibility"
+label = "Modular Avatar"
+title = "Modular Avatar"
+page = "reference/compatibility/modular-avatar.md"
+route = "reference/compatibility/modular-avatar/"
+keywords = "merge armature bone proxy Shape Changer トグル 同期"
+status = "制限付きで対応"
+sources = [{ file = "reference/compatibility/modular-avatar.md" }]
+
+[[topics]]
+id = "vrcfury"
+capabilities = "vrcfury"
+group = "compatibility"
+label = "VRCFury"
+title = "VRCFury"
+page = "reference/compatibility/vrcfury.md"
+route = "reference/compatibility/vrcfury/"
+keywords = "controllers menus toggles armature link トグル リンク"
+status = "構造機能のみ対応"
+sources = [{ file = "reference/compatibility/vrcfury.md" }]
+
+[[topics]]
+id = "no-prompt"
+group = "help"
+label = "インポート確認画面が出ない"
+title = "インポート確認画面が表示されない"
+page = "reference/troubleshooting.md"
+route = "reference/troubleshooting/"
+keywords = "確認画面 プロンプト 出ない 起動しない RML ログ"
+anchor = "the-import-prompt-does-not-appear"
+sources = [{ file = "reference/troubleshooting.md", section = "インポート確認画面が表示されない" }, { file = "getting-started/installation.md", section = "Mod のインストール", heading = "導入済みファイルの確認" }]
+
+[[topics]]
+id = "missing-materials"
+group = "help"
+label = "マテリアルの問題"
+title = "テクスチャが欠けている、または見た目が異なる"
+page = "reference/troubleshooting.md"
+route = "reference/troubleshooting/"
+keywords = "テクスチャ 欠落 マテリアル 見た目 紫 ピンク コンパニオン"
+anchor = "textures-are-missing-or-materials-look-different"
+sources = [{ file = "reference/troubleshooting.md", section = "テクスチャが欠けている、またはマテリアルの見た目が異なる" }, { file = "importing/companion-packages.md" }]
+
+[[topics]]
+id = "blocked"
+group = "help"
+label = "アバターを作成できない"
+title = "ステーションでアバターを作成できない"
+page = "reference/troubleshooting.md"
+route = "reference/troubleshooting/"
+keywords = "作成できない Blocked ブロック リグ エラー"
+anchor = "the-station-will-not-create-the-avatar"
+sources = [{ file = "reference/troubleshooting.md", section = "ステーションでアバターを作成できない" }]
+
+[[topics]]
+id = "target"
+group = "help"
+label = "衣装の対象アバターが拒否される"
+title = "衣装の対象アバターが拒否される"
+page = "reference/troubleshooting.md"
+route = "reference/troubleshooting/"
+keywords = "対象アバター 拒否 所有権 着用中"
+anchor = "an-outfit-target-is-rejected"
+sources = [{ file = "reference/troubleshooting.md", section = "衣装の対象アバターが拒否される" }]
+
+[[topics]]
+id = "conflicts"
+group = "help"
+label = "パッケージの競合"
+title = "コンパニオンパッケージが競合する"
+page = "reference/troubleshooting.md"
+route = "reference/troubleshooting/"
+keywords = "競合 conflict GUID 重複 読み込み順"
+anchor = "companion-packages-conflict"
+sources = [{ file = "reference/troubleshooting.md", section = "コンパニオンパッケージが競合する" }]
+
+[[topics]]
+id = "partial"
+group = "help"
+label = "一部のアイテムのみ失敗した"
+title = "一部のアイテムはインポートできたが別のアイテムが失敗した"
+page = "reference/troubleshooting.md"
+route = "reference/troubleshooting/"
+keywords = "一部 失敗 破損 隔離 Partial"
+anchor = "some-items-imported-but-another-failed"
+sources = [{ file = "reference/troubleshooting.md", section = "一部のアイテムはインポートできたが別のアイテムが失敗した" }]
+
+[[topics]]
+id = "reports"
+group = "help"
+label = "レポートの共有"
+title = "アセットを共有せずに問題を報告する"
+page = "reference/sharing-reports.md"
+route = "reference/sharing-reports/"
+keywords = "privacy anonymous diagnostic logs names プライバシー 匿名 レポート バグ報告"
+sources = [{ file = "reference/sharing-reports.md" }]
+
+[[topics]]
+id = "license"
+group = "about"
+label = "ライセンスとコンテンツの権利"
+title = "ライセンスとコンテンツの権利"
+page = "legal/index.md"
+route = "legal/"
+keywords = "MIT ライセンス 権利 著作権"
+sources = [{ file = "legal/index.md" }]
+
+[[topics]]
+id = "notices"
+group = "about"
+label = "サードパーティ表示"
+title = "サードパーティ表示"
+page = "legal/third-party-notices.md"
+route = "legal/third-party-notices/"
+keywords = "サードパーティ YamlDotNet HashDepot Resonite.UnitySDK"
+sources = [{ file = "legal/third-party-notices.md" }]

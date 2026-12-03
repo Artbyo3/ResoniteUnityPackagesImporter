@@ -3,7 +3,13 @@
   const pulse = document.querySelector("[data-project-pulse]");
   if (!explorer && !pulse) return;
 
-  const statusNames = {
+  const isJa = document.documentElement.lang === "ja";
+  const statusNames = isJa ? {
+    working: "対応中",
+    problem: "既知の問題",
+    testing: "テスト待ち",
+    planned: "予定",
+  } : {
     working: "In progress",
     problem: "Known issue",
     testing: "Needs testing",
@@ -13,7 +19,9 @@
   const tracker = "https://github.com/" + repository + "/issues";
   const validTimestamp = value => typeof value === "string" && /T.*(?:Z|[+-]\d{2}:\d{2})$/.test(value) && Number.isFinite(Date.parse(value));
   const source = new URL("../data/project-status.json", document.currentScript.src);
-  const unavailableMessage = "Project activity is not connected yet. This page does not currently report live work or known issues.";
+  const unavailableMessage = isJa
+    ? "プロジェクトの活動状況はまだ接続されていません。現在このページでは進行中の作業や既知の問題を報告していません。"
+    : "Project activity is not connected yet. This page does not currently report live work or known issues.";
   const showUnavailable = message => {
     if (pulse) {
       pulse.querySelector("[data-pulse-lanes]").hidden = true;
@@ -61,16 +69,18 @@
     issues = data.issues.toSorted((first, second) => first.priority - second.priority);
     const synced = new Date(data.updatedAt).toLocaleString();
     const stale = Date.now() - Date.parse(data.updatedAt) > 24 * 60 * 60 * 1000;
-    const freshness = stale ? "Updates may be out of date. Last synced " + synced + "." : "Synced " + synced + ".";
+    const freshness = isJa
+      ? (stale ? "更新情報が古い可能性があります。最終同期: " + synced + "。" : "同期日時: " + synced + "。")
+      : (stale ? "Updates may be out of date. Last synced " + synced + "." : "Synced " + synced + ".");
     if (!issues.length) {
-      showUnavailable("No public updates to show. This is not the complete issue tracker.");
-      showMetadata("Connected to GitHub. No public updates to show; this is not the complete issue tracker. " + freshness, sourceUrl.href);
+      showUnavailable(isJa ? "表示できる公開更新情報はありません。これは Issue トラッカーのすべてを示すものではありません。" : "No public updates to show. This is not the complete issue tracker.");
+      showMetadata(isJa ? "GitHub に接続されています。表示できる公開更新情報はありません（Issue トラッカーのすべてを示すものではありません）。" + freshness : "Connected to GitHub. No public updates to show; this is not the complete issue tracker. " + freshness, sourceUrl.href);
       return;
     }
-    showMetadata(freshness + " Published updates only.", sourceUrl.href);
+    showMetadata(isJa ? freshness + " 公開済みの更新情報のみを表示しています。" : freshness + " Published updates only.", sourceUrl.href);
     if (explorer) explorer.querySelector("[data-activity-tools]").hidden = false;
   } catch (error) {
-    showUnavailable("Project updates could not be loaded. Current activity is unknown; please try again later.");
+    showUnavailable(isJa ? "プロジェクトの更新情報を読み込めませんでした。現在の活動状況は不明です。後でもう一度お試しください。" : "Project updates could not be loaded. Current activity is unknown; please try again later.");
     console.error("Project status:", error);
     return;
   }
@@ -87,7 +97,7 @@
         .toSorted((first, second) => Date.parse(second.updatedAt) - Date.parse(first.updatedAt));
       const lane = element("div", "project-pulse__lane");
       const heading = element("div", "project-pulse__lane-heading");
-      const badge = element("span", "project-badge", status === "problem" ? "Known issues" : statusNames[status]);
+      const badge = element("span", "project-badge", status === "problem" && !isJa ? "Known issues" : statusNames[status]);
       badge.dataset.status = status;
       heading.append(badge, element("span", "project-pulse__count", String(items.length)));
       lane.append(heading);
@@ -106,12 +116,12 @@
           viewport.append(slide);
           return slide;
         });
-        const more = element("a", "project-pulse__more", `View all ${items.length}`);
+        const more = element("a", "project-pulse__more", isJa ? `全 ${items.length} 件を表示` : `View all ${items.length}`);
         more.href = `../project-status/?status=${status}`;
         lane.append(viewport, more);
         groups.push(slides);
       } else {
-        lane.append(element("p", "", "No open items."));
+        lane.append(element("p", "", isJa ? "該当項目なし。" : "No open items."));
       }
       return lane;
     });
@@ -120,14 +130,14 @@
     const total = Math.max(0, ...groups.map(slides => slides.length));
     if (total > 1) {
       const controls = element("div", "project-pulse__playback");
-      const caption = element("span", "", "Latest updates");
+      const caption = element("span", "", isJa ? "最新の更新" : "Latest updates");
       const buttons = element("div", "project-pulse__buttons");
-      const previous = element("button", "", "Previous");
+      const previous = element("button", "", isJa ? "前へ" : "Previous");
       const playback = element("button");
-      const next = element("button", "", "Next");
+      const next = element("button", "", isJa ? "次へ" : "Next");
       for (const button of [previous, playback, next]) button.type = "button";
-      previous.setAttribute("aria-label", "Show previous updates");
-      next.setAttribute("aria-label", "Show next updates");
+      previous.setAttribute("aria-label", isJa ? "前の更新を表示" : "Show previous updates");
+      next.setAttribute("aria-label", isJa ? "次の更新を表示" : "Show next updates");
       buttons.append(previous, playback, next);
       controls.append(caption, buttons);
       pulse.append(controls);
@@ -156,8 +166,8 @@
       };
       const schedule = () => {
         window.clearTimeout(timer);
-        playback.textContent = paused ? "Play" : "Pause";
-        playback.setAttribute("aria-label", paused ? "Play automatic updates" : "Pause automatic updates");
+        playback.textContent = isJa ? (paused ? "再生" : "一時停止") : (paused ? "Play" : "Pause");
+        playback.setAttribute("aria-label", isJa ? (paused ? "自動更新を再生" : "自動更新を一時停止") : (paused ? "Play automatic updates" : "Pause automatic updates"));
         if (!paused && !hovering && visible && !document.hidden && !pulse.contains(document.activeElement)) {
           timer = window.setTimeout(() => { advance(1); schedule(); }, 8000);
         }
@@ -204,15 +214,17 @@
     badge.dataset.status = item.status;
     summary.append(title, badge);
     const context = element("div", "project-activity__context");
-    for (const [label, text] of [["Why", item.why], ["Next", item.next]]) {
+    const labels = isJa ? [["背景", item.why], ["次のステップ", item.next]] : [["Why", item.why], ["Next", item.next]];
+    for (const [label, text] of labels) {
       if (!text) continue;
       const paragraph = element("p");
-      paragraph.append(element("strong", "", `${label}: `), document.createTextNode(text));
+      paragraph.append(element("strong", "", isJa ? `${label}：` : `${label}: `), document.createTextNode(text));
       context.append(paragraph);
     }
     const sourceLink = element("a", "project-activity__source", "GitHub #" + item.id);
     sourceLink.href = item.url;
-    const updated = element("time", "project-activity__updated", "Updated " + new Date(item.updatedAt).toLocaleDateString());
+    const updatedText = isJa ? "更新日: " + new Date(item.updatedAt).toLocaleDateString() : "Updated " + new Date(item.updatedAt).toLocaleDateString();
+    const updated = element("time", "project-activity__updated", updatedText);
     updated.dateTime = item.updatedAt;
     const evidence = element("p", "project-activity__evidence");
     evidence.append(sourceLink, document.createTextNode(" \u00b7 "), updated);
@@ -232,8 +244,8 @@
     const start = (page - 1) * pageSize;
     const visible = matches.slice(start, start + pageSize);
     list.replaceChildren(...visible.map(renderItem));
-    if (!matches.length) list.append(element("p", "project-activity__empty", "No results."));
-    results.textContent = matches.length ? `${start + 1}-${start + visible.length} of ${matches.length}` : "0 items";
+    if (!matches.length) list.append(element("p", "project-activity__empty", isJa ? "一致する項目がありません。" : "No results."));
+    results.textContent = matches.length ? (isJa ? `${matches.length} 件中 ${start + 1}〜${start + visible.length} 件` : `${start + 1}-${start + visible.length} of ${matches.length}`) : (isJa ? "0 件" : "0 items");
     for (const filter of filters) filter.setAttribute("aria-pressed", String(filter.dataset.activityFilter === activeStatus));
     previous.disabled = page === 1;
     next.disabled = page === pageCount;

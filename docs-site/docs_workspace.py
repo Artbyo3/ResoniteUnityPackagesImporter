@@ -75,16 +75,16 @@ def rebase_links(text, source, host):
                   lambda match: match[1] + html.escape(destination(match[2]), quote=True) + match[3], text)
 
 
-def topic_content(root, topic, host, include_capabilities=True):
+def topic_content(root, topic, host, include_capabilities=True, language="en"):
     blocks = []
     for specification in topic["sources"]:
         text, source = read_section(root, specification)
         text = strip_section_links(rebase_links(text, source, host))
-        text = re.sub(r"\A\*\*(?:Overall status|Status): [^*]+\*\*\s*", "", text)
+        text = re.sub(r"\A\*\*(?:Overall status|Status|ステータス)[:：]\s*[^*]+\*\*[。.]?\s*", "", text)
         blocks.append(text)
     body = "\n\n".join(blocks)
     if topic.get("capabilities") and include_capabilities:
-        support = render_support_map(topic["capabilities"])
+        support = render_support_map(topic["capabilities"], language=language)
         if "<!-- component-support-map -->" in body:
             body = body.replace("<!-- component-support-map -->", support)
         else:
@@ -92,18 +92,21 @@ def topic_content(root, topic, host, include_capabilities=True):
     return body
 
 
-def render_answer(root, topic, host):
+def render_answer(root, topic, host, language="en", guides=None):
     identifier = html.escape(topic.get("anchor") or topic["id"], quote=True)
     status = topic.get("status")
     badge = f'<p class="docs-answer__status">{html.escape(status)}</p>' if status else ""
-    guide = load_visual_guides().get(topic["id"])
-    body = topic_content(root, topic, host, include_capabilities=not bool(guide))
+    if guides is None:
+        guide_file = HERE / ("visual-guides.ja.json" if language == "ja" else "visual-guides.json")
+        guides = load_visual_guides(guide_file)
+    guide = guides.get(topic["id"])
+    body = topic_content(root, topic, host, include_capabilities=not bool(guide), language=language)
     if guide:
         body = body.replace("<!-- component-support-map -->", "")
-        body = render_visual_guide(root, topic, host, body, guide)
+        body = render_visual_guide(root, topic, host, body, guide, language=language)
         badge = ""
         if topic.get("capabilities"):
-            support = render_support_map(topic["capabilities"])
+            support = render_support_map(topic["capabilities"], language=language)
             if topic["capabilities"] in {"ma", "vrcfury"}:
                 body = support + "\n\n" + body
             else:
@@ -111,31 +114,36 @@ def render_answer(root, topic, host):
                 body = body.replace(marker, support + "\n\n" + marker, 1)
     composed = bool(guide and guide.get("composition"))
     if topic["id"] == "compatibility":
-        body = render_local_stage() + "\n\n" + body
+        body = render_local_stage(language=language) + "\n\n" + body
     answer_class = "docs-answer docs-answer--composed" if composed else "docs-answer"
     heading = "" if composed else f'<h1 id="answer-title-{topic["id"]}" tabindex="-1">{html.escape(topic["title"])}</h1>'
     return (f'<section class="{answer_class}" data-doc-answer="{topic["id"]}" id="{identifier}" markdown="1">\n'
             f'{badge}\n{heading}\n\n{body}\n\n</section>')
 
 
-def render_page(root, config, active, page_topics):
+def render_page(root, config, active, page_topics, language="en"):
     host = source_path(root, active["page"])
     groups = {group["id"]: group for group in config["groups"]}
     group = groups[active["group"]]
-    answers = "\n\n".join(render_answer(root, topic, host) for topic in page_topics)
+    answers = "\n\n".join(render_answer(root, topic, host, language=language) for topic in page_topics)
+    ja = language == "ja"
+    lang_attr = ' data-doc-lang="ja"' if ja else ""
+    find_label = "回答を検索" if ja else "Find an answer"
+    find_placeholder = "例: テクスチャ欠落、Poiyomi、インストール..." if ja else "Try missing textures, Poiyomi, installation..."
+    results_aria = "検索結果" if ja else "Search results"
     return f'''---
-title: {json.dumps(active["title"])}
+title: {json.dumps(active["title"], ensure_ascii=False)}
 hide:
   - toc
 ---
 
-<div class="docs-workspace" data-doc-workspace data-doc-initial="{active['id']}" markdown="1">
+<div class="docs-workspace" data-doc-workspace data-doc-initial="{active['id']}"{lang_attr} markdown="1">
 
 <div class="docs-workspace__main" markdown="1">
 <div class="docs-find" data-doc-find hidden>
-<label for="docs-find-input">Find an answer</label>
-<div class="docs-find__field"><input id="docs-find-input" type="search" placeholder="Try missing textures, Poiyomi, installation..." autocomplete="off" aria-controls="docs-find-results"><kbd aria-hidden="true">Ctrl K</kbd></div>
-<div class="docs-find__results" id="docs-find-results" aria-label="Search results" hidden></div>
+<label for="docs-find-input">{find_label}</label>
+<div class="docs-find__field"><input id="docs-find-input" type="search" placeholder="{find_placeholder}" autocomplete="off" aria-controls="docs-find-results"><kbd aria-hidden="true">Ctrl K</kbd></div>
+<div class="docs-find__results" id="docs-find-results" aria-label="{results_aria}" hidden></div>
 <p class="docs-sr-only" data-doc-search-status role="status" aria-live="polite"></p>
 </div>
 <p class="docs-context" data-doc-context hidden>{html.escape(group['label'])}</p>
@@ -148,15 +156,15 @@ hide:
 '''
 
 
-def prepare_workspace(source, destination, config=None):
-    config = config or load_workspace()
+def prepare_workspace(source, destination, config=None, language="en"):
+    config = config or load_workspace(HERE / ("workspace.ja.toml" if language == "ja" else "workspace.toml"))
     shutil.copytree(source, destination)
     pages = {}
     for topic in config["topics"]:
         source_path(source, topic["page"])
         pages.setdefault(topic["page"], []).append(topic)
     for name, page_topics in pages.items():
-        rendered = render_page(source, config, page_topics[0], page_topics)
+        rendered = render_page(source, config, page_topics[0], page_topics, language=language)
         (destination / name).write_text(rendered, encoding="utf-8")
 
 
@@ -200,8 +208,8 @@ class AnswerExtractor(HTMLParser):
             self.active = None
 
 
-def export_workspace(site, config=None):
-    config = config or load_workspace()
+def export_workspace(site, config=None, language="en"):
+    config = config or load_workspace(HERE / ("workspace.ja.toml" if language == "ja" else "workspace.toml"))
     answers = {}
     for page in {topic["route"] for topic in config["topics"]}:
         path = site / page / "index.html"

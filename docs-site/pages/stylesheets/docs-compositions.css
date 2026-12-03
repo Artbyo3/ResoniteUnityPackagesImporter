@@ -41,6 +41,7 @@
 .field-comparison:has(input:focus-visible) .field-comparison__images { outline: 2px solid var(--field-accent); outline-offset: 5px; }
 .field-comparison__labels { display: flex; justify-content: space-between; gap: 12px; margin-top: 12px; color: var(--md-default-fg-color); font-size: 0.6rem; }
 .md-typeset .field-guide--compatibility .field-art:has([data-field-ready]) figcaption::after { content: " Drag to compare; arrow keys also work."; }
+:lang(ja) .md-typeset .field-guide--compatibility .field-art:has([data-field-ready]) figcaption::after { content: " ドラッグまたは矢印キーで比較できます。"; }
 .field-guide--diagnostic .field-stage { grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr); }
 .md-typeset .docs-answer .field-guide--diagnostic .field-art__image { height: auto; object-fit: contain; }
 .field-cases { display: grid; grid-template-columns: 1fr 1fr; gap: 54px; margin: 46px 0; }

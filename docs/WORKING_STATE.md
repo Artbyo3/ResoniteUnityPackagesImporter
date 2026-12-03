@@ -1,6 +1,6 @@
 # Current working state
 
-Last updated: 2026-12-02. Short entry point; history lives in the
+Last updated: 2026-12-03. Short entry point; history lives in the
 [conversion ledger](AVATAR_CONVERSION_PROGRESS.md). Updated in the same commit as
 the work it describes (rules in AGENTS.md).
 
@@ -13,14 +13,14 @@ Modular Avatar, VRCFury, and mixed-source packages into Resonite. Contract:
 
 ## Workspace
 
-Branch `release/v0.0.8` (branched from `master` at `700c3ef`, PR `#143` merged):
-- Prepared release **0.0.8**:
-  - Bumped mod version (`UnityPackageImporter.csproj`, `ModMetadata.cs`), `README.md`, `CHANGELOG.md`, `docs-site/release-baseline.json` (pinned to `700c3efb6729a7a0282961a8ffbc59ecf50a49ba`), `docs-site/visual-guides.json`, and `docs-site/pages/getting-started/installation.md`.
-  - Built and verified release assets via `scripts/Package-Release.ps1` (`dist/release-assets/0.0.8/`).
+Branch `docs/japanese-workspace-parity` (branched from `master` at `2a2a263`):
+- Updated the Japanese documentation site (`docs-site/pages/ja/`, `docs-site/zensical.ja.toml`, `docs-site/workspace.ja.toml`, `docs-site/visual-guides.ja.json`, `docs-site/capabilities-ja.json`) to match the English `v0.0.8` structure, integrated workspace reader, visual-first guides, 3-view compositions, component support maps (VRChat SDK, Modular Avatar, VRCFury), and GitHub-connected project-status presentation.
+- Extended `docs-site/build.py`, `docs-site/docs_workspace.py`, `docs-site/visual_guides.py`, `docs-site/docs_compositions.py`, `docs-site/support_map.py`, `docs-site/local_support_snapshot.py`, client-side scripts (`docs-site/pages/javascripts/*.js`), and `docs-site/pages/stylesheets/docs-compositions.css` to support localized `"ja"` builds alongside `"en"`.
+- Added `docs-site/tests/test_japanese_parity.py` covering Japanese navigation, workspace compilation, visual guides, release baseline alignment, and capability translations.
 
 ## Next actionable dependency
 
-- Merge `release/v0.0.8` into `master` (`Artbyo3/ResoniteUnityPackagesImporter`), tag `v0.0.8`, and publish the `VER 0.0.8` GitHub Release with all verified assets from `dist/release-assets/0.0.8/`.
+- Review the `docs/japanese-workspace-parity` preview/PR and merge into `master` when approved.
 - .NET 11 runtime (`2026.11.30`, ResoniteModLoader 5.0.4 + Harmony 3.0.0):
   both non-async `UniversalImporter.Import` overloads are hooked; engine API
   behavior on 2026.11.30 is unverified (`LastVerifiedResoniteVersion` stays
@@ -28,18 +28,13 @@ Branch `release/v0.0.8` (branched from `master` at `700c3ef`, PR `#143` merged):
 - Remaining Phase 1–2 and Phase 4–6 roadmap epics (`#135`–`#141`) stay tracked
   on GitHub.
 
-## Latest automated validation (2026-12-02, `release/v0.0.8`)
+## Latest automated validation (2026-12-03, `docs/japanese-workspace-parity`)
 
-- Build (`--no-incremental`, Release): 0 errors, 79 warnings.
-- Test: 1541/1541 passed.
-- UI bundle audit: 3/3 PASS (station, pre-import, error-report, version 1.0.10).
-- Package release script (`scripts/Package-Release.ps1`): passed (`UnityPackageImporter-v0.0.8.zip` + Resolute distribution checks).
-- Component coverage: `--component-coverage docs/AVATAR_COMPONENT_COVERAGE.json` passed.
-- Python tests: 28/28 passed.
-- Docs-site tests: 95/95 passed (`docs-site/release_baseline.py` passed).
-- Not run (engine-bound): `Tests/ModelUnits`, `Tests/Textures`,
-  `--serialized-skin`, `--engine-api`/`--dump-type`, `scripts/RunStationDemo.py`,
-  and all in-game checks.
+- Docs-site tests (`python -B -m unittest discover -s docs-site/tests`): 102/102 passed (95 existing + 7 new Japanese parity tests).
+- Release baseline audit (`python docs-site/release_baseline.py`): passed (`v0.0.8`, 32 evidence files at `700c3efb6729a7a0282961a8ffbc59ecf50a49ba`).
+- Docs-site build (`python docs-site/build.py --local` and `python docs-site/build.py`): both exited 0 with no Zensical issues; verified `site/assets/docs-workspace.json` (24 EN topics) and `site/ja/assets/docs-workspace.json` (24 JA topics).
+- Python tests (`python -B -m unittest discover -s Tests -p "test_*.py"`): 28/28 passed.
+- Not run: C# build/regression tests (`UnityPackageImporter` / `Tests` C# code untouched in this docs-only branch) and engine-bound checks (`Tests/ModelUnits`, `Tests/Textures`, `--serialized-skin`, `--engine-api`/`--dump-type`, `scripts/RunStationDemo.py`, and all in-game checks).
 
 ## Installed versus live-verified
 

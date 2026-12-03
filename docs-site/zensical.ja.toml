@@ -6,38 +6,47 @@ repo_url = "https://github.com/Artbyo3/ResoniteUnityPackagesImporter"
 docs_dir = "pages/ja"
 site_dir = "site/ja"
 nav = [
-  { "ホーム" = "index.md" },
-  { "ドキュメント" = "documentation/index.md" },
-  { "はじめに" = [
-    "getting-started/index.md",
-    "getting-started/installation.md",
+  { "何をインポートできる？" = "reference/compatibility/index.md" },
+  { "セットアップ" = [
+    { "インストール" = "getting-started/installation.md" },
+    { "更新と削除" = "getting-started/installation/#updating" },
+    { "設定" = "getting-started/installation/#configuration" },
   ] },
-  { "インポート機能" = [
-    "importing/avatars.md",
-    "importing/clothing.md",
-    "importing/companion-packages.md",
+  { "コンテンツのインポート" = [
+    { "最初のインポート" = "getting-started/index.md" },
+    { "アバター" = "importing/avatars.md" },
+    { "衣装・小物" = "importing/clothing.md" },
+    { "不足している依存パッケージ" = "importing/companion-packages.md" },
   ] },
-  { "互換性情報" = [
-    "reference/compatibility/index.md",
-    "reference/compatibility/unity-packages.md",
-    "reference/compatibility/modular-avatar.md",
-    "reference/compatibility/vrcfury.md",
-    { "シェーダーとマテリアル" = [
-      "reference/compatibility/shaders/index.md",
-      "reference/compatibility/shaders/standard.md",
-      "reference/compatibility/shaders/liltoon.md",
-      "reference/compatibility/shaders/poiyomi.md",
+  { "互換性の詳細" = [
+    { "Unity パッケージの内容" = "reference/compatibility/unity-packages.md" },
+    { "Modular Avatar" = "reference/compatibility/modular-avatar.md" },
+    { "VRCFury" = "reference/compatibility/vrcfury.md" },
+    { "マテリアル" = [
+      { "マテリアル変換" = "reference/compatibility/shaders/index.md" },
+      { "Standard / PBS" = "reference/compatibility/shaders/standard.md" },
+      { "lilToon" = "reference/compatibility/shaders/liltoon.md" },
+      { "Poiyomi" = "reference/compatibility/shaders/poiyomi.md" },
     ] },
-    "reference/troubleshooting.md",
   ] },
-  { "法的情報" = [
-    "legal/index.md",
-    "legal/third-party-notices.md",
+  { "トラブルシューティング" = [
+    { "インポート確認画面が出ない" = "reference/troubleshooting/#the-import-prompt-does-not-appear" },
+    { "マテリアルの問題" = "reference/troubleshooting/#textures-are-missing-or-materials-look-different" },
+    { "アバターを作成できない" = "reference/troubleshooting/#the-station-will-not-create-the-avatar" },
+    { "衣装の対象アバターが拒否される" = "reference/troubleshooting/#an-outfit-target-is-rejected" },
+    { "パッケージの競合" = "reference/troubleshooting/#companion-packages-conflict" },
+    { "一部のアイテムのみ失敗した" = "reference/troubleshooting/#some-items-imported-but-another-failed" },
+    { "レポートの共有" = "reference/sharing-reports.md" },
+  ] },
+  { "プロジェクト" = [
+    { "プロジェクト状況" = "project-status/index.md" },
+    { "ライセンス" = "legal/index.md" },
+    { "サードパーティ表示" = "legal/third-party-notices.md" },
   ] },
 ]
 
-extra_css = ["../stylesheets/notice.css", "../stylesheets/branding.css", "../stylesheets/landing-v2.css", "../stylesheets/page-transitions.css"]
-extra_javascript = ["../javascripts/avatar-comparison.js", "../javascripts/contributors-v2.js", "../javascripts/landing-video.js"]
+extra_css = ["../stylesheets/notice.css", "../stylesheets/branding.css", "../stylesheets/landing-v2.css", "../stylesheets/development-preview.css", "../stylesheets/page-transitions.css", "../stylesheets/docs-workspace.css", "../stylesheets/support-map.css", "../stylesheets/visual-guides.css", "../stylesheets/docs-compositions.css"]
+extra_javascript = ["../javascripts/avatar-comparison.js", "../javascripts/contributors-v2.js", "../javascripts/landing-video.js", "../javascripts/project-status.js", "../javascripts/support-map.js", "../javascripts/visual-guides.js", "../javascripts/docs-workspace.js"]
 
 [project.markdown_extensions]
 admonition = {}
@@ -46,7 +55,7 @@ md_in_html = {}
 
 [project.theme]
 custom_dir = "overrides"
-features = ["navigation.sections", "navigation.path", "search.highlight"]
+features = ["navigation.path", "search.highlight"]
 language = "ja"
 
 [[project.theme.palette]]

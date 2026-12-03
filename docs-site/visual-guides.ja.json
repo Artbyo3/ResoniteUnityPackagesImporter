@@ -1,0 +1,652 @@
+{
+  "guides": {
+    "first-import": {
+      "lead": "パッケージをドロップ。プレビューで確認。準備ができたら作成。",
+      "media": [
+        {
+          "title": "インポーターの動画を見る",
+          "video": "landing-background.webm",
+          "fallback": "landing-background.mp4",
+          "caption": "インポーターのデモ映像です。実際の結果はパッケージと対応機能に依存します。"
+        },
+        {
+          "title": "インポート方法を選択",
+          "image": "pre-import-prompt.png",
+          "caption": "Import Unity Package を選択してください。Raw File はステーションを経由しません。"
+        }
+      ],
+      "steps": [
+        {
+          "title": "パッケージをドロップ",
+          "text": "Import Unity Package を選択します。"
+        },
+        {
+          "title": "結果を確認",
+          "text": "アバター、マテリアル、およびアイテムの警告を確認します。"
+        },
+        {
+          "title": "準備ができたら作成",
+          "text": "ステーションが許可している場合にのみ Create avatar を使用します。"
+        }
+      ],
+      "notice": "非公開のアセットですか？ プライベートまたはローカルセッションを使用してください。ステージングもワールド内コンテンツです。",
+      "reference": "前提要件と正確なインポート手順"
+    },
+    "install": {
+      "lead": "2つのフォルダを配置。1回の再起動。",
+      "diagram": "install",
+      "steps": [
+        {
+          "title": "Resonite を終了",
+          "text": "Mod ファイルを置き換える前に完全に終了します。"
+        },
+        {
+          "title": "両方のフォルダをコピー",
+          "text": "ZIP を Resonite のインストール先へ展開します。"
+        },
+        {
+          "title": "RML 有効で再起動",
+          "text": "Mod ログで UnityPackageImporter が読み込まれたことを確認します。"
+        }
+      ],
+      "notice": "Windows 版 Resonite およびインストール・有効化された ResoniteModLoader が必要です。",
+      "actions": [
+        {
+          "label": "v0.0.8 をダウンロード",
+          "target": "https://github.com/Artbyo3/ResoniteUnityPackagesImporter/releases/download/v0.0.8/UnityPackageImporter-v0.0.8.zip"
+        },
+        {
+          "label": "ResoniteModLoader を入手",
+          "target": "https://github.com/resonite-modding-group/ResoniteModLoader"
+        }
+      ],
+      "reference": "前提要件・リリースノート・ファイル検証"
+    },
+    "update": {
+      "lead": "ビルドを置き換えてください。重複した DLL を残さないでください。",
+      "diagram": "install",
+      "steps": [
+        {
+          "title": "バックアップ",
+          "text": "設定ファイルと以前の DLL を保管しておきます。"
+        },
+        {
+          "title": "置き換え",
+          "text": "Resonite を終了し、Mod と同梱の依存ライブラリを置き換えます。"
+        },
+        {
+          "title": "再起動",
+          "text": "RML を有効にした状態で Resonite を再起動します。"
+        }
+      ],
+      "pairs": [
+        {
+          "label": "ロールバック",
+          "value": "以前の DLL を復元する",
+          "state": "neutral"
+        },
+        {
+          "label": "アンインストール",
+          "value": "インポーター DLL を削除（他の Mod が必要とする場合、共有依存ライブラリは残す）",
+          "state": "neutral"
+        }
+      ],
+      "reference": "ロールバックと削除の詳細"
+    },
+    "settings": {
+      "lead": "ステーションワークフローではデフォルト設定のままにしてください。",
+      "diagram": "settings",
+      "reference": "各設定項目の変更内容"
+    },
+    "avatars": {
+      "lead": "作成する前にアバターを確認できます。",
+      "media": [
+        {
+          "title": "インポーターの動画を見る",
+          "video": "landing-background.webm",
+          "fallback": "landing-background.mp4",
+          "caption": "インポーターのデモ映像です。実際の結果はパッケージと対応機能に依存します。"
+        },
+        {
+          "title": "インポート方法を選択",
+          "image": "pre-import-prompt.png",
+          "caption": "Import Unity Package を選択してください。Raw File はステーションを経由しません。"
+        },
+        {
+          "title": "マテリアルをプレビュー",
+          "image": "material-customizer-spheres.png",
+          "caption": "割り当てる前にプレビュー球体上でマテリアルを確認できます。"
+        }
+      ],
+      "steps": [
+        {
+          "title": "パッケージをドロップ",
+          "text": "Import Unity Package を選択します。"
+        },
+        {
+          "title": "結果を確認",
+          "text": "アバター、マテリアル、およびアイテムの警告を確認します。"
+        },
+        {
+          "title": "準備ができたら作成",
+          "text": "ステーションが許可している場合にのみ Create avatar を使用します。"
+        }
+      ],
+      "notice": "非公開のアセットですか？ プライベートまたはローカルセッションを使用してください。ステージングもワールド内コンテンツです。",
+      "pairs": [
+        {
+          "label": "リグと元アセット",
+          "value": "構造チェックの対象",
+          "state": "partial"
+        },
+        {
+          "label": "マテリアルの見た目",
+          "value": "作成前に確認可能",
+          "state": "partial"
+        },
+        {
+          "label": "Unity / VRChat の全挙動",
+          "value": "自動では再現されません",
+          "state": "no"
+        }
+      ],
+      "reference": "アバター設定・レシート・変換の詳細",
+      "composition": {
+        "kind": "avatar",
+        "kicker": "アバターインポート",
+        "headline": "あなたのアバターを。\nResonite へ。",
+        "description": "Unity パッケージをワールドに読み込み、作成前に再構築結果を確認できます。",
+        "image": "avatar-demo-study.webp",
+        "alt": "既存の Resonite インポーターデモ内のアバター（元録画からの切り抜き）。",
+        "caption": "デモキャプチャ / 背景分離処理済み",
+        "verdict": {
+          "title": "再構築であり、Unity ランタイムではありません。",
+          "text": "対応しているメッシュ、リグ、マテリアルは引き継がれます。VRChat のすべての挙動が引き継がれるわけではありません。"
+        },
+        "workflow": [
+          {
+            "title": "パッケージをドロップ",
+            "text": "Import as Raw File ではなく Import Unity Package を選択します。"
+          },
+          {
+            "title": "ステーション内で確認",
+            "text": "作成前にアバター、マテリアル、およびアイテムの警告を確認します。"
+          },
+          {
+            "title": "準備ができたら作成",
+            "text": "ステーションで有効になった場合のみ Create avatar を使用します。"
+          }
+        ],
+        "detail": {
+          "title": "ワールドに出すタイミングは自分で決められます。",
+          "text": "作成するまでステージングからワールドに出ることはありません。アイテム警告を確認してください。視覚的な近似は構造上のブロッカーとは異なります。"
+        }
+      }
+    },
+    "clothing": {
+      "capture": {
+        "title": "衣装のフィッティング",
+        "caption": "予定中のキャプチャ：装着前後の同一アバターと、短い動作確認。"
+      },
+      "lead": "アバターを選択。衣装を合わせて。インストール。",
+      "media": [
+        {
+          "title": "アバターを選択",
+          "image": "outfit-choose-avatar.png",
+          "caption": "このセッションで自分が所有しているアバターを選択します。"
+        },
+        {
+          "title": "衣装をインストール",
+          "image": "outfit-installation-panel.png",
+          "caption": "Target Avatar を確認し、Install On Selected Avatar を選択します。"
+        }
+      ],
+      "steps": [
+        {
+          "title": "衣装をインポート",
+          "text": "対応している構造指示を含むパッケージを使用します。"
+        },
+        {
+          "title": "対象を選択",
+          "text": "自分が所有し変更可能なアバターを選択します。"
+        },
+        {
+          "title": "インストール",
+          "text": "ステーションが対応している衣装プランを適用します。"
+        }
+      ],
+      "notice": "非公開のアセットですか？ プライベートまたはローカルセッションを使用してください。ステージングもワールド内コンテンツです。",
+      "pairs": [
+        {
+          "label": "MA Merge Armature / Bone Proxy",
+          "value": "選択された構造変換に対応",
+          "state": "partial"
+        },
+        {
+          "label": "VRCFury Armature Link",
+          "value": "選択された結合・取り付けモードに対応",
+          "state": "partial"
+        },
+        {
+          "label": "他のユーザーのアバター",
+          "value": "拒否されます",
+          "state": "no"
+        }
+      ],
+      "reference": "所有権・ロールバック・構造上の制限"
+    },
+    "companions": {
+      "lead": "テクスチャが不足していますか？ それらを含むパッケージを追加してください。",
+      "media": [
+        {
+          "title": "不足アセットを追加",
+          "image": "companion-package-prompt.png",
+          "caption": "不足している元アセットがある場合は Import Companion Package を選択します。"
+        },
+        {
+          "title": "コンパニオンをドロップ",
+          "image": "companion-package-waiting.png",
+          "caption": "ステーションの待機中に、対応するコンパニオン .unitypackage をドロップします。"
+        }
+      ],
+      "steps": [
+        {
+          "title": "コンパニオンインポートを選択",
+          "text": "ステーションに表示されるプロンプトを使用します。"
+        },
+        {
+          "title": "一致するパッケージをドロップ",
+          "text": "同じアバターリリースに由来する依存パッケージを使用します。"
+        },
+        {
+          "title": "復元されたマテリアルを確認",
+          "text": "競合は暗黙的に上書きされず拒否されます。"
+        }
+      ],
+      "reference": "依存関係の解決と競合処理"
+    },
+    "compatibility": {
+      "lead": "モデルは引き継げますが、すべての挙動が引き継がれるわけではありません。",
+      "diagram": "comparison",
+      "pairs": [
+        {
+          "label": "メッシュ・リグ・元コンテンツ",
+          "value": "準備チェックを伴う対応データ",
+          "state": "yes"
+        },
+        {
+          "label": "シェーダー・MA・VRCFury",
+          "value": "選択された変換のみ（完全一致ではない）",
+          "state": "partial"
+        },
+        {
+          "label": "Unity ランタイム・任意の挙動",
+          "value": "実行されません",
+          "state": "no"
+        }
+      ],
+      "reference": "パッケージの制限とプライバシー",
+      "composition": {
+        "kind": "compatibility",
+        "kicker": "互換性",
+        "headline": "そのコンテンツはインポートできますか？",
+        "description": "パッケージを Resonite に読み込む前に、何が引き継がれるか確認してください。",
+        "image": "avatar-resonite.png",
+        "alt": "サンプルアバターの Resonite 変換結果。",
+        "caption": "変換の一例です。結果はパッケージによって異なります。",
+        "verdict": {
+          "title": "見た目と挙動は別です。",
+          "text": "初期外観が一致していても、メニューやトグル、アニメーションが動作するとは限りません。"
+        },
+        "outcomes": [
+          {
+            "label": "アバター",
+            "value": "メッシュ、ヒューマノイドリグ、対応マテリアル。",
+            "state": "yes"
+          },
+          {
+            "label": "衣装と小物",
+            "value": "選択された MA および VRCFury の構造操作。",
+            "state": "partial"
+          },
+          {
+            "label": "VRChat の挙動",
+            "value": "コンタクト、完全なメニュー、Unity ランタイムは再現されません。",
+            "state": "no"
+          }
+        ]
+      }
+    },
+    "packages": {
+      "lead": "Unity ランタイムではなく、コンテンツをインポートします。",
+      "pairs": [
+        {
+          "label": "メッシュ・テクスチャ・対応マテリアル",
+          "value": "Resonite 内で再構築されます",
+          "state": "yes"
+        },
+        {
+          "label": "Prefab・シーン・ネストされたコンテンツ",
+          "value": "解決された構造に依存します",
+          "state": "partial"
+        },
+        {
+          "label": "任意のスクリプト・Unity ランタイム",
+          "value": "実行されません",
+          "state": "no"
+        }
+      ],
+      "reference": "正確なパッケージ再構築の挙動"
+    },
+    "materials": {
+      "capture": {
+        "title": "マテリアル変換",
+        "caption": "予定中のキャプチャ：同じライティング下での元マテリアルと変換後マテリアルの比較。"
+      },
+      "lead": "ステーションのプレビューで見た目を選択します。",
+      "media": [
+        {
+          "title": "マテリアルをプレビュー",
+          "image": "material-customizer-spheres.png",
+          "caption": "割り当てる前にプレビュー球体上でマテリアルを確認できます。"
+        },
+        {
+          "title": "メッシュを探す",
+          "image": "material-customizer-meshes.png",
+          "caption": "変更したいメッシュとマテリアルスロットを選択します。"
+        },
+        {
+          "title": "アセットを探す",
+          "image": "material-customizer-folders.png",
+          "caption": "パッケージフォルダを参照して別のマテリアルまたはテクスチャを割り当てます。"
+        }
+      ],
+      "pairs": [
+        {
+          "label": "Automatic",
+          "value": "対応入力から Toon または PBS を自動選択",
+          "state": "neutral"
+        },
+        {
+          "label": "Toon",
+          "value": "明示的な Xiexe Toon プリセット",
+          "state": "neutral"
+        },
+        {
+          "label": "PBS Metallic",
+          "value": "明示的なネイティブメタリックプリセット",
+          "state": "neutral"
+        }
+      ],
+      "notice": "元テクスチャの欠落とシェーダーの違いは別の問題です。まずアイテムの警告を確認してください。",
+      "reference": "シェーダー系統と変換の制限"
+    },
+    "standard": {
+      "capture": {
+        "title": "Standard シェーダー比較",
+        "caption": "予定中のキャプチャ：同じライティング下での Unity Standard と Resonite 変換後の比較。"
+      },
+      "lead": "Standard メタリック入力はネイティブの PBS マテリアルになります。",
+      "pairs": [
+        {
+          "label": "ベースカラー・ノーマル・メタリック",
+          "value": "ネイティブ PBS 入力へマッピング",
+          "state": "yes"
+        },
+        {
+          "label": "スムースネス・Emission・オクルージョン",
+          "value": "対応プロパティとしてマッピング",
+          "state": "yes"
+        },
+        {
+          "label": "元テクスチャの欠落",
+          "value": "オリジナルアセットが必要です",
+          "state": "partial"
+        }
+      ],
+      "reference": "プロパティごとの PBS マッピング"
+    },
+    "liltoon": {
+      "capture": {
+        "title": "lilToon 比較",
+        "caption": "予定中のキャプチャ：変換元の見た目と変換後の並び比較（未マッピングエフェクトを明記）。"
+      },
+      "lead": "対応している見た目を保持します。シェーダー差による違いは生じます。",
+      "pairs": [
+        {
+          "label": "ベーステクスチャと色味",
+          "value": "ネイティブマテリアルへマッピング",
+          "state": "yes"
+        },
+        {
+          "label": "対応している静的エフェクト",
+          "value": "近似表現のためプレビューで確認してください",
+          "state": "partial"
+        },
+        {
+          "label": "Unity シェーダーコード",
+          "value": "Resonite では実行されません",
+          "state": "no"
+        }
+      ],
+      "notice": "lilToon の完全な再現ではありません。未対応レイヤーやアニメーションエフェクトは見た目が異なります。",
+      "reference": "lilToon の Emission・ベイク・未対応エフェクト"
+    },
+    "poiyomi": {
+      "capture": {
+        "title": "Poiyomi 比較",
+        "caption": "予定中のキャプチャ：変換元の見た目と変換後の並び比較（未マッピングエフェクトを明記）。"
+      },
+      "lead": "Poiyomi シェーダーの実行ではなく、ネイティブマテリアルへの変換です。",
+      "pairs": [
+        {
+          "label": "ベーステクスチャと色味",
+          "value": "ネイティブマテリアルへマッピング",
+          "state": "yes"
+        },
+        {
+          "label": "対応している静的エフェクト",
+          "value": "近似表現のためプレビューで確認してください",
+          "state": "partial"
+        },
+        {
+          "label": "Unity シェーダーコード",
+          "value": "Resonite では実行されません",
+          "state": "no"
+        }
+      ],
+      "notice": "ロック済みまたは最適化されたマテリアルでは、変換に必要な元プロパティが公開されていない場合があります。",
+      "reference": "Poiyomi マッピング・マスク・ロック済みマテリアル"
+    },
+    "modular-avatar": {
+      "capture": {
+        "title": "Modular Avatar の動作例",
+        "caption": "予定中のキャプチャ：対応操作 1 件とその実際の結果。対応状況の基準は上記のコンポーネントインベントリです。"
+      },
+      "lead": "衣装構造、衣装トグル、ライブブレンドシェイプ同期。",
+      "notice": "独立した二値トグルとブレンドシェイプ同期に対応しています。複雑なコントローラーや状態保存は未コンパイルのままです。",
+      "reference": "Modular Avatar の変換方法"
+    },
+    "vrcfury": {
+      "capture": {
+        "title": "VRCFury の動作例",
+        "caption": "予定中のキャプチャ：対応変換 1 件とその実際の結果。対応状況の基準は上記のコンポーネントインベントリです。"
+      },
+      "lead": "Armature Link、衣装トグル、ライブブレンドシェイプ同期。",
+      "notice": "独立した二値トグルとブレンドシェイプ同期に対応しています。複雑なコントローラーや状態保存は未コンパイルのままです。",
+      "reference": "VRCFury 機能の変換方法"
+    },
+    "no-prompt": {
+      "lead": "インポート確認画面が出ない場合は、この 3 点を確認してください。",
+      "media": [
+        {
+          "title": "インポート方法を選択",
+          "image": "pre-import-prompt.png",
+          "caption": "Import Unity Package を選択してください。Raw File はステーションを経由しません。"
+        }
+      ],
+      "steps": [
+        {
+          "title": "完全に再起動",
+          "text": "起動中の Resonite セッションは新しくコピーした Mod を読み込みません。"
+        },
+        {
+          "title": "両方の DLL を確認",
+          "text": "rml_mods に Importer、rml_libs に YamlDotNet があるか確認します。"
+        },
+        {
+          "title": "RML とログを確認",
+          "text": "UnityPackageImporter の起動時エラーが出ていないか確認します。"
+        }
+      ],
+      "reference": "インストール確認とログの扱い"
+    },
+    "missing-materials": {
+      "lead": "テクスチャ欠落かシェーダーの違いかによって対処方法が異なります。",
+      "media": [
+        {
+          "title": "不足アセットを追加",
+          "image": "companion-package-prompt.png",
+          "caption": "不足している元アセットがある場合は Import Companion Package を選択します。"
+        },
+        {
+          "title": "マテリアルをプレビュー",
+          "image": "material-customizer-spheres.png",
+          "caption": "割り当てる前にプレビュー球体上でマテリアルを確認できます。"
+        }
+      ],
+      "pairs": [
+        {
+          "label": "テクスチャの欠落",
+          "value": "対応するコンパニオンパッケージを供給してください",
+          "state": "partial"
+        },
+        {
+          "label": "シェーダーの違い",
+          "value": "プリセットとシェーダーの制限を確認してください",
+          "state": "partial"
+        },
+        {
+          "label": "判断がつかない場合",
+          "value": "アイテムの警告とレシートを確認してください",
+          "state": "neutral"
+        }
+      ],
+      "reference": "マテリアルの診断とコンパニオンワークフロー",
+      "composition": {
+        "kind": "diagnostic",
+        "kicker": "マテリアルのトラブル",
+        "headline": "テクスチャの欠落？\nそれともシェーダーの違い？",
+        "description": "見た目は似ていても、次に取るべき手順は異なります。",
+        "image": "companion-package-prompt.png",
+        "alt": "未解決の元アセットに対するコンパニオンパッケージを要求する実際のインポーター画面。",
+        "caption": "元アセットが解決できない場合、ステーションはコンパニオンパッケージを要求します。",
+        "verdict": {
+          "title": "まずアイテムの警告を確認してください。",
+          "text": "設定を変更する前に、マテリアル警告とインポートレシートで原因を特定してください。"
+        },
+        "cases": [
+          {
+            "label": "元アセットが欠落している場合",
+            "title": "一致するパッケージを追加する。",
+            "text": "ステーションから要求されたコンパニオンパッケージを供給してください。アバターと同じリリース版を使用してください。"
+          },
+          {
+            "label": "テクスチャはあるが外観が異なる場合",
+            "title": "変換結果を確認する。",
+            "text": "Unity シェーダーコードは Resonite 内で動作しません。対応マッピングと視覚的な制限を比較してください。"
+          }
+        ]
+      }
+    },
+    "blocked": {
+      "capture": {
+        "title": "ブロックされたインポート：修正前後",
+        "caption": "予定中のキャプチャ：実際のブロッキング警告、修正操作、およびその結果の準備状態。"
+      },
+      "lead": "アイテムのステータスから次にすべきことが分かります。",
+      "diagram": "readiness",
+      "reference": "構造上のブロッカーと準備判定ルール"
+    },
+    "target": {
+      "lead": "このセッションで自分が所有しているアバターにインストールしてください。",
+      "media": [
+        {
+          "title": "アバターを選択",
+          "image": "outfit-choose-avatar.png",
+          "caption": "このセッションで自分が所有しているアバターを選択します。"
+        }
+      ],
+      "steps": [
+        {
+          "title": "自分のターゲットを選択",
+          "text": "自分がスポーンまたは所有しているアバターを使用します。"
+        },
+        {
+          "title": "着用者を確認",
+          "text": "他のユーザーが着用中のターゲットは拒否されます。"
+        },
+        {
+          "title": "対応ターゲットを使用",
+          "text": "ステーションの所有権チェックを回避しないでください。"
+        }
+      ],
+      "reference": "衣装ターゲットが拒否される理由"
+    },
+    "conflicts": {
+      "lead": "一致する依存パッケージを使用してください。インポート順を変えても競合は直りません。",
+      "diagram": "conflict",
+      "steps": [
+        {
+          "title": "リリースを一致させる",
+          "text": "同じアバターリリースのコンパニオンパッケージを使用します。"
+        },
+        {
+          "title": "競合コピーを削除",
+          "text": "同一アセットに対して異なるペイロードを混在させないでください。"
+        },
+        {
+          "title": "整合したセットをインポート",
+          "text": "ステーションは曖昧さなく 1 つのアセットを解決できる必要があります。"
+        }
+      ],
+      "reference": "GUID とメタデータの競合が検出される仕組み"
+    },
+    "partial": {
+      "lead": "1 つのアイテムが失敗しても、パッケージ全体が失敗したわけではありません。",
+      "diagram": "readiness",
+      "pairs": [
+        {
+          "label": "有効なアイテム",
+          "value": "個別のステータスを確認",
+          "state": "yes"
+        },
+        {
+          "label": "失敗したアイテム",
+          "value": "エラーを個別に確認",
+          "state": "no"
+        }
+      ],
+      "reference": "アイテム単位の失敗とクリーンアップ"
+    },
+    "reports": {
+      "lead": "非公開のアバターファイルではなく、問題の内容を共有してください。",
+      "diagram": "report",
+      "steps": [
+        {
+          "title": "失敗内容を含める",
+          "text": "アイテムのステータスと再現手順を追加します。"
+        },
+        {
+          "title": "有用な情報を含める",
+          "text": "バージョンと関連する診断テキストを記載します。"
+        },
+        {
+          "title": "共有前に確認する",
+          "text": "名前、パス、非公開アセットデータを削除します。"
+        }
+      ],
+      "reference": "報告手順とプライバシーに関する注意"
+    }
+  }
+}
