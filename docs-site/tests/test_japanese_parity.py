@@ -98,6 +98,10 @@ class JapaneseParityTests(unittest.TestCase):
         self.assertIn(url, instructions)
         self.assertNotIn("releases/latest", instructions)
         self.assertIn("SHA256SUMS.txt", instructions)
+        landing = (HERE / "pages/ja/index.md").read_text(encoding="utf-8")
+        self.assertIn(url, landing)
+        self.assertNotIn("releases/latest", landing)
+        self.assertNotIn("testing-build", landing)
 
     def test_capabilities_ja_covers_all_entries_and_local_snapshot(self):
         translations = load_capabilities_translations()

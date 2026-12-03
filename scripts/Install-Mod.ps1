@@ -9,7 +9,7 @@ if (-not (Test-Path -LiteralPath (Join-Path $GamePath 'Libraries/ResoniteModLoad
 $files = [ordered]@{
     'rml_mods/UnityPackageImporter.dll' = (Join-Path $repositoryRoot 'UnityPackageImporter/bin/Release/UnityPackageImporter.dll')
     'rml_libs/YamlDotNet.dll' = (Join-Path $repositoryRoot 'UnityPackageImporter/bin/Release/YamlDotNet.dll')
-    'UnityPackageImporter.LICENSE' = (Join-Path $repositoryRoot 'LICENSE')
+    'UnityPackageImporter.LICENSE.txt' = (Join-Path $repositoryRoot 'LICENSE')
     'UnityPackageImporter.THIRD_PARTY_NOTICES.md' = (Join-Path $repositoryRoot 'THIRD_PARTY_NOTICES.md')
 }
 foreach ($source in $files.Values) {

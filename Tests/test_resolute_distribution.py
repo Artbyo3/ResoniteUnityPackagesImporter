@@ -117,6 +117,20 @@ class ResoluteDistributionTests(unittest.TestCase):
         entry = json.loads(self.prepare(tag=VERSION).read_text(encoding="utf-8"))
         self.assertTrue(entry["versions"][VERSION]["releaseUrl"].endswith(f"/tag/{VERSION}"))
 
+    def test_distributed_license_has_extension_and_no_testing_build_zip(self):
+        for filename, _, installed_name in MANIFEST.ARTIFACTS:
+            with self.subTest(filename=filename, installed_name=installed_name):
+                self.assertTrue(Path(filename).suffix)
+                self.assertTrue(Path(installed_name).suffix)
+        self.assertIn(("LICENSE.txt", "/", "UnityPackageImporter.LICENSE.txt"), MANIFEST.ARTIFACTS)
+        package_script = (ROOT / "scripts/Package-Release.ps1").read_text(encoding="utf-8")
+        self.assertIn("'LICENSE.txt' = (Join-Path $repositoryRoot 'LICENSE')", package_script)
+        self.assertNotIn("UnityPackageImporter-testing-build.zip", package_script)
+        install_script = (ROOT / "scripts/Install-Mod.ps1").read_text(encoding="utf-8")
+        self.assertIn("'UnityPackageImporter.LICENSE.txt' = (Join-Path $repositoryRoot 'LICENSE')", install_script)
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        self.assertNotIn("UnityPackageImporter-testing-build.zip", readme)
+
 
 if __name__ == "__main__":
     unittest.main(testRunner=unittest.TextTestRunner(stream=sys.stdout))

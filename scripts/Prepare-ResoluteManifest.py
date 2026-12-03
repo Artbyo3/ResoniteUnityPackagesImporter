@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 ARTIFACTS = (
     ("UnityPackageImporter.dll", "/rml_mods", "UnityPackageImporter.dll"),
     ("YamlDotNet.dll", "/rml_libs", "YamlDotNet.dll"),
-    ("LICENSE", "/", "UnityPackageImporter.LICENSE"),
+    ("LICENSE.txt", "/", "UnityPackageImporter.LICENSE.txt"),
     ("THIRD_PARTY_NOTICES.md", "/", "UnityPackageImporter.THIRD_PARTY_NOTICES.md"),
 )
 

@@ -13,14 +13,15 @@ Modular Avatar, VRCFury, and mixed-source packages into Resonite. Contract:
 
 ## Workspace
 
-Branch `docs/japanese-workspace-parity` (branched from `master` at `2a2a263`):
-- Updated the Japanese documentation site (`docs-site/pages/ja/`, `docs-site/zensical.ja.toml`, `docs-site/workspace.ja.toml`, `docs-site/visual-guides.ja.json`, `docs-site/capabilities-ja.json`) to match the English `v0.0.8` structure, integrated workspace reader, visual-first guides, 3-view compositions, component support maps (VRChat SDK, Modular Avatar, VRCFury), and GitHub-connected project-status presentation.
-- Extended `docs-site/build.py`, `docs-site/docs_workspace.py`, `docs-site/visual_guides.py`, `docs-site/docs_compositions.py`, `docs-site/support_map.py`, `docs-site/local_support_snapshot.py`, client-side scripts (`docs-site/pages/javascripts/*.js`), and `docs-site/pages/stylesheets/docs-compositions.css` to support localized `"ja"` builds alongside `"en"`.
-- Added `docs-site/tests/test_japanese_parity.py` covering Japanese navigation, workspace compilation, visual guides, release baseline alignment, and capability translations.
+Branch `chore/release-packaging-cleanup` (branched from `master` at `7e2e084`):
+- Updated `scripts/Package-Release.ps1`, `scripts/Prepare-ResoluteManifest.py`, and `scripts/Install-Mod.ps1` so distributed license files carry a `.txt` extension (`LICENSE.txt` in release assets, ZIP, and `SHA256SUMS.txt`; `UnityPackageImporter.LICENSE.txt` when installed).
+- Removed the duplicate `UnityPackageImporter-testing-build.zip` copy from `scripts/Package-Release.ps1` and `docs/RESOLUTE_DISTRIBUTION.md` so releases produce only the single versioned archive (`UnityPackageImporter-v<version>.zip`) plus individual DLLs and notices.
+- Updated `README.md`, `docs-site/pages/index.md`, and `docs-site/pages/ja/index.md` download links to point directly to `UnityPackageImporter-v0.0.8.zip` instead of `UnityPackageImporter-testing-build.zip`.
+- Added regression checks in `Tests/test_resolute_distribution.py`, `docs-site/tests/test_release_baseline.py`, and `docs-site/tests/test_japanese_parity.py`.
 
 ## Next actionable dependency
 
-- Review the `docs/japanese-workspace-parity` preview/PR and merge into `master` when approved.
+- Review `chore/release-packaging-cleanup` and merge/ship on explicit approval; subsequent releases built with `scripts/Package-Release.ps1` will emit `LICENSE.txt` and the single versioned ZIP.
 - .NET 11 runtime (`2026.11.30`, ResoniteModLoader 5.0.4 + Harmony 3.0.0):
   both non-async `UniversalImporter.Import` overloads are hooked; engine API
   behavior on 2026.11.30 is unverified (`LastVerifiedResoniteVersion` stays
@@ -28,13 +29,12 @@ Branch `docs/japanese-workspace-parity` (branched from `master` at `2a2a263`):
 - Remaining Phase 1–2 and Phase 4–6 roadmap epics (`#135`–`#141`) stay tracked
   on GitHub.
 
-## Latest automated validation (2026-12-03, `docs/japanese-workspace-parity`)
+## Latest automated validation (2026-12-03, `chore/release-packaging-cleanup`)
 
-- Docs-site tests (`python -B -m unittest discover -s docs-site/tests`): 102/102 passed (95 existing + 7 new Japanese parity tests).
-- Release baseline audit (`python docs-site/release_baseline.py`): passed (`v0.0.8`, 32 evidence files at `700c3efb6729a7a0282961a8ffbc59ecf50a49ba`).
-- Docs-site build (`python docs-site/build.py --local` and `python docs-site/build.py`): both exited 0 with no Zensical issues; verified `site/assets/docs-workspace.json` (24 EN topics) and `site/ja/assets/docs-workspace.json` (24 JA topics).
-- Python tests (`python -B -m unittest discover -s Tests -p "test_*.py"`): 28/28 passed.
-- Not run: C# build/regression tests (`UnityPackageImporter` / `Tests` C# code untouched in this docs-only branch) and engine-bound checks (`Tests/ModelUnits`, `Tests/Textures`, `--serialized-skin`, `--engine-api`/`--dump-type`, `scripts/RunStationDemo.py`, and all in-game checks).
+- Python tests (`python -B -m unittest discover -s Tests -p "test_*.py"`): 29/29 passed.
+- Docs-site tests (`python -B -m unittest discover -s docs-site/tests`): 102/102 passed.
+- Release packaging (`powershell -NoProfile -File scripts/Package-Release.ps1 -OutDir scratch/release-check`): exited 0 (Release build succeeded, C# regression suite `1541/1541 passed`, UI bundle audit 3/3 passed, `Tests/test_resolute_distribution.py` 9/9 passed, ZIP/SHA256SUMS/Resolute manifest verified and scratch output cleaned).
+- Not run (Resonite-bound checks skipped by agent): `Tests/ModelUnits`, `Tests/Textures`, `--serialized-skin`, `--engine-api`/`--dump-type`, `scripts/RunStationDemo.py`, and all in-game checks.
 
 ## Installed versus live-verified
 

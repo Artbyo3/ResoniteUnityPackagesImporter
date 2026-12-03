@@ -18,7 +18,7 @@ $binDir = Join-Path $repositoryRoot "UnityPackageImporter/bin/$Configuration"
 $distributionFiles = [ordered]@{
     'rml_mods/UnityPackageImporter.dll' = (Join-Path $binDir 'UnityPackageImporter.dll')
     'rml_libs/YamlDotNet.dll' = (Join-Path $binDir 'YamlDotNet.dll')
-    'LICENSE' = (Join-Path $repositoryRoot 'LICENSE')
+    'LICENSE.txt' = (Join-Path $repositoryRoot 'LICENSE')
     'THIRD_PARTY_NOTICES.md' = (Join-Path $repositoryRoot 'THIRD_PARTY_NOTICES.md')
     'README.md' = (Join-Path $repositoryRoot 'README.md')
 }
@@ -96,12 +96,12 @@ try {
     $releaseAssets = Join-Path $distPath "release-assets/$versionStr"
     Assert-DistributionChild $releaseAssets
     $null = New-Item -ItemType Directory -Force -Path $releaseAssets
-    foreach ($source in $distributionFiles.Values) {
-        Copy-Item -LiteralPath $source -Destination (Join-Path $releaseAssets (Split-Path -Leaf $source)) -Force
+    foreach ($entryName in $distributionFiles.Keys) {
+        $assetName = Split-Path -Leaf $entryName
+        Copy-Item -LiteralPath $distributionFiles[$entryName] -Destination (Join-Path $releaseAssets $assetName) -Force
     }
     Copy-Item -LiteralPath $zipPath -Destination (Join-Path $releaseAssets $zipName) -Force
-    Copy-Item -LiteralPath $zipPath -Destination (Join-Path $releaseAssets 'UnityPackageImporter-testing-build.zip') -Force
-    $assetNames = @($distributionFiles.Values | ForEach-Object { Split-Path -Leaf $_ }) + @($zipName, 'UnityPackageImporter-testing-build.zip')
+    $assetNames = @($distributionFiles.Keys | ForEach-Object { Split-Path -Leaf $_ }) + @($zipName)
     $checksums = foreach ($assetName in $assetNames) {
         $assetHash = (Get-FileHash -LiteralPath (Join-Path $releaseAssets $assetName) -Algorithm SHA256).Hash.ToLowerInvariant()
         "$assetHash  $assetName"
