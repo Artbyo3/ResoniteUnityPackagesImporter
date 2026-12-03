@@ -28,9 +28,8 @@ audit, and distribution tests. It creates:
 - dist/resolute/0.0.6/manifest/Artbyo3/UnityPackageImporter/info.json.
 - The existing versioned ZIP and checksum file in dist/.
 
-The release upload contains both DLLs, LICENSE, THIRD_PARTY_NOTICES.md, README.md,
-SHA256SUMS.txt, the versioned ZIP, and UnityPackageImporter-testing-build.zip.
-The latter keeps existing documentation download links usable.
+The release upload contains both DLLs, LICENSE.txt, THIRD_PARTY_NOTICES.md, README.md,
+SHA256SUMS.txt, and the versioned ZIP (`UnityPackageImporter-v<version>.zip`).
 
 The manifest installs the importer into /rml_mods, YamlDotNet into /rml_libs,
 and uniquely named license/notice files into the installation root. YamlDotNet

@@ -54,6 +54,10 @@ class ReleaseBaselineTests(unittest.TestCase):
         self.assertNotIn("releases/latest", instructions)
         self.assertIn("SHA256SUMS.txt", instructions)
         self.assertIn("dependency from the same earlier release", instructions)
+        landing = (HERE / "pages/index.md").read_text(encoding="utf-8")
+        self.assertIn(url, landing)
+        self.assertNotIn("releases/latest", landing)
+        self.assertNotIn("testing-build", landing)
 
     def test_public_project_status_contains_no_illustrative_records(self):
         data = json.loads((HERE / "pages/data/project-status.json").read_text(encoding="utf-8"))
