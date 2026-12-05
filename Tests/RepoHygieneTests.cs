@@ -4,6 +4,8 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
+using UnityPackageImporter.Models;
+using YamlDotNet.RepresentationModel;
 
 internal static class RepoHygieneTests
 {
@@ -109,6 +111,22 @@ internal static class RepoHygieneTests
         ["UnityPackageImporter/Models/AvatarPackageIndex.cs"] = 3,
         ["UnityPackageImporter/Models/VrcFuryWardrobeCompiler.cs"] = 1
     };
+
+    private static readonly Dictionary<string, int> PlannerClampRatchet = new(StringComparer.Ordinal)
+    {
+        ["UnityPackageImporter/Models/AvatarPhysBonePlanner.cs"] = 9,
+        ["UnityPackageImporter/Models/AvatarConstraintPlanner.cs"] = 1
+    };
+
+    private static readonly HashSet<string> EngineOnlyTestFiles = new(StringComparer.Ordinal)
+    {
+        "Tests/ModelUnitConversionTests.cs",
+        "Tests/TexturePipelineNativeTests.cs"
+    };
+
+    private static readonly Regex PlannerClampPattern = new(
+        @"\bMath\s*\.\s*(Clamp|Max)\s*\(",
+        RegexOptions.CultureInvariant);
 
     private static readonly Regex CSharpTokens = new(""""
         //[^\r\n]*|/\*[\s\S]*?\*/|\$*(?<raw>"{3,})[\s\S]*?\k<raw>|\$?@"(?:""|[^"])*"|@?\$?"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[A-Za-z_][A-Za-z_0-9]*|[^\s]
@@ -308,6 +326,36 @@ internal static class RepoHygieneTests
         if (errors.Count > 0) throw new InvalidDataException(string.Join(Environment.NewLine, errors));
     }
 
+    private static void AuditTestRegistration(string programSource, IEnumerable<(string RelPath, string Content)> testFiles)
+    {
+        var errors = new List<string>();
+        foreach (var (rel, content) in testFiles)
+        {
+            if (EngineOnlyTestFiles.Contains(rel) || !rel.EndsWith("Tests.cs", StringComparison.Ordinal)) continue;
+            if (!Regex.IsMatch(content, @"\bvoid\s+Register\s*\(")) continue;
+            string className = Path.GetFileNameWithoutExtension(rel);
+            if (!Regex.IsMatch(programSource, @"\b" + Regex.Escape(className) + @"\s*\.\s*Register\s*\("))
+                errors.Add($"{rel}: Register method is not invoked in Tests/Program.cs");
+        }
+        if (errors.Count > 0) throw new InvalidDataException(string.Join(Environment.NewLine, errors));
+    }
+
+    private static void AuditNoPlannerClamping(IEnumerable<(string RelPath, string Content)> files)
+    {
+        var errors = new List<string>();
+        foreach (var (rel, content) in files)
+        {
+            if (!rel.StartsWith("UnityPackageImporter/Models/", StringComparison.Ordinal) ||
+                !rel.EndsWith("Planner.cs", StringComparison.Ordinal))
+                continue;
+            int matches = PlannerClampPattern.Matches(content).Count;
+            int allowed = PlannerClampRatchet.GetValueOrDefault(rel, 0);
+            if (matches > allowed)
+                errors.Add($"{rel}: Math.Clamp/Math.Max count {matches} exceeds ratchet {allowed}");
+        }
+        if (errors.Count > 0) throw new InvalidDataException(string.Join(Environment.NewLine, errors));
+    }
+
     private static void ExpectRejected(Action action, string expectedSubstring)
     {
         try { action(); }
@@ -334,6 +382,35 @@ internal static class RepoHygieneTests
         test("Repo hygiene forbids new type-text Unity component matching", () =>
             AuditTypeTextComponentMatching(EnumerateCSharpFiles(FindRepositoryRoot(), "UnityPackageImporter")));
 
+        test("Repo hygiene ensures every Tests/*Tests.cs Register method is invoked in Program.cs", () =>
+        {
+            string root = FindRepositoryRoot();
+            string programSource = File.ReadAllText(Path.Combine(root, "Tests", "Program.cs"));
+            AuditTestRegistration(programSource, EnumerateCSharpFiles(root, "Tests"));
+        });
+
+        test("Repo hygiene enforces planner Math.Clamp/Math.Max ratchet", () =>
+            AuditNoPlannerClamping(EnumerateCSharpFiles(FindRepositoryRoot(), "UnityPackageImporter")));
+
+        test("SourceNumberReader validates non-negative, positive, bounded-int, and binary flag fields", () =>
+        {
+            var stream = new YamlStream();
+            stream.Load(new StringReader("a: 0\nb: -0.1\nc: NaN\nd: 0.001\ne: 1\nf: 2\ng: 0\nh: true\ni: 2\nj: 5\n"));
+            var map = (YamlMappingNode)stream.Documents[0].RootNode;
+            var reader = new SourceNumberReader();
+            check(reader.NonNegativeFloat(map, 1f, "a") == 0f, "0 must be valid non-negative float");
+            check(reader.PositiveFloat(map, 1f, "d") == 0.001f, "0.001 must be valid positive float");
+            check(reader.BinaryFlag(map, false, "e") && !reader.BinaryFlag(map, true, "g"), "0 and 1 must be valid binary flags");
+            check(reader.IntInRange(map, 0, 0, 2, "f") == 2, "2 must be valid in 0..2");
+            reader.NonNegativeFloat(map, 1f, "b");
+            reader.NonNegativeFloat(map, 1f, "c");
+            reader.PositiveFloat(map, 1f, "a");
+            reader.BinaryFlag(map, true, "f");
+            reader.BinaryFlag(map, true, "h");
+            reader.IntInRange(map, 0, 0, 2, "j");
+            check(reader.Malformed.SequenceEqual(new[] { "b", "c", "a", "f", "h", "j" }), string.Join(",", reader.Malformed));
+        });
+
         test("Repo hygiene lints reject synthetic violations and accept compliant code", () =>
         {
             ExpectRejected(() => AuditNoComments(new[] { ("Sample.cs", "class C { /* bad */ }") }), "disallowed source comment");
@@ -351,6 +428,8 @@ internal static class RepoHygieneTests
             AuditCatchHygiene(new[] { ("UnityPackageImporter/Good.cs", "class G { void M() { try {} catch (Exception ex) when (ex is IOException) { Log(ex); } try {} catch { Rollback(); throw; } } }") });
 
             ExpectRejected(() => AuditTypeTextComponentMatching(new[] { ("UnityPackageImporter/Models/NewScanner.cs", "class S { bool F(string s) => s.Contains(\"asm: VRCFury\"); }") }), "type-text component matching");
+            ExpectRejected(() => AuditTestRegistration("class P {}", new[] { ("Tests/OrphanTests.cs", "internal static class OrphanTests { internal static void Register(Action<string, Action> t) {} }") }), "not invoked in Tests/Program.cs");
+            ExpectRejected(() => AuditNoPlannerClamping(new[] { ("UnityPackageImporter/Models/NewPlanner.cs", "class P { float F(float x) => Math.Clamp(x, 0f, 1f); }") }), "exceeds ratchet");
         });
     }
 }

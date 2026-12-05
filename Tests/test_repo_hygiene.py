@@ -17,6 +17,7 @@ PERSONAL_PATH_RE = re.compile(
 )
 EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 MARKDOWN_LINK_RE = re.compile(r"!\[[^\]]*\]\(([^)]+)\)|\[[^\]]+\]\(([^)]+)\)")
+AGENTS_PATH_RE = re.compile(r"(?:docs|docs-site|scripts|Tests)/[A-Za-z0-9_./-]+\.(?:md|json|py|ps1|csproj)")
 
 PERSONAL_PATH_ALLOWLIST = {
     "Tests/ImportFailureReportTests.cs",
@@ -167,6 +168,18 @@ def check_readme_links_and_disclosure(root):
     return errors
 
 
+def check_agents_references(root):
+    agents = root / "AGENTS.md"
+    if not agents.exists():
+        return ["AGENTS.md is missing"]
+    text = agents.read_text(encoding="utf-8")
+    errors = []
+    for rel in sorted(set(AGENTS_PATH_RE.findall(text))):
+        if not (root / rel).exists():
+            errors.append(f"AGENTS.md references missing path: {rel}")
+    return errors
+
+
 def check_template_manifest_hashes(root):
     templates_dir = root / "UnityPackageImporter/UI/Templates"
     manifest_path = templates_dir / "manifest.json"
@@ -227,6 +240,9 @@ class RepoHygienePythonTests(unittest.TestCase):
     def test_ui_template_manifest_matches_on_disk_sha256(self):
         self.assertEqual(check_template_manifest_hashes(ROOT), [])
 
+    def test_agents_references_exist(self):
+        self.assertEqual(check_agents_references(ROOT), [])
+
     def test_self_tests_reject_violations(self):
         self.assertEqual(check_python_no_comments_or_docstrings("ok.py", "#!/usr/bin/env python3\nx = '# not comment'\n"), [])
         self.assertTrue(check_python_no_comments_or_docstrings("bad.py", "x = 1 # comment\n"))
@@ -241,3 +257,5 @@ class RepoHygienePythonTests(unittest.TestCase):
             (tmp_root / "README.md").write_text("# No badge\n[broken](missing.md)\n", encoding="utf-8")
             errs = check_readme_links_and_disclosure(tmp_root)
             self.assertEqual(len(errs), 2)
+            (tmp_root / "AGENTS.md").write_text("See docs/MISSING_DOC.md\n", encoding="utf-8")
+            self.assertTrue(check_agents_references(tmp_root))

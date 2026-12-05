@@ -15,9 +15,33 @@ internal sealed class SourceNumberReader
         Read(map, keys, absent, (string text, out float value) =>
             float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out value) && float.IsFinite(value));
 
+    public float NonNegativeFloat(YamlMappingNode? map, float absent, params string[] keys) =>
+        Read(map, keys, absent, (string text, out float value) =>
+            float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out value) && float.IsFinite(value) && value >= 0f);
+
+    public float PositiveFloat(YamlMappingNode? map, float absent, params string[] keys) =>
+        Read(map, keys, absent, (string text, out float value) =>
+            float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out value) && float.IsFinite(value) && value > 0f);
+
     public int Int(YamlMappingNode? map, int absent, params string[] keys) =>
         Read(map, keys, absent, (string text, out int value) =>
             int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out value));
+
+    public int IntInRange(YamlMappingNode? map, int absent, int min, int max, params string[] keys) =>
+        Read(map, keys, absent, (string text, out int value) =>
+            int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out value) && value >= min && value <= max);
+
+    public bool BinaryFlag(YamlMappingNode? map, bool absent, params string[] keys) =>
+        Read(map, keys, absent, (string text, out bool value) =>
+        {
+            if (int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsed) && (parsed == 0 || parsed == 1))
+            {
+                value = parsed == 1;
+                return true;
+            }
+            value = false;
+            return false;
+        });
 
     public UnityPosition Vector3(YamlMappingNode? map, params string[] keys)
     {
