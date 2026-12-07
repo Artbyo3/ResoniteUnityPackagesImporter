@@ -198,6 +198,8 @@ public sealed class AvatarBuildPlan
     public bool HasErrors => Diagnostics.Any(d => d.Severity == AvatarOperationSeverity.Error) ||
                              Operations.Any(op => !op.IsValid);
 
+    internal bool HasPlanErrors => Diagnostics.Any(d => d.Severity == AvatarOperationSeverity.Error);
+
     public bool HasWarnings => Diagnostics.Any(d => d.Severity == AvatarOperationSeverity.Warning) ||
                                Operations.Any(op => op.Diagnostics.Any(d => d.Severity == AvatarOperationSeverity.Warning));
 
@@ -335,7 +337,8 @@ public static class AvatarPlanExecution
         AvatarBuildPlan plan,
         Func<AvatarBuildOperation, CancellationToken, Task> executeOperation,
         CancellationToken cancellationToken = default,
-        Func<AvatarBuildOperation, bool>? deferNestedPrefab = null)
+        Func<AvatarBuildOperation, bool>? deferNestedPrefab = null,
+        Func<AvatarBuildOperation, object?>? scopeOf = null)
     {
         if (plan == null) throw new ArgumentNullException(nameof(plan));
         if (executeOperation == null) throw new ArgumentNullException(nameof(executeOperation));
@@ -343,6 +346,84 @@ public static class AvatarPlanExecution
         if (plan.Operations.Any(op => op.ExecutionState != AvatarOperationExecutionState.Pending))
             throw new InvalidOperationException("A conversion plan cannot be executed twice. Reconstruct a fresh staged source first.");
         var ordered = plan.GetOrderedOperations();
+        if (scopeOf != null)
+        {
+            if (plan.HasPlanErrors)
+            {
+                if (!plan.Diagnostics.Any(d => d.Code == "PLAN_EXECUTION_BLOCKED"))
+                    plan.AddDiagnostic(AvatarOperationSeverity.Error, "Conversion was not executed because the plan has errors.", plan.AvatarName, "PLAN_EXECUTION_BLOCKED");
+                return;
+            }
+
+            var blockedScopes = new HashSet<object>(ReferenceEqualityComparer.Instance);
+            var opById = ordered.ToDictionary(o => o.OperationId, StringComparer.Ordinal);
+            foreach (var operation in ordered)
+            {
+                if (!operation.IsValid)
+                {
+                    operation.ExecutionState = AvatarOperationExecutionState.Failed;
+                    if (scopeOf(operation) is { } invalidScope)
+                        blockedScopes.Add(invalidScope);
+                }
+            }
+
+            foreach (var operation in ordered)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (operation.ExecutionState == AvatarOperationExecutionState.Failed)
+                    continue;
+                if (deferNestedPrefab?.Invoke(operation) == true)
+                {
+                    operation.ExecutionState = AvatarOperationExecutionState.DeferredNestedPrefab;
+                    operation.AddDiagnostic(AvatarOperationSeverity.Warning,
+                        "Operation deferred because its mesh-free nested prefab is not expanded.", "UNSUPPORTED_NESTED_PREFAB");
+                    continue;
+                }
+                object? scope = scopeOf(operation);
+                if (scope != null && blockedScopes.Contains(scope))
+                    continue;
+                if (operation.DependsOnOperationIds.Any(id => plan.Operations.Any(dependency =>
+                    dependency.OperationId == id && dependency.ExecutionState == AvatarOperationExecutionState.DeferredNestedPrefab)))
+                {
+                    operation.ExecutionState = AvatarOperationExecutionState.Failed;
+                    operation.AddDiagnostic(AvatarOperationSeverity.Error,
+                        "A required operation belongs to a deferred nested prefab.", "DEFERRED_DEPENDENCY");
+                    if (scope != null) blockedScopes.Add(scope);
+                    continue;
+                }
+                if (operation.DependsOnOperationIds.Any(id =>
+                    opById.TryGetValue(id, out var dependency) && dependency.ExecutionState != AvatarOperationExecutionState.Succeeded))
+                {
+                    if (scope != null) blockedScopes.Add(scope);
+                    continue;
+                }
+                operation.ExecutionState = AvatarOperationExecutionState.Running;
+                try
+                {
+                    await executeOperation(operation, cancellationToken);
+                }
+                catch (OperationCanceledException)
+                {
+                    operation.ExecutionState = AvatarOperationExecutionState.Cancelled;
+                    throw;
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    operation.AddDiagnostic(AvatarOperationSeverity.Error, ex.Message, "EXECUTION_ERROR");
+                }
+                if (cancellationToken.IsCancellationRequested)
+                    operation.ExecutionState = AvatarOperationExecutionState.Cancelled;
+                cancellationToken.ThrowIfCancellationRequested();
+                bool failed = !operation.IsValid || plan.HasPlanErrors;
+                operation.ExecutionState = failed
+                    ? AvatarOperationExecutionState.Failed : AvatarOperationExecutionState.Succeeded;
+                if (plan.HasPlanErrors) return;
+                if (!operation.IsValid && scope != null)
+                    blockedScopes.Add(scope);
+            }
+            return;
+        }
+
         if (plan.HasErrors)
         {
             if (!plan.Diagnostics.Any(d => d.Code == "PLAN_EXECUTION_BLOCKED"))

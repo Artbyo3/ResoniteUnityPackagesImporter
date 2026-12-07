@@ -49,16 +49,34 @@ internal static class ImportResultAdapter
                 op.ExecutionState == AvatarOperationExecutionState.DeferredNestedPrefab && item.NestedPrefabs?.ContainsSource(op.Source.SourcePath) == true,
                 op.Source.SourcePath))
             .ToArray() ?? Array.Empty<ReportOperation>();
+        int otherFailedOperations = 0;
+        if (item.IsScopedSceneItem && item.ConversionPlan != null)
+        {
+            foreach (var op in item.ConversionPlan.Operations)
+            {
+                var opScope = ImportResultScope.Operation(op, item.SourcePath, id => Scope(item, id), id => IsScopedToOtherAvatar(item, id));
+                if (opScope == ImportOwnership.Other &&
+                    (!op.IsValid || op.ExecutionState is AvatarOperationExecutionState.Failed or AvatarOperationExecutionState.Cancelled))
+                    otherFailedOperations++;
+            }
+        }
+        var unsupportedVrcFury = item.Manifest != null
+            ? ImportActionDiagnostics.SummarizeUnsupportedVrcFuryFeatures(
+                item.Manifest.VrcFuryComponents.SelectMany(c => c.UnsupportedFeatures))
+            : null;
         return new(result.StructureReady, result.NativeReadiness, result.Issues.ToArray(), result.FailedObjectCount,
             result.OperationCount, result.CompletedOperationCount, result.MissingMaterialAssets, result.MissingMeshReferences,
             result.UnsupportedNestedPrefabCount, result.MissingNestedPrefabCount, native, objects, operations,
             item.ConversionPlan?.Diagnostics.Count ?? 0, item.ConversionPlan?.Diagnostics.Select(d => d.Code).Distinct().Take(24).ToArray(),
             includeNames ? item.DisplayName : null, result.UnsupportedFeatureCount, result.MaterialWarningCount, result.RequiresInstallation,
-            ImportActionDiagnostics.Prioritize(item.ConversionPlan?.Diagnostics ?? new List<AvatarOperationDiagnostic>())
-                .Select(diagnostic => new ReportPlanDiagnostic(diagnostic.Severity, diagnostic.Code,
-                    long.TryParse(diagnostic.SourceContext, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out long id) ? id : 0)).ToArray(),
+            ImportActionDiagnostics.SummarizeForReport(item.ConversionPlan?.Diagnostics ?? new List<AvatarOperationDiagnostic>()),
             item.ConversionPlan?.Diagnostics.Count(diagnostic => diagnostic.Severity == AvatarOperationSeverity.Error) ?? 0,
-            item.ConversionPlan?.Diagnostics.Count(diagnostic => diagnostic.Severity == AvatarOperationSeverity.Warning) ?? 0);
+            item.ConversionPlan?.Diagnostics.Count(diagnostic => diagnostic.Severity == AvatarOperationSeverity.Warning) ?? 0,
+            ScopedSceneItem: item.IsScopedSceneItem,
+            TotalPlanOperations: item.ConversionPlan?.Operations.Count ?? 0,
+            OtherFailedOperations: otherFailedOperations,
+            SceneAvatarCount: item.IsScopedSceneItem ? item.UnscopedManifest?.Avatars.Count : null,
+            UnsupportedVrcFuryFeatures: unsupportedVrcFury);
     }
 
     internal static ImportResult Read(PreparedImportItem item, UnityProjectImporter project)

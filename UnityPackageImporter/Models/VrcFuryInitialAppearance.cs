@@ -26,6 +26,16 @@ public static partial class VrcFuryInitialAppearance
     public static InitialAppearanceResult Evaluate(string yaml, InitialAppearanceContext context, CancellationToken token = default)
         => Evaluate(yaml, context, null, token);
 
+    internal static void AppendAppliedDiagnostics(InitialAppearanceResult result, AvatarBuildPlan plan)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+        ArgumentNullException.ThrowIfNull(plan);
+        foreach (var diagnostic in result.Diagnostics)
+            plan.AddDiagnostic(diagnostic.Severity == InitialAppearanceSeverity.Info ? AvatarOperationSeverity.Info : AvatarOperationSeverity.Warning,
+                (result.CanApply ? "" : "VRCFury initial appearance skipped: ") + diagnostic.Message,
+                diagnostic.SourceId.ToString(CultureInfo.InvariantCulture), diagnostic.Code);
+    }
+
     internal static InitialAppearanceResult Evaluate(string yaml, InitialAppearanceContext context,
         Func<string, long, UnityStaticClipResult?>? clipResolver, CancellationToken token = default)
     {

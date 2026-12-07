@@ -237,6 +237,65 @@ internal static class StructuredImportReportTests
             Throws<InvalidDataException>(() => ImportReportStore.WriteAsync(root, new string('x', 129 * 1024), Time).GetAwaiter().GetResult());
             Check(!Directory.GetFiles(root).Any(), "Oversize report was published.");
         }));
+        test("Report deduplicates repeated plan and anonymous warnings while preserving errors and scene scope", () =>
+        {
+            var diagnostics = new List<AvatarOperationDiagnostic>
+            {
+                new() { Severity = AvatarOperationSeverity.Error, Code = "VRCFURY_INITIAL_SOURCE_GRAPH_INCOMPLETE", SourceContext = "42", Message = "err" }
+            };
+            for (int i = 0; i < 61; i++)
+                diagnostics.Add(new() { Severity = AvatarOperationSeverity.Warning, Code = "UNHANDLED_VRCFURY_FEATURE", Message = "warn" });
+            for (int i = 0; i < 15; i++)
+                diagnostics.Add(new() { Severity = AvatarOperationSeverity.Warning, Code = "VRCFURY_INITIAL_UNSUPPORTED", SourceContext = (i + 1).ToString(), Message = "warn" });
+
+            var summarized = ImportActionDiagnostics.SummarizeForReport(diagnostics);
+            var features = ImportActionDiagnostics.SummarizeUnsupportedVrcFuryFeatures(new[] { "Toggle", "Toggle", "SecretUserComponent" });
+            var sample = Sample();
+            var result = sample.Result! with
+            {
+                PlanDetails = summarized,
+                PlanErrorCount = 1,
+                PlanWarningCount = 76,
+                ScopedSceneItem = true,
+                SceneAvatarCount = 2,
+                TotalPlanOperations = 5,
+                OtherFailedOperations = 1,
+                UnsupportedVrcFuryFeatures = features
+            };
+            var warnings = Enumerable.Repeat(new ReportWarning(ReportWarningCategory.Materials, ReportDiagnosticCode.MaterialEffectsLimited), 12).ToArray();
+            string report = Render(sample with { Result = result, Warnings = warnings });
+            foreach (string expected in new[]
+            {
+                "Source scope: ScopedSceneItem",
+                "Scene avatars: 2",
+                "Total plan operations: 5",
+                "Other-avatar failed operations: 1",
+                "Plan diagnostic: Error; code VRCFURY_INITIAL_SOURCE_GRAPH_INCOMPLETE; source Object",
+                "Plan diagnostic: Warning; code UNHANDLED_VRCFURY_FEATURE; count 61",
+                "Plan diagnostic: Warning; code VRCFURY_INITIAL_UNSUPPORTED; count 15",
+                "Unsupported VRCFury feature: Toggle; count 2",
+                "Unsupported VRCFury feature: Other; count 1",
+                "Materials: MaterialEffectsLimited; count 12"
+            })
+                Check(report.Contains(expected), "Missing deduplicated or scene-scope report line: " + expected);
+            Check(!report.Contains("SecretUserComponent"), "Unknown VRCFury feature name escaped allowlist.");
+        });
+        test("Compact issue drafts include primary exception type and reason", () =>
+        {
+            var sample = Sample();
+            var huge = sample with
+            {
+                IncludeNames = true,
+                Exceptions = new[] { new ReportException("IOException", null, Array.Empty<string>(), ReportFailureReason.TextureDecodeFailed) },
+                Result = sample.Result! with
+                {
+                    OperationDetails = Enumerable.Repeat(sample.Result!.OperationDetails[0] with { Name = new string('x', 400) }, 24).ToArray()
+                }
+            };
+            var draft = ImportIssueDraft.Build(huge, new ReportSanitizer());
+            string body = Uri.UnescapeDataString(draft.IssueUrl.Query);
+            Check(!draft.FullReportIncluded && body.Contains("Error: IOException (TextureDecodeFailed)"), "Compact draft missing primary error reason.");
+        });
         RegisterFormats(test);
     }
 

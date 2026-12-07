@@ -28,6 +28,7 @@ public class UnityProjectImporter
     public List<FileImportHelperTaskMaterial> TasksMaterials = new List<FileImportHelperTaskMaterial>();
     internal readonly AsyncImportCache<IAssetProvider<Material>> MaterialImports = new();
     internal readonly AsyncImportCache<StaticTexture2D> TextureImports = new();
+    internal readonly ConcurrentDictionary<string, byte> FailedProcessedTextures = new(StringComparer.Ordinal);
     internal readonly AsyncImportCache<FrooxEngine.MeshRenderer> StaticMeshImports = new();
     internal readonly AsyncImportCache<SerializedSkinMeshTemplate> SerializedSkinImports = new();
     internal readonly PendingAssetAssignments<StaticTexture2D> MissingTextureAssignments = new();
@@ -362,6 +363,7 @@ public class UnityProjectImporter
         lock (materialCatalogLock) materialCatalogTask = null;
         MaterialImports.RetryUnsuccessful();
         TextureImports.RetryUnsuccessful();
+        FailedProcessedTextures.Clear();
         StaticMeshImports.RetryUnsuccessful();
         SerializedSkinImports.RetryUnsuccessful();
 

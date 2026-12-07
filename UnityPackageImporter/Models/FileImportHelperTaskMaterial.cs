@@ -280,20 +280,21 @@ public class FileImportHelperTaskMaterial
         TexturePixelTransform transform = null, bool clamp = false, bool mipmaps = true)
     {
         if (MaterialDependencyDiagnostics.IsBuiltinOrEmptyGuid(guid)) return;
+        string variantKey = TextureVariantKey(guid, multiplyRgbByAlpha, normalMap, transform, clamp, mipmaps);
         var texture = await ImportTextureVariant(guid, multiplyRgbByAlpha, normalMap, transform, clamp, mipmaps);
         await default(ToWorld);
         importer.Session?.Check();
 
 
 
-        if (texture == null && importer.AssetIDDict.ContainsKey(guid))
+        if (texture == null && importer.AssetIDDict.ContainsKey(guid) && !importer.FailedProcessedTextures.ContainsKey(variantKey))
         {
             texture = await ImportTextureVariant(guid, multiplyRgbByAlpha, normalMap, transform, clamp, mipmaps);
             await default(ToWorld);
             importer.Session?.Check();
         }
         target.Target = texture;
-        if (texture != null) return;
+        if (texture != null || importer.FailedProcessedTextures.ContainsKey(variantKey)) return;
 
         importer.MissingTextureAssignments.Register(target, guid,
             () => ImportTextureVariant(guid, multiplyRgbByAlpha, normalMap, transform, clamp, mipmaps), async (restored, cancellation) =>
@@ -312,29 +313,33 @@ public class FileImportHelperTaskMaterial
     public async Task<StaticTexture2D> ImportTexture(string idtarget, bool multiplyRgbByAlpha = false, bool normalMap = false)
         => await ImportTextureVariant(idtarget, multiplyRgbByAlpha, normalMap, null, false, true);
 
+    private static string TextureVariantKey(string idtarget, bool multiplyRgbByAlpha, bool normalMap,
+        TexturePixelTransform transform, bool clamp, bool mipmaps) =>
+        idtarget.ToLowerInvariant() + (multiplyRgbByAlpha ? ":alpha-rgb" : "") + (normalMap ? ":normal" : "") +
+        (transform == null ? "" : ":" + transform.Key) + (clamp ? ":clamp" : "") + (mipmaps ? "" : ":no-mips");
+
     private async Task<StaticTexture2D> ImportTextureVariant(string idtarget, bool multiplyRgbByAlpha, bool normalMap,
         TexturePixelTransform transform, bool clamp, bool mipmaps)
     {
         importer.Session?.Check();
-        string key = idtarget.ToLowerInvariant() + (multiplyRgbByAlpha ? ":alpha-rgb" : "") + (normalMap ? ":normal" : "") +
-            (transform == null ? "" : ":" + transform.Key) + (clamp ? ":clamp" : "") + (mipmaps ? "" : ":no-mips");
+        string key = TextureVariantKey(idtarget, multiplyRgbByAlpha, normalMap, transform, clamp, mipmaps);
         var texture = await importer.TextureImports.GetOrAdd(key,
-            () => ImportTextureCore(idtarget, multiplyRgbByAlpha, normalMap, transform, clamp, mipmaps));
+            () => ImportTextureCore(idtarget, key, multiplyRgbByAlpha, normalMap, transform, clamp, mipmaps));
         importer.Session?.Check();
-        if (texture == null && importer.AssetIDDict.ContainsKey(idtarget))
+        if (texture == null && importer.AssetIDDict.ContainsKey(idtarget) && !importer.FailedProcessedTextures.ContainsKey(key))
         {
 
 
 
             importer.TextureImports.RetryUnsuccessful(key);
             texture = await importer.TextureImports.GetOrAdd(key,
-                () => ImportTextureCore(idtarget, multiplyRgbByAlpha, normalMap, transform, clamp, mipmaps));
+                () => ImportTextureCore(idtarget, key, multiplyRgbByAlpha, normalMap, transform, clamp, mipmaps));
             importer.Session?.Check();
         }
         return texture;
     }
 
-    private async Task<StaticTexture2D> ImportTextureCore(string idtarget, bool multiplyRgbByAlpha, bool normalMap,
+    private async Task<StaticTexture2D> ImportTextureCore(string idtarget, string key, bool multiplyRgbByAlpha, bool normalMap,
         TexturePixelTransform transform, bool clamp, bool mipmaps)
     {
         await default(ToBackground);
@@ -351,8 +356,21 @@ public class FileImportHelperTaskMaterial
             if (multiplyRgbByAlpha || transform != null)
             {
                 temporary = Path.Combine(Path.GetTempPath(), "importer-alpha-" + Guid.NewGuid().ToString("N") + ".png");
-                MaterialTextureProcessor.ProcessFile(filePath, temporary, multiplyRgbByAlpha, transform,
-                    () => importer.Session?.Check());
+                try
+                {
+                    MaterialTextureProcessor.ProcessFile(filePath, temporary, multiplyRgbByAlpha, transform,
+                        () => importer.Session?.Check());
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    string ext = Path.GetExtension(filePath);
+                    var reason = ReportFailureDetails.Classify(ex);
+                    string warning = $"{Path.GetFileName(file ?? string.Empty)}: Processed texture failed ({(string.IsNullOrEmpty(ext) ? "unknown" : ext)}): {reason}.";
+                    UnityPackageImporter.Warn(warning + " " + ex.Message);
+                    importer?.FailedProcessedTextures.TryAdd(key, 0);
+                    importer?.RegisterMaterialWarning(myID, warning);
+                    return null;
+                }
             }
             importer.Session?.Check();
             url = await importer.world.Engine.LocalDB.ImportLocalAssetAsync(temporary ?? filePath, LocalDB.ImportLocation.Copy);
@@ -380,8 +398,20 @@ public class FileImportHelperTaskMaterial
         string temporary = Path.Combine(Path.GetTempPath(), "importer-ramp-" + Guid.NewGuid().ToString("N") + ".png");
         try
         {
-            MaterialTextureProcessor.ProcessFile(filePath, temporary, transform: transform,
-                checkCancellation: () => importer.Session?.Check());
+            try
+            {
+                MaterialTextureProcessor.ProcessFile(filePath, temporary, transform: transform,
+                    checkCancellation: () => importer.Session?.Check());
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                string ext = Path.GetExtension(filePath);
+                var reason = ReportFailureDetails.Classify(ex);
+                string warning = $"{Path.GetFileName(file ?? string.Empty)}: Processed texture failed ({(string.IsNullOrEmpty(ext) ? "unknown" : ext)}): {reason}.";
+                UnityPackageImporter.Warn(warning + " " + ex.Message);
+                importer?.RegisterMaterialWarning(myID, warning);
+                return null;
+            }
             return await ImportLocalTextureFile(temporary, slotName, clamp: true, mipmaps: false);
         }
         finally

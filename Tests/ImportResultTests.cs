@@ -311,6 +311,85 @@ internal static class ImportResultTests
                 !result.Issues.Contains(ImportResultIssue.ConversionNotCompleted),
                 "Deferred standalone addon must stay keep-in-world ready without blocking ConversionFailed/ConversionNotCompleted.");
         });
+        test("Scoped execution isolates invalid sibling avatar from healthy avatar", () =>
+        {
+            var plan = new AvatarBuildPlan();
+            var bad = new BoneAttachmentOperation { Source = new() { Framework = "ModularAvatar", ComponentFileId = 1, GameObjectFileId = 10 }, SourceObjectFileId = 10, TargetHumanoidBone = 0 };
+            bad.AddDiagnostic(AvatarOperationSeverity.Error, "Invalid target", "TARGET_UNRESOLVED");
+            var afterBad = new BoneAttachmentOperation { Source = new() { Framework = "ModularAvatar", ComponentFileId = 2, GameObjectFileId = 11 }, SourceObjectFileId = 11, TargetHumanoidBone = 0 };
+            var good1 = new BoneAttachmentOperation { Source = new() { Framework = "ModularAvatar", ComponentFileId = 3, GameObjectFileId = 20 }, SourceObjectFileId = 20, TargetHumanoidBone = 0 };
+            plan.AddOperation(bad);
+            plan.AddOperation(afterBad);
+            plan.AddOperation(good1);
+            var good2 = new BoneAttachmentOperation { Source = new() { Framework = "ModularAvatar", ComponentFileId = 4, GameObjectFileId = 21 }, SourceObjectFileId = 21, TargetHumanoidBone = 0 };
+            good2.DependsOnOperationIds.Add(good1.OperationId);
+            plan.AddOperation(good2);
+
+            AvatarPlanExecution.ExecuteAsync(plan, (_, _) => Task.CompletedTask,
+                scopeOf: op => op.Source.GameObjectFileId < 20 ? "AvatarA" : "AvatarB").GetAwaiter().GetResult();
+
+            check(bad.ExecutionState == AvatarOperationExecutionState.Failed, "Invalid op must be Failed.");
+            check(afterBad.ExecutionState == AvatarOperationExecutionState.Pending, "Sibling op in failed scope must remain Pending.");
+            check(good1.ExecutionState == AvatarOperationExecutionState.Succeeded && good2.ExecutionState == AvatarOperationExecutionState.Succeeded,
+                "Healthy avatar operations must execute despite invalid sibling avatar.");
+
+            var healthy = Result(plan, scope: op => op.Source.GameObjectFileId >= 20 ? ImportOwnership.Owned : ImportOwnership.Other);
+            check(healthy.CanPerform(ImportOutputAction.CreateAvatar) && healthy.OperationCount == 2 && healthy.CompletedOperationCount == 2,
+                "Healthy avatar must stay ready.");
+            var broken = Result(plan, scope: op => op.Source.GameObjectFileId < 20 ? ImportOwnership.Owned : ImportOwnership.Other);
+            check(!broken.StructureReady && broken.Issues.Contains(ImportResultIssue.ConversionFailed) && broken.Issues.Contains(ImportResultIssue.ConversionNotCompleted),
+                "Broken avatar must remain blocked.");
+        });
+        test("Scoped execution isolates runtime throw in one avatar and blocks cross-scope dependent", () =>
+        {
+            var plan = new AvatarBuildPlan();
+            var opA1 = new BoneAttachmentOperation { Source = new() { Framework = "ModularAvatar", ComponentFileId = 1, GameObjectFileId = 10 }, SourceObjectFileId = 10, TargetHumanoidBone = 0 };
+            var opA2 = new BoneAttachmentOperation { Source = new() { Framework = "ModularAvatar", ComponentFileId = 2, GameObjectFileId = 11 }, SourceObjectFileId = 11, TargetHumanoidBone = 0 };
+            var opB1 = new BoneAttachmentOperation { Source = new() { Framework = "ModularAvatar", ComponentFileId = 3, GameObjectFileId = 20 }, SourceObjectFileId = 20, TargetHumanoidBone = 0 };
+            var opB2 = new BoneAttachmentOperation { Source = new() { Framework = "ModularAvatar", ComponentFileId = 4, GameObjectFileId = 21 }, SourceObjectFileId = 21, TargetHumanoidBone = 0 };
+            plan.AddOperation(opA1);
+            plan.AddOperation(opA2);
+            plan.AddOperation(opB1);
+            opB2.DependsOnOperationIds.Add(opA1.OperationId);
+            plan.AddOperation(opB2);
+
+            AvatarPlanExecution.ExecuteAsync(plan, (op, _) =>
+            {
+                if (op == opA1) throw new InvalidOperationException("Boom");
+                return Task.CompletedTask;
+            }, scopeOf: op => op.Source.GameObjectFileId < 20 ? "A" : "B").GetAwaiter().GetResult();
+
+            check(opA1.ExecutionState == AvatarOperationExecutionState.Failed, "Throwing op must be Failed.");
+            check(opA2.ExecutionState == AvatarOperationExecutionState.Pending, "Remaining op in failed scope must remain Pending.");
+            check(opB1.ExecutionState == AvatarOperationExecutionState.Succeeded, "Independent healthy avatar op must succeed.");
+            check(opB2.ExecutionState == AvatarOperationExecutionState.Pending, "Cross-scope dependent on failed op must stay blocked.");
+        });
+        test("Scoped execution isolates stray unowned scene operation from single owned avatar", () =>
+        {
+            var plan = new AvatarBuildPlan();
+            var strayBad = new BoneAttachmentOperation { Source = new() { Framework = "VRCFury", ComponentFileId = 1, GameObjectFileId = 10 }, SourceObjectFileId = 10, TargetHumanoidBone = 0 };
+            strayBad.AddDiagnostic(AvatarOperationSeverity.Error, "Invalid stray target", "TARGET_UNRESOLVED");
+            var strayThrow = new BoneAttachmentOperation { Source = new() { Framework = "VRCFury", ComponentFileId = 2, GameObjectFileId = 11 }, SourceObjectFileId = 11, TargetHumanoidBone = 0 };
+            var owned1 = new BoneAttachmentOperation { Source = new() { Framework = "VRCFury", ComponentFileId = 3, GameObjectFileId = 20 }, SourceObjectFileId = 20, TargetHumanoidBone = 0 };
+            var owned2 = new BoneAttachmentOperation { Source = new() { Framework = "VRCFury", ComponentFileId = 4, GameObjectFileId = 21 }, SourceObjectFileId = 21, TargetHumanoidBone = 0 };
+            plan.AddOperation(strayBad);
+            plan.AddOperation(strayThrow);
+            plan.AddOperation(owned1);
+            plan.AddOperation(owned2);
+
+            AvatarPlanExecution.ExecuteAsync(plan, (op, _) =>
+            {
+                if (op == strayThrow) throw new InvalidOperationException("Stray threw");
+                return Task.CompletedTask;
+            }, scopeOf: op => op.Source.GameObjectFileId >= 20 ? "AvatarA" : null).GetAwaiter().GetResult();
+
+            check(strayBad.ExecutionState == AvatarOperationExecutionState.Failed && strayThrow.ExecutionState == AvatarOperationExecutionState.Failed,
+                "Stray unowned ops must fail independently.");
+            check(owned1.ExecutionState == AvatarOperationExecutionState.Succeeded && owned2.ExecutionState == AvatarOperationExecutionState.Succeeded,
+                "Owned avatar ops must execute despite stray unowned scene failures.");
+            var ownedResult = Result(plan, scope: op => op.Source.GameObjectFileId >= 20 ? ImportOwnership.Owned : ImportOwnership.Other);
+            check(ownedResult.CanPerform(ImportOutputAction.CreateAvatar), "Owned avatar must remain creatable.");
+        });
     }
 
     private static AvatarBuildPlan Plan(int count = 1)

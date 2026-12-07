@@ -395,6 +395,22 @@ internal static class VrcFuryInitialAppearanceTests
             check(!nonDeferred.CanApply && nonDeferred.Diagnostics.Any(d => d.Code == "VRCFURY_INITIAL_SOURCE_GRAPH_INCOMPLETE" && d.SourceId == 5002),
                 "Non-deferred stripped alias must remain blocking.");
         });
+        test("VRCF applied diagnostics warn on skipped appearance without blocking avatar creation", () =>
+        {
+            string missingAlias = "--- !u!4 &5001 stripped\nTransform:\n  m_CorrespondingSourceObject: {fileID: 4000, guid: missingmissingmissingmissing0000}\n  m_PrefabInstance: {fileID: 9999}\n";
+            var eval = VrcFuryInitialAppearance.Evaluate(Scene(Graph()) + missingAlias, Context());
+            check(!eval.CanApply && eval.Writes.Count == 0, "Evaluation must remain fail-closed.");
+            var plan = new AvatarBuildPlan();
+            VrcFuryInitialAppearance.AppendAppliedDiagnostics(eval, plan);
+            check(!plan.HasErrors && plan.Diagnostics.Any(d =>
+                d.Severity == AvatarOperationSeverity.Warning &&
+                d.Code == "VRCFURY_INITIAL_SOURCE_GRAPH_INCOMPLETE" &&
+                d.Message.StartsWith("VRCFury initial appearance skipped: ", StringComparison.Ordinal)),
+                "Skipped initial appearance should record a non-blocking warning.");
+            var result = ImportResult.Evaluate(true, false, NativeAvatarReadiness.Ready, 0, 0, 0, plan);
+            check(result.StructureReady && result.CanPerform(ImportOutputAction.CreateAvatar),
+                "Skipped optional VRCFury initial appearance must not block CreateAvatar.");
+        });
     }
 
     private static InitialAppearanceResult ClipEvaluate(string path, int classId, string attribute, float value) =>

@@ -39,7 +39,7 @@ public static class ModularAvatarInitialAppearanceAdapter
         if (!ModularAvatarInitialAppearance.ContainsReactiveComponents(composedYaml, token)) return;
         await default(ToWorld);
         token.ThrowIfCancellationRequested();
-        if (plan.HasErrors) return;
+        if (plan.HasPlanErrors) return;
         plan.AddDiagnostic(AvatarOperationSeverity.Warning,
             "MA reversible INITIAL snapshots only for assembled avatar roots. No runtime menus, animations, drivers, " +
             "scene-wide or standalone-outfit conversion is claimed. Destructive entries are warning-skipped.", code: "MA_INITIAL_STATIC_ONLY");
@@ -58,6 +58,7 @@ public static class ModularAvatarInitialAppearanceAdapter
         {
             token.ThrowIfCancellationRequested();
             string rootContext = root.Avatar.GameObjectFileId.ToString(CultureInfo.InvariantCulture);
+            if (AvatarBuildPlanExecutor.HasBlockingOperationForRoot(plan, root.Slot, unityObjects)) continue;
             if (roots.Any(other => other.Avatar.GameObjectFileId != root.Avatar.GameObjectFileId &&
                 (PreparedImportItem.Contains(root.Slot, other.Slot) || PreparedImportItem.Contains(other.Slot, root.Slot))))
             {

@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Text;
+using UnityPackageImporter.Materials;
 using UnityPackageImporter.Models;
 
 internal static class AnonymousReportDiagnosticsTests
@@ -319,6 +320,44 @@ internal static class AnonymousReportDiagnosticsTests
             var draft = ImportIssueDraft.Build(data, new ReportSanitizer());
             string body = Uri.UnescapeDataString(draft.IssueUrl.Query);
             Check(!draft.FullReportIncluded && body.Contains("FbxInvalidIdType") && !body.Contains("private-model-key"), "Compact draft lost anonymous cause.");
+        });
+        test("Texture decode and encode failure tags preserve safe technical reasons", () =>
+        {
+            foreach (var reason in new[] { ReportFailureReason.TextureDecodeFailed, ReportFailureReason.TextureEncodeFailed })
+            {
+                var tagged = ReportFailureDetails.Tag(new IOException("private-texture-name C:\\Users\\secret\\tex.psd"), reason);
+                var captured = ImportFailureReport.CaptureExceptions(tagged, out _);
+                string report = ImportFailureReport.Build(StructuredImportReportTests.Sample() with { Exceptions = captured }, new ReportSanitizer());
+                Check(captured.Single().Reason == reason && report.Contains("Reason: " + reason) &&
+                    !report.Contains("private-texture-name") && !report.Contains("secret"),
+                    "Texture failure tag lost reason or exposed private path.");
+            }
+        });
+        test("ProcessedTextureEncoder encodes valid PNG, handles transforms/NaNs, and tags invalid dimensions", () =>
+        {
+            byte[] png = ProcessedTextureEncoder.EncodeProcessedRgba(2, 1,
+                (x, _) => x == 0 ? (0.5f, 1.0f, 0.25f, 0.0f) : (1.0f, 0.5f, 0.25f, 0.5f),
+                multiplyRgbByAlpha: true);
+            Check(png.Length > 33 && png[0] == 0x89 && png[1] == 0x50 && png[2] == 0x4E && png[3] == 0x47,
+                "Encoder must produce a valid PNG signature.");
+            Check(BinaryPrimitives.ReadInt32BigEndian(png.AsSpan(16, 4)) == 2 &&
+                BinaryPrimitives.ReadInt32BigEndian(png.AsSpan(20, 4)) == 1,
+                "Encoded PNG IHDR dimensions mismatch.");
+
+            byte[] swizzled = ProcessedTextureEncoder.EncodeProcessedRgba(1, 1,
+                (_, _) => (float.NaN, 0.5f, 1.0f, 0.0f),
+                transform: TexturePixelTransform.Swizzle(2, 9, 4, 3));
+            Check(swizzled.Length > 33 && swizzled[0] == 0x89, "Swizzle encoding with NaN failed.");
+
+            bool taggedDecodeFailure = false;
+            try { ProcessedTextureEncoder.EncodeProcessedRgba(0, 1, (_, _) => (0, 0, 0, 0)); }
+            catch (InvalidDataException ex) { taggedDecodeFailure = ReportFailureDetails.Classify(ex) == ReportFailureReason.TextureDecodeFailed; }
+            Check(taggedDecodeFailure, "Invalid texture dimensions must tag TextureDecodeFailed.");
+
+            bool cancelled = false;
+            try { ProcessedTextureEncoder.EncodeProcessedRgba(1, 2, (_, _) => (0, 0, 0, 0), checkCancellation: () => throw new OperationCanceledException()); }
+            catch (OperationCanceledException) { cancelled = true; }
+            Check(cancelled, "Cancellation must propagate from ProcessedTextureEncoder.");
         });
     }
 

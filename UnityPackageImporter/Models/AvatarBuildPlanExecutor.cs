@@ -88,12 +88,32 @@ public static class AvatarBuildPlanExecutor
                 op.AddDiagnostic(AvatarOperationSeverity.Error, $"Operation kind '{op.Kind}' has no executor.", "UNSUPPORTED_OPERATION");
             }
         }, cancellationToken, deferNestedPrefab: op =>
-            importer is UnitySceneImportTask scene && scene.NestedPrefabs.ContainsSource(op.Source.SourcePath));
+            importer is UnitySceneImportTask scene && scene.NestedPrefabs.ContainsSource(op.Source.SourcePath),
+            scopeOf: importer is UnitySceneImportTask && avatarRoots.Length > 0 ? op =>
+            {
+                Slot source = ResolveObjectSlot(op.Source.GameObjectFileId, unityObjects);
+                return source == null ? null : AvatarConversionScope.RootFor(source, avatarRootSlot, avatarRoots, IsWithin);
+            } : null);
 
         foreach (var diagnostic in plan.Diagnostics.Concat(plan.Operations.SelectMany(op => op.Diagnostics)))
             UnityPackageImporter.Warn(diagnostic.ToString());
 
         await default(ToWorld);
+    }
+
+    internal static bool HasBlockingOperationForRoot(AvatarBuildPlan plan, Slot avatarRoot,
+        IReadOnlyDictionary<ulong, IUnityObject> unityObjects)
+    {
+        if (plan == null || avatarRoot == null || avatarRoot.IsDestroyed) return false;
+        foreach (var op in plan.Operations)
+        {
+            Slot source = ResolveObjectSlot(op.Source.GameObjectFileId, unityObjects);
+            if (source == null || !IsWithin(source, avatarRoot)) continue;
+            if (!op.IsValid || op.ExecutionState is AvatarOperationExecutionState.Failed
+                or AvatarOperationExecutionState.Cancelled or AvatarOperationExecutionState.Pending)
+                return true;
+        }
+        return false;
     }
 
     private static async Task ExecuteArmatureMergeAsync(

@@ -42,7 +42,7 @@ public static class VrcFuryInitialAppearanceAdapter
         if (!VrcFuryInitialAppearance.ContainsComponents(yaml, token)) return;
         await default(ToWorld);
         token.ThrowIfCancellationRequested();
-        if (plan.HasErrors) return;
+        if (plan.HasPlanErrors) return;
         plan.AddDiagnostic(AvatarOperationSeverity.Warning,
             "VRCFury INITIAL reversible static appearance only: upload actions and supported Toggle resting states. " +
             "No VRChat animator first-frame, saved parameters, menus, transitions, security or runtime parity is claimed. " +
@@ -61,6 +61,7 @@ public static class VrcFuryInitialAppearanceAdapter
         {
             token.ThrowIfCancellationRequested();
             var avatarRoot = root.Slot!;
+            if (AvatarBuildPlanExecutor.HasBlockingOperationForRoot(plan, avatarRoot, unityObjects)) continue;
             string rootContext = root.Avatar.GameObjectFileId.ToString(CultureInfo.InvariantCulture);
             if (roots.Any(other => other.Avatar.GameObjectFileId != root.Avatar.GameObjectFileId &&
                 (PreparedImportItem.Contains(root.Slot, other.Slot) || PreparedImportItem.Contains(other.Slot, root.Slot))))
@@ -99,7 +100,7 @@ public static class VrcFuryInitialAppearanceAdapter
             string? replayPath = await ImportReportService.SaveAppearanceReplayAsync(replay, token);
             await default(ToWorld);
             token.ThrowIfCancellationRequested();
-            Report(result, plan);
+            VrcFuryInitialAppearance.AppendAppliedDiagnostics(result, plan);
             plan.AddDiagnostic(replayPath == null ? AvatarOperationSeverity.Warning : AvatarOperationSeverity.Info,
                 replayPath == null ? "Exact appearance replay could not be saved; check local diagnostic storage before requesting another import." :
                     "Exact local compiler inputs and clip dependencies captured: " + System.IO.Path.GetFileName(replayPath) + ". No native writes or playback are certified by replay.",
