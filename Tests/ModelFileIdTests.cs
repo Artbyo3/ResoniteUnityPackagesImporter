@@ -90,5 +90,42 @@ ModelImporter:
                   hashedInput == "Type:SkinnedMeshRenderer->//RootNode/root/Group/AmbiguousObj/SkinnedMeshRenderer0",
                 "Ambiguous table entries must fall back to full-path hash.");
         });
+
+        test("UnityModelFileIdHelper detects Assimp FBX pivot nodes and strips intermediate pivot segments", () =>
+        {
+            check(UnityModelFileIdHelper.IsAssimpPivotNodeName("Head_$AssimpFbx$_PreRotation"),
+                "PreRotation node name should be detected as an Assimp pivot node.");
+            check(UnityModelFileIdHelper.IsAssimpPivotNodeName("Leg_$AssimpFbx$_RotationPivot"),
+                "RotationPivot node name should be detected as an Assimp pivot node.");
+            check(!UnityModelFileIdHelper.IsAssimpPivotNodeName("Head"),
+                "Normal node name should not be treated as an Assimp pivot node.");
+            check(!UnityModelFileIdHelper.IsAssimpPivotNodeName(""),
+                "Empty node name should not be treated as an Assimp pivot node.");
+            check(!UnityModelFileIdHelper.IsAssimpPivotNodeName(null),
+                "Null node name should not be treated as an Assimp pivot node.");
+
+            string stripped = UnityModelFileIdHelper.BuildSlotPath(
+                new[] { "Armature", "Hips", "Head_$AssimpFbx$_PreRotation", "Head" });
+            check(stripped == "/Armature/Hips/Head",
+                "Expected intermediate pivot segment to be stripped, got: " + stripped);
+
+            string normal = UnityModelFileIdHelper.BuildSlotPath(
+                new[] { "Armature", "Hips", "Head" });
+            check(normal == "/Armature/Hips/Head",
+                "Expected normal path to be preserved, got: " + normal);
+
+            string single = UnityModelFileIdHelper.BuildSlotPath(new[] { "Body" });
+            check(single == "/Body",
+                "Expected single segment path '/Body', got: " + single);
+
+            string empty = UnityModelFileIdHelper.BuildSlotPath(Array.Empty<string>());
+            check(empty == string.Empty,
+                "Expected empty list to return empty string, got: " + empty);
+
+            string leafPreserved = UnityModelFileIdHelper.BuildSlotPath(
+                new[] { "Armature", "Head_$AssimpFbx$_PreRotation" });
+            check(leafPreserved == "/Armature/Head_$AssimpFbx$_PreRotation",
+                "Leaf segment containing Assimp pivot marker should not be stripped, got: " + leafPreserved);
+        });
     }
 }

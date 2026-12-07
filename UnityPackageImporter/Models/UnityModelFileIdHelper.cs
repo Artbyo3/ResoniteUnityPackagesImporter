@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Text;
 
 namespace UnityPackageImporter.Models;
 
@@ -91,5 +92,23 @@ internal static class UnityModelFileIdHelper
             }
         }
         return found;
+    }
+
+    internal static bool IsAssimpPivotNodeName(string? name) =>
+        !string.IsNullOrEmpty(name) && name.Contains("_$AssimpFbx$_", StringComparison.Ordinal);
+
+    internal static string BuildSlotPath(IReadOnlyList<string>? segments)
+    {
+        if (segments == null || segments.Count == 0)
+            return string.Empty;
+        var builder = new StringBuilder();
+        for (int i = 0; i < segments.Count; i++)
+        {
+            string segment = segments[i];
+            if (i < segments.Count - 1 && IsAssimpPivotNodeName(segment))
+                continue;
+            builder.Append('/').Append(segment);
+        }
+        return builder.ToString();
     }
 }
