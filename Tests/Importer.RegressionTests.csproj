@@ -37,6 +37,7 @@
     <Compile Include="../UnityPackageImporter/Models/ModelImportFailureState.cs" Link="ModelImportFailureState.cs" />
     <Compile Include="../UnityPackageImporter/Models/ReportAliases.cs" Link="ReportAliases.cs" />
     <Compile Include="../UnityPackageImporter/Models/ReportModelFacts.cs" Link="ReportModelFacts.cs" />
+    <Compile Include="../UnityPackageImporter/Models/FbxBinaryConnectionSanitizer.cs" Link="FbxBinaryConnectionSanitizer.cs" />
     <Compile Include="../UnityPackageImporter/PackageInputFormat.cs" Link="PackageInputFormat.cs" />
     <Compile Include="../UnityPackageImporter/UI/ReusableDecisionPrompt.cs" Link="ReusableDecisionPrompt.cs" />
     <Compile Include="../UnityPackageImporter/UI/PanelSpawnPlacement.cs" Link="PanelSpawnPlacement.cs" />

@@ -121,6 +121,7 @@ public class FileImportTaskScene
         assimpContext.Scale = 1f;
         assimpContext.SetConfig(new NormalSmoothingAngleConfig(66f));
         assimpContext.SetConfig(new TangentSmoothingAngleConfig(10f));
+        assimpContext.SetConfig(new FBXPreservePivotsConfig(false));
         PostProcessSteps postProcessSteps = PostProcessSteps.JoinIdenticalVertices | PostProcessSteps.ImproveCacheLocality | PostProcessSteps.PopulateArmatureData | PostProcessSteps.GenerateUVCoords | PostProcessSteps.FindInstances | PostProcessSteps.FlipWindingOrder | PostProcessSteps.LimitBoneWeights;
         reportProcessing = serializedMesh == null ? postProcessSteps : PostProcessSteps.None;
         Assimp.Scene scene = null;
@@ -134,7 +135,32 @@ public class FileImportTaskScene
         try
         {
             reportPhase = ReportModelPhase.Decode;
-            scene = serializedMesh == null ? assimpContext.ImportFile(this.file, postProcessSteps) : UnityMeshSourceImporter.CreateScene(serializedMesh);
+            if (serializedMesh != null)
+            {
+                scene = UnityMeshSourceImporter.CreateScene(serializedMesh);
+            }
+            else
+            {
+                try
+                {
+                    scene = assimpContext.ImportFile(this.file, postProcessSteps);
+                }
+                catch (AssimpException fbxError) when (ReportFailureDetails.Classify(fbxError) == ReportFailureReason.FbxInvalidIdType)
+                {
+                    string sanitizedPath = Path.Combine(Path.GetTempPath(), "importer-fbx-" + Guid.NewGuid().ToString("N") + ".fbx");
+                    try
+                    {
+                        if (!FbxBinaryConnectionSanitizer.TrySanitizeFile(this.file, sanitizedPath, out int removedCount))
+                            throw;
+                        UnityPackageImporter.Warn($"Stripped {removedCount} unsupported FBX property connection(s) from '{Path.GetFileName(this.file)}' for Assimp compatibility.");
+                        scene = assimpContext.ImportFile(sanitizedPath, postProcessSteps);
+                    }
+                    finally
+                    {
+                        if (File.Exists(sanitizedPath)) File.Delete(sanitizedPath);
+                    }
+                }
+            }
         }
         catch (Exception arg)
         {
@@ -585,29 +611,32 @@ public class FileImportTaskScene
     {
         Dictionary<SourceObj, IUnityObject> FILEID_into_Slot_Pairs = new Dictionary<SourceObj, IUnityObject>(new SourceObjCompare());
 
-        FrooxEngineRepresentation.GameObjectTypes.GameObject calclatedobj = new FrooxEngineRepresentation.GameObjectTypes.GameObject();
-        calclatedobj.frooxEngineSlot = curnode;
-        calclatedobj.m_CorrespondingSourceObject = FindSource(curnode.Name, UnityModelClassId.GameObject, "//RootNode/root" + FindSlotPath(curnode, Scene));
-        calclatedobj.m_Name = curnode.Name;
-        calclatedobj.m_IsActive = curnode.ActiveSelf ? 1 : 0;
-        if (!FILEID_into_Slot_Pairs.ContainsKey(calclatedobj.m_CorrespondingSourceObject))
+        if (!UnityModelFileIdHelper.IsAssimpPivotNodeName(curnode.Name))
         {
-            FILEID_into_Slot_Pairs.Add(calclatedobj.m_CorrespondingSourceObject, calclatedobj);
-        }
+            FrooxEngineRepresentation.GameObjectTypes.GameObject calclatedobj = new FrooxEngineRepresentation.GameObjectTypes.GameObject();
+            calclatedobj.frooxEngineSlot = curnode;
+            calclatedobj.m_CorrespondingSourceObject = FindSource(curnode.Name, UnityModelClassId.GameObject, "//RootNode/root" + FindSlotPath(curnode, Scene));
+            calclatedobj.m_Name = curnode.Name;
+            calclatedobj.m_IsActive = curnode.ActiveSelf ? 1 : 0;
+            if (!FILEID_into_Slot_Pairs.ContainsKey(calclatedobj.m_CorrespondingSourceObject))
+            {
+                FILEID_into_Slot_Pairs.Add(calclatedobj.m_CorrespondingSourceObject, calclatedobj);
+            }
 
-        FrooxEngineRepresentation.GameObjectTypes.Transform calclatedTransformobj = new FrooxEngineRepresentation.GameObjectTypes.Transform();
-        calclatedTransformobj.parentHashedGameObj = calclatedobj;
-        calclatedTransformobj.m_CorrespondingSourceObject = FindSource(curnode.Name, UnityModelClassId.Transform, "//RootNode/root" + FindSlotPath(curnode, Scene));
+            FrooxEngineRepresentation.GameObjectTypes.Transform calclatedTransformobj = new FrooxEngineRepresentation.GameObjectTypes.Transform();
+            calclatedTransformobj.parentHashedGameObj = calclatedobj;
+            calclatedTransformobj.m_CorrespondingSourceObject = FindSource(curnode.Name, UnityModelClassId.Transform, "//RootNode/root" + FindSlotPath(curnode, Scene));
 
 
-        calclatedTransformobj.m_LocalPosition = new TransformFloat3(calclatedobj.frooxEngineSlot.LocalPosition.x, calclatedobj.frooxEngineSlot.LocalPosition.y, calclatedobj.frooxEngineSlot.LocalPosition.z);
-        calclatedTransformobj.m_LocalScale = new TransformFloat3(calclatedobj.frooxEngineSlot.LocalScale.x, calclatedobj.frooxEngineSlot.LocalScale.y, calclatedobj.frooxEngineSlot.LocalScale.z);
-        calclatedTransformobj.m_LocalRotation = new TransformFloat4(calclatedobj.frooxEngineSlot.LocalRotation.x, calclatedobj.frooxEngineSlot.LocalRotation.y, calclatedobj.frooxEngineSlot.LocalRotation.z, calclatedobj.frooxEngineSlot.LocalRotation.w);
+            calclatedTransformobj.m_LocalPosition = new TransformFloat3(calclatedobj.frooxEngineSlot.LocalPosition.x, calclatedobj.frooxEngineSlot.LocalPosition.y, calclatedobj.frooxEngineSlot.LocalPosition.z);
+            calclatedTransformobj.m_LocalScale = new TransformFloat3(calclatedobj.frooxEngineSlot.LocalScale.x, calclatedobj.frooxEngineSlot.LocalScale.y, calclatedobj.frooxEngineSlot.LocalScale.z);
+            calclatedTransformobj.m_LocalRotation = new TransformFloat4(calclatedobj.frooxEngineSlot.LocalRotation.x, calclatedobj.frooxEngineSlot.LocalRotation.y, calclatedobj.frooxEngineSlot.LocalRotation.z, calclatedobj.frooxEngineSlot.LocalRotation.w);
 
 
-        if (!FILEID_into_Slot_Pairs.ContainsKey(calclatedTransformobj.m_CorrespondingSourceObject))
-        {
-            FILEID_into_Slot_Pairs.Add(calclatedTransformobj.m_CorrespondingSourceObject, calclatedTransformobj);
+            if (!FILEID_into_Slot_Pairs.ContainsKey(calclatedTransformobj.m_CorrespondingSourceObject))
+            {
+                FILEID_into_Slot_Pairs.Add(calclatedTransformobj.m_CorrespondingSourceObject, calclatedTransformobj);
+            }
         }
         if (curnode.ChildrenCount > 0)
         {
@@ -659,22 +688,17 @@ public class FileImportTaskScene
 
         if (child.IsChildOf(StopAt))
         {
-            return FindSlotPathRecursive(child, StopAt, "/" + child.Name);
+            var segments = new List<string>();
+            for (Slot current = child; current != null && current != StopAt; current = current.Parent)
+            {
+                segments.Add(current.Name);
+            }
+            segments.Reverse();
+            return UnityModelFileIdHelper.BuildSlotPath(segments);
         }
         else
         {
-            return "/" + child.Name;
+            return UnityModelFileIdHelper.BuildSlotPath(new[] { child.Name });
         }
-    }
-
-    private static string FindSlotPathRecursive(Slot child, Slot StopAt, string curpath)
-    {
-        if (child.Parent == StopAt)
-        {
-            return curpath;
-        }
-
-        var path = "/" + child.Parent.Name + curpath;
-        return FindSlotPathRecursive(child.Parent, StopAt, path);
     }
 }

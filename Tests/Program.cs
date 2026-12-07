@@ -1544,6 +1544,7 @@ ModelFileIdTests.Register(Test, Check);
 ModelTexturePathResolverTests.Register(Test, Check);
 UnityAvatarAssetParserTests.Register(Test, Check);
 OfflinePackageAuditorTests.Register(Test, Check);
+FbxBinaryConnectionSanitizerTests.Register(Test, Check);
 
 foreach (var test in tests)
 {
