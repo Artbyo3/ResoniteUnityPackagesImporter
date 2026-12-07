@@ -1,7 +1,7 @@
 using System;
 using System.IO;
 using Elements.Assets;
-using Elements.Core;
+using UnityPackageImporter.Models;
 
 namespace UnityPackageImporter.Materials;
 
@@ -13,26 +13,39 @@ internal static class MaterialTextureProcessor
     {
         checkCancellation?.Invoke();
 
-        var bitmap = Bitmap2D.Load(source, generateMipmaps: false, alphaHandling: AlphaHandling.ForceRGBA);
-        if (bitmap.Size.x <= 0 || bitmap.Size.y <= 0)
-            throw new InvalidDataException("Decoded material texture has invalid dimensions.");
-        for (int y = 0; y < bitmap.Size.y; y++)
+        Bitmap2D bitmap;
+        try
         {
-            checkCancellation?.Invoke();
-            for (int x = 0; x < bitmap.Size.x; x++)
+            bitmap = Bitmap2D.Load(source, generateMipmaps: false, alphaHandling: AlphaHandling.ForceRGBA);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException and not FileNotFoundException and not DirectoryNotFoundException)
+        {
+            ReportFailureDetails.Tag(ex, ReportFailureReason.TextureDecodeFailed);
+            throw;
+        }
+        if (bitmap == null || bitmap.Size.x <= 0 || bitmap.Size.y <= 0)
+            throw ReportFailureDetails.Tag(
+                new InvalidDataException("Decoded material texture has invalid dimensions."),
+                ReportFailureReason.TextureDecodeFailed);
+        byte[] png = ProcessedTextureEncoder.EncodeProcessedRgba(
+            bitmap.Size.x,
+            bitmap.Size.y,
+            (x, y) =>
             {
                 var c = bitmap[x, y];
-                if (multiplyRgbByAlpha) c = new color(c.r * c.a, c.g * c.a, c.b * c.a, c.a);
-                if (transform != null)
-                {
-                    var processed = transform.ApplyStored(c.r, c.g, c.b, c.a);
-                    c = new color(processed.r, processed.g, processed.b, processed.a);
-                }
-                bitmap[x, y] = c;
-            }
+                return (c.r, c.g, c.b, c.a);
+            },
+            multiplyRgbByAlpha,
+            transform,
+            checkCancellation);
+        try
+        {
+            File.WriteAllBytes(destination, png);
         }
-        checkCancellation?.Invoke();
-        if (!bitmap.Save(destination, preserveColorInAlpha: true))
-            throw new IOException("Could not encode processed material texture.");
+        catch (IOException ex)
+        {
+            ReportFailureDetails.Tag(ex, ReportFailureReason.TextureEncodeFailed);
+            throw;
+        }
     }
 }

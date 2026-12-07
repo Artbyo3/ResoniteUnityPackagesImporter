@@ -30,6 +30,8 @@ internal static class ImportIssueDraft
             "Report format: " + ImportFailureReport.FormatVersion + "\nMod version: " + sanitizer.Clean(data.Environment.ModVersion) +
             "\nResonite version: " + sanitizer.Clean(data.Environment.ResoniteVersion) +
             "\nStage: " + data.Stage + "\nReport token: " + (data.ReportId == Guid.Empty ? "unavailable" : data.ReportId.ToString("N")) +
+            (data.Exceptions.FirstOrDefault() is { } primary ?
+                "\nError: " + sanitizer.Token(primary.Type) + (primary.Reason != ReportFailureReason.Unknown ? " (" + primary.Reason + ")" : "") : "") +
             (data.Result == null ? "\nResult snapshot: unavailable" :
                 "\nStructure ready: " + data.Result.StructureReady + "\nIssues: " + string.Join(", ", data.Result.Issues.Take(32))) +
             (data.ModelFailures?.FirstOrDefault() is { } model ?

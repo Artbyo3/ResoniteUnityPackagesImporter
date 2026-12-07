@@ -19,7 +19,8 @@ internal sealed record ReportSourceFailureGroup(ReportObjectType Type, ReportFai
 internal sealed record ReportOperation(AvatarBuildOperationKind Kind, AvatarOperationExecutionState State, ImportOwnership Ownership, long ComponentId, long GameObjectId, IReadOnlyList<string> Codes, string? Name = null, bool DeferredByPolicy = false, string? SourceKey = null);
 internal sealed record ReportWarning(ReportWarningCategory Category, ReportDiagnosticCode Code, long? ObjectId = null, string? Name = null, string? SourceKey = null);
 internal sealed record ReportNativeReadiness(int? RigCount = null, bool? IkPresent = null, bool? LeftHand = null, bool? RightHand = null, bool? LeftEye = null, bool? RightEye = null, bool? Viewpoint = null, bool? IkInitialized = null, int? CompleteRigCount = null);
-internal sealed record ReportPlanDiagnostic(AvatarOperationSeverity Severity, string Code, long SourceId = 0);
+internal sealed record ReportPlanDiagnostic(AvatarOperationSeverity Severity, string Code, long SourceId = 0, int Count = 1);
+internal sealed record ReportFeatureCount(string Feature, int Count);
 internal sealed record ReportPackage(
     ReportFileStatus Status, long? Bytes, PackageInputKind? Format,
     int? Entries, IReadOnlyDictionary<ReportAssetCategory, int>? Assets, bool ExtractionComplete, string? Name = null);
@@ -32,7 +33,9 @@ internal sealed record ReportResult(
     int PlanDiagnosticCount = 0, IReadOnlyList<string>? PlanDiagnosticCodes = null, string? Name = null,
     int UnsupportedFeatures = 0, int MaterialWarnings = 0, bool RequiresInstallation = false,
     IReadOnlyList<ReportPlanDiagnostic>? PlanDetails = null, int PlanErrorCount = 0, int PlanWarningCount = 0,
-    ImportActionGate? MainActionGate = null);
+    ImportActionGate? MainActionGate = null, bool? ScopedSceneItem = null, int? TotalPlanOperations = null,
+    int? OtherFailedOperations = null, int? SceneAvatarCount = null,
+    IReadOnlyList<ReportFeatureCount>? UnsupportedVrcFuryFeatures = null);
 
 internal sealed record ImportReportData(
     ReportEnvironment Environment, Guid SessionId, DateTimeOffset Time, ImportReportStage Stage,

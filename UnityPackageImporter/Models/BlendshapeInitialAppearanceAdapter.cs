@@ -61,6 +61,7 @@ internal static class BlendshapeInitialAppearanceAdapter
         foreach (var root in roots)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            if (AvatarBuildPlanExecutor.HasBlockingOperationForRoot(plan, root.Slot, unityObjects)) continue;
             foreach (var entry in InitialAppearanceRuntime.CaptureRenderers(unityObjects, root.Slot))
             {
                 if (!objects.TryGetValue(entry.Value.GameObjectId, out var owner) || owner.AvatarRootId != root.Id)
@@ -81,13 +82,14 @@ internal static class BlendshapeInitialAppearanceAdapter
     {
         await default(ToWorld);
         cancellationToken.ThrowIfCancellationRequested();
-        if (plan.HasErrors) return;
+        if (plan.HasPlanErrors) return;
         if (!TryCollectScope(unityObjects, importer, plan, "BLENDSHAPE_INITIAL_SCOPE_UNSUPPORTED",
             out var roots, out var objects, out var renderers, cancellationToken))
             return;
         foreach (var root in roots)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            if (AvatarBuildPlanExecutor.HasBlockingOperationForRoot(plan, root.Slot, unityObjects)) continue;
             var result = BlendshapeInitialAppearance.Evaluate(composedYaml, objects, renderers, cancellationToken, root.Id);
             foreach (var diagnostic in result.Diagnostics)
                 plan.AddDiagnostic(diagnostic.Severity == AvatarOperationSeverity.Info ? AvatarOperationSeverity.Info : AvatarOperationSeverity.Warning,
@@ -120,7 +122,8 @@ internal static class BlendshapeInitialAppearanceAdapter
     {
         await default(ToWorld);
         cancellationToken.ThrowIfCancellationRequested();
-        if (plan.HasErrors || avatarRoot == null || avatarRoot.IsDestroyed || avatarRoot.GetComponentInParents<AvatarRoot>() == null) return;
+        if (plan.HasPlanErrors || avatarRoot == null || avatarRoot.IsDestroyed || avatarRoot.GetComponentInParents<AvatarRoot>() == null) return;
+        if (AvatarBuildPlanExecutor.HasBlockingOperationForRoot(plan, avatarRoot, unityObjects)) return;
         if (!TryCollectScope(unityObjects, importer, plan, "BLENDSHAPE_RUNTIME_SCOPE_UNSUPPORTED",
             out var roots, out var objects, out var renderers, cancellationToken))
             return;

@@ -71,7 +71,8 @@ internal static class ImportFailureReport
         "Create avatar" => ImportReportStage.CreateAvatar,
         "Keep prefab in world" => ImportReportStage.KeepObject,
         "Install clothing" or "Clothing install" => ImportReportStage.InstallOutfit,
-        "Change material preset" => ImportReportStage.MaterialCustomization,
+        "Change material preset" or "Open material customizer" or "Browse package materials"
+            or "Replace mesh material" or "Restore original mesh material" => ImportReportStage.MaterialCustomization,
         _ => ImportReportStage.Unknown
     };
 
@@ -167,6 +168,14 @@ internal static class ImportFailureReport
             Line("Unsupported features: " + Number(result.UnsupportedFeatures));
             Line("Material warnings: " + Number(result.MaterialWarnings));
             Line("Requires installation: " + Flag(result.RequiresInstallation));
+            if (result.ScopedSceneItem.HasValue)
+                Line("Source scope: " + (result.ScopedSceneItem.Value ? "ScopedSceneItem" : "Prefab"));
+            if (result.ScopedSceneItem == true && result.SceneAvatarCount.HasValue)
+                Line("Scene avatars: " + Number(result.SceneAvatarCount.Value));
+            if (result.TotalPlanOperations.HasValue && result.TotalPlanOperations.Value != result.Operations)
+                Line("Total plan operations: " + Number(result.TotalPlanOperations.Value));
+            if (result.OtherFailedOperations is > 0)
+                Line("Other-avatar failed operations: " + Number(result.OtherFailedOperations.Value));
             Line("Rig count: " + Number(result.Native.RigCount));
             Line("Complete biped rig count: " + Number(result.Native.CompleteRigCount));
             Line("IK present: " + Flag(result.Native.IkPresent));
@@ -181,9 +190,38 @@ internal static class ImportFailureReport
             Line("Plan diagnostics: " + Number(result.PlanDiagnosticCount));
             Line("Plan errors: " + Number(result.PlanErrorCount));
             Line("Plan warnings: " + Number(result.PlanWarningCount));
-            foreach (var diagnostic in (result.PlanDetails ?? Array.Empty<ReportPlanDiagnostic>()).Take(64))
-                Line("Plan diagnostic: " + diagnostic.Severity + "; code " + sanitizer.Token(diagnostic.Code) +
-                    "; source " + aliases.Object(diagnostic.SourceId));
+            var planDetails = result.PlanDetails ?? Array.Empty<ReportPlanDiagnostic>();
+            foreach (var diagnostic in planDetails.Where(d => d.Severity == AvatarOperationSeverity.Error).Take(32))
+            {
+                string countSuffix = diagnostic.Count > 1 ? "; count " + Number(diagnostic.Count) : "";
+                Line("Plan diagnostic: Error; code " + sanitizer.Token(diagnostic.Code) +
+                    "; source " + aliases.Object(diagnostic.SourceId) + countSuffix);
+            }
+            var nonErrorGroups = new Dictionary<(AvatarOperationSeverity Severity, string Code), (int Count, long SourceId)>();
+            var nonErrorOrder = new List<(AvatarOperationSeverity Severity, string Code)>();
+            foreach (var diagnostic in planDetails.Where(d => d.Severity != AvatarOperationSeverity.Error))
+            {
+                var key = (diagnostic.Severity, diagnostic.Code);
+                int add = Math.Max(1, diagnostic.Count);
+                if (nonErrorGroups.TryGetValue(key, out var existing))
+                    nonErrorGroups[key] = (existing.Count + add, 0);
+                else
+                {
+                    nonErrorGroups[key] = (add, diagnostic.SourceId);
+                    nonErrorOrder.Add(key);
+                }
+            }
+            foreach (var key in nonErrorOrder.Take(32))
+            {
+                var (count, sourceId) = nonErrorGroups[key];
+                if (count > 1)
+                    Line("Plan diagnostic: " + key.Severity + "; code " + sanitizer.Token(key.Code) + "; count " + Number(count));
+                else
+                    Line("Plan diagnostic: " + key.Severity + "; code " + sanitizer.Token(key.Code) + "; source " + aliases.Object(sourceId));
+            }
+            if (result.UnsupportedVrcFuryFeatures is { Count: > 0 } unsupportedVrcFury)
+                foreach (var feature in unsupportedVrcFury.Take(16))
+                    Line("Unsupported VRCFury feature: " + sanitizer.Token(feature.Feature) + "; count " + Number(feature.Count));
             if (result.MainActionGate is { } actionGate)
             {
                 Line("Main action: " + actionGate.Action + "; enabled: " + Flag(actionGate.Enabled));
@@ -212,10 +250,24 @@ internal static class ImportFailureReport
         if (data.SourceFailures > data.SourceFailureDetails.Take(32).Count()) Line("Additional source-failure details omitted.");
         Line(); Line("Warning summary (session diagnostics and selected-result warnings)");
         foreach (ReportWarningCategory category in Enum.GetValues<ReportWarningCategory>()) Line(category + ": " + Number(data.WarningCounts.GetValueOrDefault(category)));
+        var anonymousWarningCounts = new Dictionary<(ReportWarningCategory Category, ReportDiagnosticCode Code), int>();
+        var anonymousWarningOrder = new List<(ReportWarningCategory Category, ReportDiagnosticCode Code)>();
         foreach (ReportWarning warning in data.Warnings.Take(12))
         {
+            if (!warning.ObjectId.HasValue && (!data.IncludeNames || string.IsNullOrEmpty(warning.Name)))
+            {
+                var key = (warning.Category, warning.Code);
+                if (!anonymousWarningCounts.ContainsKey(key)) anonymousWarningOrder.Add(key);
+                anonymousWarningCounts[key] = anonymousWarningCounts.GetValueOrDefault(key) + 1;
+                continue;
+            }
             Line(warning.Category + ": " + warning.Code + (warning.ObjectId.HasValue ? "; " + aliases.Object(warning.ObjectId.Value, warning.SourceKey) : ""));
             Name(warning.Name);
+        }
+        foreach (var key in anonymousWarningOrder)
+        {
+            int count = anonymousWarningCounts[key];
+            Line(key.Category + ": " + key.Code + (count > 1 ? "; count " + Number(count) : ""));
         }
         if (data.WarningCounts.Values.Sum(v => (long)v) > data.Warnings.Take(12).Count()) Line("Additional warning samples omitted.");
         Line(); Line("Content hashes and original asset/object IDs are excluded. Labels are local to this report. Package contents and raw log text are not included.");

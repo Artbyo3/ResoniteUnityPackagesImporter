@@ -45,6 +45,7 @@
     <Compile Include="../UnityPackageImporter/Materials/Poiyomi/PoiyomiSettings.cs" Link="PoiyomiSettings.cs" />
     <Compile Include="../UnityPackageImporter/Materials/Poiyomi/PoiyomiRamp.cs" Link="PoiyomiRamp.cs" />
     <Compile Include="../UnityPackageImporter/Materials/TexturePixelTransform.cs" Link="TexturePixelTransform.cs" />
+    <Compile Include="../UnityPackageImporter/Materials/ProcessedTextureEncoder.cs" Link="Materials/ProcessedTextureEncoder.cs" />
     <Compile Include="../UnityPackageImporter/Materials/MaterialSlotAssignment.cs" Link="MaterialSlotAssignment.cs" />
     <Compile Include="../UnityPackageImporter/Materials/TextureCompositionPlan.cs" Link="Materials/TextureCompositionPlan.cs" />
     <Compile Include="../UnityPackageImporter/Materials/EmissionPlanInputs.cs" Link="Materials/EmissionPlanInputs.cs" />

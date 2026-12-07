@@ -281,11 +281,11 @@ internal static class UnityPrefabComposer
         }
         if (diagnostics == null) return;
         var missingIds = missing.Select(instance => instance.Id).ToHashSet();
-        foreach (var alias in documents.Where(document => document.IsStripped && document.ClassId == 4 &&
+        foreach (var alias in documents.Where(document => document.IsStripped && document.ClassId is 4 or 224 &&
             Get(document.Body, "m_GameObject") == null && missingIds.Contains(Reference(document.Body, "m_PrefabInstance"))))
         {
             bool required = documents.Where(document => document.Id != alias.Id).Any(document =>
-                document.Body.Children.Any(pair => !(document.ClassId == 4 && (pair.Key as YamlScalarNode)?.Value == "m_Children") &&
+                document.Body.Children.Any(pair => !(document.ClassId is 4 or 224 && (pair.Key as YamlScalarNode)?.Value == "m_Children") &&
                     HasLocalReference(pair.Value, alias.Id)));
             if (!required) diagnostics.DeferredMissingAliases.Add(alias.Id);
         }

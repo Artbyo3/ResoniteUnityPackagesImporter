@@ -16,7 +16,7 @@ internal enum ReportFailureReason
     PrefabInstanceUnresolved, PrefabTargetUnresolved, HierarchyGameObjectUnresolved,
     HierarchyParentMissing, HierarchyParentUnresolved, SerializedSkinSourceUnsupported,
     ModelSourceMissing, ModelTemplateUnavailable, SkinRendererUnresolved, ModelImportInterrupted,
-    NativeMaterialMappingFailed, SerializedSkinDecodeRejected
+    NativeMaterialMappingFailed, SerializedSkinDecodeRejected, TextureDecodeFailed, TextureEncodeFailed
 }
 
 
@@ -102,6 +102,8 @@ internal static class ReportFailureDetails
         ReportFailureReason.SkinRendererUnresolved => "No native skinned renderer could be reconstructed for this source object.",
         ReportFailureReason.ModelImportInterrupted => "The engine model-import coroutine ended without completing. This identifies an interruption, not its underlying cause.",
         ReportFailureReason.NativeMaterialMappingFailed => "The native material mapper failed for this model. Its original exception type and method frames are retained; no fallback material was substituted.",
+        ReportFailureReason.TextureDecodeFailed => "A source texture could not be decoded for material processing. The raw decoder text is withheld; check the source format and integrity.",
+        ReportFailureReason.TextureEncodeFailed => "A processed material texture could not be encoded or written to temporary storage.",
         _ => "No safe structured explanation is available. Raw exception text is withheld; use the caller and typed diagnostics."
     };
 

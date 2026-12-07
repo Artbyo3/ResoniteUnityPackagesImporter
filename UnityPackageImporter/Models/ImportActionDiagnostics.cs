@@ -20,8 +20,53 @@ internal static class ImportActionDiagnostics
         }
     }
 
+    private static readonly HashSet<string> KnownVrcFuryFeatures = new(StringComparer.Ordinal)
+    {
+        "Toggle", "FullController", "Gestures", "MoveMenuItem", "Blink", "SPS",
+        "BoundingBoxFix", "AnchorOverrideFix", "Flipbook", "BlendShapeOptimizer",
+        "UnlimitedParameters", "SecurityLock", "Talk", "SenkyGestureDriver", "Modes",
+        "Puppet", "Toes", "DirectHierarchical", "ObjectState", "ApplyDuringUpload",
+        "AvatarScale", "CrossEyeFix", "Visemes", "FixWriteDefaults", "RemoveHandGestures",
+        "SetIcon", "GlobalParam", "CustomizeMenuItem", "DeleteDuringUpload",
+        "DisableDuringUpload", "ArmatureLink", "AudioLink", "MeshLink", "ShaderFix",
+        "AdvancedCollider"
+    };
+
     internal static IReadOnlyList<AvatarOperationDiagnostic> Prioritize(IEnumerable<AvatarOperationDiagnostic> diagnostics) =>
         diagnostics.OrderByDescending(diagnostic => diagnostic.Severity).Take(64).ToArray();
+
+    internal static ReportPlanDiagnostic[] SummarizeForReport(IEnumerable<AvatarOperationDiagnostic> diagnostics)
+    {
+        var list = diagnostics as IReadOnlyList<AvatarOperationDiagnostic> ?? diagnostics.ToArray();
+        static long ParseSource(string? context) =>
+            long.TryParse(context, NumberStyles.Integer, CultureInfo.InvariantCulture, out long id) ? id : 0;
+        var errors = list.Where(diagnostic => diagnostic.Severity == AvatarOperationSeverity.Error)
+            .Take(32)
+            .Select(diagnostic => new ReportPlanDiagnostic(diagnostic.Severity, diagnostic.Code, ParseSource(diagnostic.SourceContext), 1));
+        var nonErrors = list.Where(diagnostic => diagnostic.Severity != AvatarOperationSeverity.Error)
+            .GroupBy(diagnostic => (diagnostic.Severity, diagnostic.Code))
+            .OrderByDescending(group => group.Key.Severity)
+            .ThenByDescending(group => group.Count())
+            .ThenBy(group => group.Key.Code, StringComparer.Ordinal)
+            .Take(32)
+            .Select(group =>
+            {
+                int count = group.Count();
+                return new ReportPlanDiagnostic(group.Key.Severity, group.Key.Code,
+                    count == 1 ? ParseSource(group.First().SourceContext) : 0, count);
+            });
+        return errors.Concat(nonErrors).ToArray();
+    }
+
+    internal static ReportFeatureCount[] SummarizeUnsupportedVrcFuryFeatures(IEnumerable<string> features) =>
+        features
+            .Select(feature => !string.IsNullOrWhiteSpace(feature) && KnownVrcFuryFeatures.Contains(feature) ? feature : "Other")
+            .GroupBy(feature => feature, StringComparer.Ordinal)
+            .OrderByDescending(group => group.Count())
+            .ThenBy(group => group.Key, StringComparer.Ordinal)
+            .Take(24)
+            .Select(group => new ReportFeatureCount(group.Key, group.Count()))
+            .ToArray();
 
     internal static string LocalEvidence(ImportActionGate gate, ImportResult result, AvatarBuildPlan? plan,
         string buildHash, Guid session, string itemName, string sourcePath, IEnumerable<ulong> failedIds)

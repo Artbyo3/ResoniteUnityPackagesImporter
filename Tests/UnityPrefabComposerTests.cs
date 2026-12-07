@@ -346,6 +346,24 @@ MonoBehaviour:
             check(AvatarConversionScope.RootFor("AvatarA/Accessory", "Container", new[] { first, "AvatarA/Accessory" }, Within) == null, "Overlapping avatar ownership was guessed.");
             check(AvatarConversionScope.Unique(new[] { first, second }) == null && AvatarConversionScope.Unique(new[] { first, first }) == first, "Ambiguous bone identity was selected by order.");
         });
+
+        test("Missing prefab stripped RectTransform alias with m_Children reference only is deferred", () =>
+        {
+            string yaml =
+                "--- !u!1 &10\nGameObject:\n  m_Name: Canvas\n  m_IsActive: 1\n  m_Component:\n  - component: {fileID: 20}\n" +
+                "--- !u!224 &20\nRectTransform:\n  m_GameObject: {fileID: 10}\n  m_Father: {fileID: 0}\n  m_Children:\n  - {fileID: 5001}\n" +
+                Instance(100, "missing") +
+                "--- !u!224 &5001 stripped\nRectTransform:\n  m_CorrespondingSourceObject: {fileID: 4000, guid: missing, type: 3}\n  m_PrefabInstance: {fileID: 100}\n";
+            var diagnostics = new PrefabCompositionDiagnostics();
+            string composed = UnityPrefabComposer.Compose(yaml, new Dictionary<string, string>(), diagnostics: diagnostics);
+            check(diagnostics.DeferredMissingAliases.Contains(5001), "Stripped RectTransform alias referenced only via m_Children should be deferred.");
+            var eval = VrcFuryInitialAppearance.Evaluate(composed, new InitialAppearanceContext
+            {
+                AvatarRootId = 10,
+                DeferredMissingAliases = diagnostics.DeferredMissingAliases
+            });
+            check(eval.CanApply && !eval.Diagnostics.Any(d => d.SourceId == 5001), "Deferred RectTransform alias should not fail VrcFuryInitialAppearance.");
+        });
     }
 
     private static string Instance(long id, string guid, string changes = "", long parent = 0) =>

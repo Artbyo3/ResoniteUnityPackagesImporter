@@ -239,7 +239,7 @@ public class UnitySceneImportTask: IUnityStructureImporter
             if (this.Manifest != null)
             {
                 ConversionPlan = AvatarBuildPlanner.CreatePlan(this.Manifest, Path.GetFileName(ID.Value));
-                if (!ConversionPlan.HasErrors)
+                if (this.Manifest.Avatars.Count > 0 ? !ConversionPlan.HasPlanErrors : !ConversionPlan.HasErrors)
                 {
                     await default(ToWorld);
                     if (Manifest.RequiresAuthoredSnapshot)

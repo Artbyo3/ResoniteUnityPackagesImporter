@@ -25,6 +25,19 @@ internal static class ImportFailureReportTests
             var fileUri = ImportFailureReport.Sanitize("Loaded file:///C:/Users/testuser/package.unitypackage");
             Check(fileUri == "Loaded <local path>", "File URI path must be sanitized.");
         });
+        test("Failure report maps all material customizer stages to MaterialCustomization", () =>
+        {
+            foreach (string stage in new[]
+            {
+                "Change material preset",
+                "Open material customizer",
+                "Browse package materials",
+                "Replace mesh material",
+                "Restore original mesh material"
+            })
+                Check(ImportFailureReport.Stage(stage) == ImportReportStage.MaterialCustomization,
+                    "Unexpected stage mapping for: " + stage);
+        });
     }
 
     private static void Check(bool condition, string message)
