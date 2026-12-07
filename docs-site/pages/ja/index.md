@@ -13,7 +13,7 @@ hide:
 <nav class="simple-landing__options" aria-label="移動先を選択">
 <a href="documentation/">ドキュメント</a>
 <a href="reference/compatibility/">互換性情報</a>
-<a href="https://github.com/Artbyo3/ResoniteUnityPackagesImporter/releases/download/v0.0.8/UnityPackageImporter-v0.0.8.zip">ダウンロード</a>
+<a href="https://github.com/Artbyo3/ResoniteUnityPackagesImporter/releases/download/v0.0.9/UnityPackageImporter-v0.0.9.zip">ダウンロード</a>
 </nav>
 
 </div>

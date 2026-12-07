@@ -6,9 +6,9 @@ An experimental [ResoniteModLoader](https://github.com/resonite-modding-group/Re
 
 ---
 
-Version: **0.0.8**. See the [changelog](CHANGELOG.md).
+Version: **0.0.9**. See the [changelog](CHANGELOG.md).
 
-[Download v0.0.8 ZIP](https://github.com/Artbyo3/ResoniteUnityPackagesImporter/releases/download/v0.0.8/UnityPackageImporter-v0.0.8.zip) · [Release notes](https://github.com/Artbyo3/ResoniteUnityPackagesImporter/releases/tag/v0.0.8)
+[Download v0.0.9 ZIP](https://github.com/Artbyo3/ResoniteUnityPackagesImporter/releases/download/v0.0.9/UnityPackageImporter-v0.0.9.zip) · [Release notes](https://github.com/Artbyo3/ResoniteUnityPackagesImporter/releases/tag/v0.0.9)
 
 With Resonite closed, extract the ZIP and copy its `rml_mods` and `rml_libs` folders into your Resonite installation. ResoniteModLoader must already be installed. See the [installation guide](https://artbyo3.github.io/ResoniteUnityPackagesImporter/getting-started/installation/) for the full steps.
 
