@@ -1,10 +1,10 @@
 {
-  "version": "v0.0.8",
+  "version": "v0.0.9",
   "repository": "Artbyo3/ResoniteUnityPackagesImporter",
-  "revision": "700c3efb6729a7a0282961a8ffbc59ecf50a49ba",
-  "published": "2026-12-02",
-  "reviewed": "2026-12-02",
+  "revision": "fbc804bc547487a030b18d8198bad77f38a52031",
+  "published": "2026-12-06",
+  "reviewed": "2026-12-06",
   "verification": "source-reviewed",
   "live_test": "pending",
-  "archive": "UnityPackageImporter-v0.0.8.zip"
+  "archive": "UnityPackageImporter-v0.0.9.zip"
 }

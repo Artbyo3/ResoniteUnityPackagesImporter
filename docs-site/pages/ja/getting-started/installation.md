@@ -4,7 +4,7 @@ title: インストールと更新
 
 # インストールと更新
 
-この手順は **v0.0.8**（2026年12月2日公開）を対象としています。Mod とその依存ライブラリを導入した後、Resonite を完全に再起動してください。
+この手順は **v0.0.9**（2026年12月6日公開）を対象としています。Mod とその依存ライブラリを導入した後、Resonite を完全に再起動してください。
 
 ## 前提要件
 
@@ -13,13 +13,13 @@ title: インストールと更新
 
 ## Mod のインストール
 
-[v0.0.8 をダウンロード](https://github.com/Artbyo3/ResoniteUnityPackagesImporter/releases/download/v0.0.8/UnityPackageImporter-v0.0.8.zip){ .md-button .md-button--primary }
-[リリースノートと個別の DLL](https://github.com/Artbyo3/ResoniteUnityPackagesImporter/releases/tag/v0.0.8){ .md-button }
+[v0.0.9 をダウンロード](https://github.com/Artbyo3/ResoniteUnityPackagesImporter/releases/download/v0.0.9/UnityPackageImporter-v0.0.9.zip){ .md-button .md-button--primary }
+[リリースノートと個別の DLL](https://github.com/Artbyo3/ResoniteUnityPackagesImporter/releases/tag/v0.0.9){ .md-button }
 
 このバージョン指定の ZIP には、Mod 本体、依存ライブラリの YamlDotNet、およびライセンス表示が含まれています。このダウンロード版は本ドキュメントの互換性情報と一致しています。
 
 1. Resonite を完全に終了し、現在の Mod ファイルをバックアップします。
-2. `UnityPackageImporter-v0.0.8.zip` をダウンロードして展開します。
+2. `UnityPackageImporter-v0.0.9.zip` をダウンロードして展開します。
 3. 展開した `rml_mods` フォルダと `rml_libs` フォルダを Resonite のインストール先へコピーします：
     - `rml_mods/UnityPackageImporter.dll` が Mod 本体です。
     - `rml_libs/YamlDotNet.dll` が依存ライブラリです。更新時は同梱のコピーに置き換えてください。

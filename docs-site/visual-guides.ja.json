@@ -52,8 +52,8 @@
       "notice": "Windows 版 Resonite およびインストール・有効化された ResoniteModLoader が必要です。",
       "actions": [
         {
-          "label": "v0.0.8 をダウンロード",
-          "target": "https://github.com/Artbyo3/ResoniteUnityPackagesImporter/releases/download/v0.0.8/UnityPackageImporter-v0.0.8.zip"
+          "label": "v0.0.9 をダウンロード",
+          "target": "https://github.com/Artbyo3/ResoniteUnityPackagesImporter/releases/download/v0.0.9/UnityPackageImporter-v0.0.9.zip"
         },
         {
           "label": "ResoniteModLoader を入手",

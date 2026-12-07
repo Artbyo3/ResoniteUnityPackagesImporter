@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.0.9
+
+Requires Resonite 2026.11.30 or newer (.NET 11) and ResoniteModLoader 5.0.4 or newer (Harmony 3).
+
+- Isolated per-avatar conversion execution and initial-appearance gating in scenes with multiple avatars or stray unowned objects so a failing sibling or unowned operation does not leave healthy avatars' `BoneAttachment` operations stuck in `Pending` (#145, #150).
+- Deferred missing-prefab stripped `RectTransform` (`ClassId 224`) aliases and kept skipped optional VRCFury initial-appearance passes as non-blocking warnings so `Create Avatar` is no longer blocked when optional VRCFury initial appearance cannot verify an incomplete scene graph (#148, #150).
+- Replaced native `Bitmap2D.Save` in `MaterialTextureProcessor` with pure-managed PNG encoding (`RgbaPng`), added graceful material-warning degradation without redundant retries when optional processed textures fail to decode, tagged decode/encode failure reasons (`TextureDecodeFailed` / `TextureEncodeFailed`), and mapped all Material Customizer stages to `MaterialCustomization` (#149, #150).
+- Improved shareable import diagnostic reports with scene-scope summaries, deduplicated non-error plan diagnostics and anonymous warnings (`; count N`), allowlist-filtered unsupported VRCFury feature counts, and primary exception type/reason in compact GitHub issue drafts (#150).
+- Cleaned up release archive naming and license file extensions (#147), updated the Japanese documentation site to match the English workspace layout (#146), centralized engine reflection helpers, and added automated repo hygiene lints.
+
+Known issues: runtime PhysBone colliders remain paused (`CollideWithOwnBody` disabled). Animated UV coordinates, animated emission/blinking, dissolve, AudioLink, masked or 2nd MatCap layers, and complex Animator controllers remain partial or unsupported. Avatar conversion is experimental.
+
 ## 0.0.8
 
 Requires Resonite 2026.11.30 or newer (.NET 11) and ResoniteModLoader 5.0.4 or newer (Harmony 3).
