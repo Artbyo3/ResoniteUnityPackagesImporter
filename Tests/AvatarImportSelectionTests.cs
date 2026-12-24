@@ -119,6 +119,27 @@ internal static class AvatarImportSelectionTests
                 .Replace(AvatarPackageIndex.VrcAvatarDescriptorScriptGuid, "different-sdk-assembly");
             check(AvatarPackageIndex.ParseText(yaml).Avatars.Count == 1, "Schema-compatible descriptor was lost.");
         });
+
+        test("Blocked ordinary scenes stay staged instead of auto-committing", () =>
+        {
+            check(AvatarImportSelection.AutoCommitScenes(hasAvatarDefinitions: false, hasAvatarOrOutfitItems: false),
+                "Ordinary scene packages still publish ready scenes automatically.");
+            var ready = ImportResult.Evaluate(true, false, NativeAvatarReadiness.NotApplicable, 0, 0, 0);
+            check(ready.CanPerform(ImportOutputAction.KeepObject) && AvatarImportSelection.CanAutoCommitScene(ready),
+                "A ready ordinary scene must still auto-commit.");
+            var blocked = ImportResult.Evaluate(true, false, NativeAvatarReadiness.NotApplicable, 0, 0, 9);
+            check(!blocked.StructureReady && blocked.FailedObjectCount == 9 &&
+                blocked.Issues.Contains(ImportResultIssue.ReconstructionFailed),
+                "Failed GameObjects and MonoBehaviours must mark the scene blocked.");
+            check(!blocked.CanPerform(ImportOutputAction.KeepObject) && !AvatarImportSelection.CanAutoCommitScene(blocked),
+                "Auto-commit must leave a reconstruction-blocked scene staged.");
+            var gate = ImportActionPolicy.EvaluateMainAction(blocked, isAvatar: false, isOutfit: false,
+                actionsEnabled: true, hasItem: true, alreadyCreated: false, previousCreationFailed: false);
+            check(!gate.Enabled && gate.Action == ImportOutputAction.KeepObject &&
+                gate.Blockers.Contains(ImportActionBlocker.StructureNotReady) &&
+                ImportActionPolicy.ReportsFailure(gate),
+                "The station must surface the blocked scene status and reconstruction reasons.");
+        });
     }
 
     private static VrcAvatarDefinition Avatar(long id, string source) => new() { GameObjectFileId = id, SourcePath = source };
