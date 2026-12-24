@@ -44,6 +44,8 @@ public partial class SkinnedMeshRenderer : IUnityObject
         {
             await InstantiateStaticAsync(importer);
             NotFromInLinePrefab = false;
+            if (HasMissingMeshReference)
+                return;
         }
 
         if (!IsStaticMesh && m_CorrespondingSourceObject != null)

@@ -47,11 +47,17 @@ public partial class SkinnedMeshRenderer
             target = gameObject.frooxEngineSlot;
         }
         importer.unityProjectImporter.Session?.Check();
-        if (template?.Mesh.Target == null || target == null || target.IsDestroyed)
+        var resolution = MeshReferenceLookup.ClassifyStaticRenderer(template?.Mesh.Target != null, target != null && !target.IsDestroyed);
+        if (resolution == StaticRendererResolution.MissingMesh)
         {
             HasMissingMeshReference = true;
-            throw new InvalidDataException($"Static renderer {id} cannot resolve its exact mesh or owner identity.");
+            long meshFileId = m_Mesh?.fileID ?? m_CorrespondingSourceObject?.fileID ?? 0;
+            string meshGuid = !string.IsNullOrEmpty(m_Mesh?.guid) ? m_Mesh.guid : m_CorrespondingSourceObject?.guid;
+            UnityPackageImporter.Warn($"Missing mesh reference for renderer {id}: fileID {meshFileId}, model GUID {meshGuid}. Renderer skipped; owning object retained.");
+            return;
         }
+        if (resolution == StaticRendererResolution.MissingOwner)
+            throw new InvalidDataException($"Static renderer {id} cannot resolve its exact mesh or owner identity.");
         var originalMaterials = template.Materials.ToArray();
         var previousRenderer = target.GetComponents<FrooxEngine.MeshRenderer>()
             .SingleOrDefault(renderer => MeshReferenceLookup.IsExactStaticRenderer(renderer.GetType(), typeof(FrooxEngine.MeshRenderer)));
