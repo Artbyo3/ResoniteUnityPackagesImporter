@@ -128,6 +128,20 @@ public partial class SkinnedMeshRenderer : IUnityObject
                 UnityPackageImporter.Msg("Importing skinned mesh renderer via mesh guid. this id is: \"" + this.id + "\"");
                 if (m_Mesh?.guid != null && importer.unityProjectImporter.SharedImportedFBXScenes.TryGetValue(m_Mesh.guid, out FileImportTaskScene importedfbx2))
                 {
+                    if (importedfbx2.DecodeSkipped)
+                    {
+                        if (m_GameObject != null && m_GameObject.TryGetValue("fileID", out ulong skippedGoId) &&
+                            importer.existingIUnityObjects.TryGetValue(skippedGoId, out IUnityObject skippedParentInc) &&
+                            skippedParentInc is GameObject skippedParent)
+                        {
+                            await default(ToWorld);
+                            await skippedParent.InstanciateAsync(importer);
+                            await default(ToWorld);
+                        }
+                        HasMissingMeshReference = true;
+                        UnityPackageImporter.Warn(ModelDecodeFallback.MissingMeshWarning(id, m_Mesh.guid));
+                        return;
+                    }
                     if (m_GameObject != null && m_GameObject.TryGetValue("fileID", out ulong goId) && importer.existingIUnityObjects.TryGetValue(goId, out IUnityObject parentobj_inc))
                     {
                         parentobj = parentobj_inc as GameObject;
@@ -225,6 +239,8 @@ public partial class SkinnedMeshRenderer : IUnityObject
         FrooxEngine.SkinnedMeshRenderer FoundMesh = this.createdMeshRenderer;
         if (FoundMesh == null)
         {
+            if (TryMarkSkippedModelMissingMesh(importer, resolvedPrefab))
+                return;
             throw ReportFailureDetails.Tag(new InvalidDataException($"Skinned renderer {id} could not be reconstructed (mesh: {m_Mesh?.guid})."), ReportFailureReason.SkinRendererUnresolved);
         }
 
@@ -536,6 +552,25 @@ public partial class SkinnedMeshRenderer : IUnityObject
             result.AppendLine("createdMeshRenderer: null");
 
         return result.ToString();
+    }
+
+    private bool TryMarkSkippedModelMissingMesh(IUnityStructureImporter importer, PrefabInstance resolvedPrefab)
+    {
+        foreach (string guid in new[] { m_Mesh?.guid, m_CorrespondingSourceObject?.guid, resolvedPrefab?.ResolvedFbxGuid })
+        {
+            if (string.IsNullOrEmpty(guid) ||
+                !importer.unityProjectImporter.SharedImportedFBXScenes.TryGetValue(guid, out FileImportTaskScene model) ||
+                !model.DecodeSkipped)
+                continue;
+            HasMissingMeshReference = true;
+            UnityPackageImporter.Warn(ModelDecodeFallback.MissingMeshWarning(id, guid));
+            return true;
+        }
+        if (resolvedPrefab?.importask?.DecodeSkipped != true)
+            return false;
+        HasMissingMeshReference = true;
+        UnityPackageImporter.Warn(ModelDecodeFallback.MissingMeshWarning(id, resolvedPrefab.ResolvedFbxGuid));
+        return true;
     }
 
 

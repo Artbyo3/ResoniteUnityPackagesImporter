@@ -134,7 +134,18 @@ public class PrefabInstance : IUnityObject
             string resolvedFbxGuid = this.ResolvedFbxGuid = ResolveFBXGuid(importer, m_SourcePrefab?.guid);
             if (!string.IsNullOrEmpty(resolvedFbxGuid) && importer.unityProjectImporter.SharedImportedFBXScenes.ContainsKey(resolvedFbxGuid))
             {
-                importask = await importer.unityProjectImporter.SharedImportedFBXScenes[resolvedFbxGuid].MakeCopyAndPopulatePrefabData();
+                var importedModel = importer.unityProjectImporter.SharedImportedFBXScenes[resolvedFbxGuid];
+                if (importedModel.DecodeSkipped)
+                {
+                    importask = importedModel;
+                    UnityPackageImporter.Warn(ModelDecodeFallback.SkipWarning(Path.GetFileName(importedModel.file)));
+                    await default(ToWorld);
+                    ImportRoot.frooxEngineSlot = targetParent.AddSlot(Path.GetFileNameWithoutExtension(importedModel.file) + " - skipped model");
+                    instanciated = true;
+                    await default(ToBackground);
+                    return;
+                }
+                importask = await importedModel.MakeCopyAndPopulatePrefabData();
                 ImportRoot.frooxEngineSlot = importask.FinishedFileSlot;
                 await default(ToWorld);
 

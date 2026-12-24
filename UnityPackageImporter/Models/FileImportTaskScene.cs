@@ -30,6 +30,7 @@ public class FileImportTaskScene
 
     private Slot targetSlot;
     public Slot FinishedFileSlot = null;
+    internal bool DecodeSkipped { get; private set; }
     internal Slot ModelSceneRoot { get; private set; }
     private readonly object importLock = new();
     private Task importTask;
@@ -141,25 +142,20 @@ public class FileImportTaskScene
             }
             else
             {
-                try
+                var decoded = ModelDecodeFallback.Decode(this.file, path => assimpContext.ImportFile(path, postProcessSteps));
+                if (decoded.StrippedConnections > 0)
+                    UnityPackageImporter.Warn($"Stripped {decoded.StrippedConnections} unsupported FBX property connection(s) from '{Path.GetFileName(this.file)}' for Assimp compatibility.");
+                if (decoded.Status == ModelDecodeStatus.Skipped)
                 {
-                    scene = assimpContext.ImportFile(this.file, postProcessSteps);
+                    DecodeSkipped = true;
+                    ImportReportService.ModelFailed(importer.Session?.Reports, assetID, file, decoded.Error ?? new InvalidDataException("Assimp decode failed."),
+                        reportProcessing.ToString(), ReportModelPhase.Decode);
+                    UnityPackageImporter.Warn(ModelDecodeFallback.SkipWarning(Path.GetFileName(file)));
+                    await default(ToWorld);
+                    importDialogue?.ProgressFail("Skipped unreadable model: " + Path.GetFileName(file));
+                    return;
                 }
-                catch (AssimpException fbxError) when (ReportFailureDetails.Classify(fbxError) == ReportFailureReason.FbxInvalidIdType)
-                {
-                    string sanitizedPath = Path.Combine(Path.GetTempPath(), "importer-fbx-" + Guid.NewGuid().ToString("N") + ".fbx");
-                    try
-                    {
-                        if (!FbxBinaryConnectionSanitizer.TrySanitizeFile(this.file, sanitizedPath, out int removedCount))
-                            throw;
-                        UnityPackageImporter.Warn($"Stripped {removedCount} unsupported FBX property connection(s) from '{Path.GetFileName(this.file)}' for Assimp compatibility.");
-                        scene = assimpContext.ImportFile(sanitizedPath, postProcessSteps);
-                    }
-                    finally
-                    {
-                        if (File.Exists(sanitizedPath)) File.Delete(sanitizedPath);
-                    }
-                }
+                scene = decoded.Scene;
             }
         }
         catch (Exception arg)
@@ -259,6 +255,8 @@ public class FileImportTaskScene
 
     public async Task<FileImportTaskScene> MakeCopyAndPopulatePrefabData()
     {
+        if (DecodeSkipped || FinishedFileSlot == null)
+            throw new InvalidDataException("Cannot copy skipped model template: " + file);
         FileImportTaskScene copy = new FileImportTaskScene(targetSlot, importer);
         copy.file = this.file;
         await default(ToWorld);
@@ -650,11 +648,13 @@ public class FileImportTaskScene
     }
 
     internal IEnumerable<(long FileId, int ClassId)> StaticRendererIdentities() =>
+        FinishedFileSlot == null ? Array.Empty<(long FileId, int ClassId)>() :
         FinishedFileSlot.GetComponentsInChildren<FrooxEngine.MeshRenderer>()
             .Where(renderer => MeshReferenceLookup.IsExactStaticRenderer(renderer.GetType(), typeof(FrooxEngine.MeshRenderer))).Select(renderer =>
             (FindSource(renderer.Slot.Name, UnityModelClassId.MeshRenderer, "//RootNode/root" + FindSlotPath(renderer.Slot, ModelSceneRoot)).fileID, 23));
 
     internal FrooxEngine.MeshRenderer ResolveStaticRendererTemplate(long rendererFileId) =>
+        FinishedFileSlot == null ? null :
         MeshReferenceLookup.ResolveUnique(rendererFileId,
             FinishedFileSlot.GetComponentsInChildren<FrooxEngine.MeshRenderer>()
                 .Where(renderer => MeshReferenceLookup.IsExactStaticRenderer(renderer.GetType(), typeof(FrooxEngine.MeshRenderer))).Select(renderer =>
@@ -662,6 +662,7 @@ public class FileImportTaskScene
 
     internal FrooxEngine.MeshRenderer ResolveStaticMeshTemplate(long meshFileId)
     {
+        if (FinishedFileSlot == null) return null;
         return MeshReferenceLookup.ResolveUnique(meshFileId,
             FinishedFileSlot.GetComponentsInChildren<FrooxEngine.MeshRenderer>()
                 .Where(renderer => MeshReferenceLookup.IsExactStaticRenderer(renderer.GetType(), typeof(FrooxEngine.MeshRenderer)))

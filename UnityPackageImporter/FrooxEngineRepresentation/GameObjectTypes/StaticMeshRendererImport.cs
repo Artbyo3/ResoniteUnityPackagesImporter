@@ -25,6 +25,12 @@ public partial class SkinnedMeshRenderer
             await default(ToWorld);
             if (prefab.importask == null || !string.Equals(prefab.ResolvedFbxGuid, m_CorrespondingSourceObject.guid, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException($"Static renderer {id} cannot resolve its owning model identity.");
+            if (prefab.importask.DecodeSkipped)
+            {
+                HasMissingMeshReference = true;
+                UnityPackageImporter.Warn(ModelDecodeFallback.MissingMeshWarning(id, prefab.ResolvedFbxGuid));
+                return;
+            }
             template = prefab.importask.ResolveStaticRendererTemplate(m_CorrespondingSourceObject.fileID);
             target = template?.Slot;
         }
@@ -39,7 +45,14 @@ public partial class SkinnedMeshRenderer
             if (m_Mesh == null || string.IsNullOrEmpty(m_Mesh.guid))
                 throw new InvalidDataException($"Static renderer {id} has no unique MeshFilter with a mesh identity.");
             await default(ToWorld);
-            template = importer.unityProjectImporter.SharedImportedFBXScenes.TryGetValue(m_Mesh.guid, out var model)
+            if (importer.unityProjectImporter.SharedImportedFBXScenes.TryGetValue(m_Mesh.guid, out var model) && model.DecodeSkipped)
+            {
+                await gameObject.InstanciateAsync(importer);
+                HasMissingMeshReference = true;
+                UnityPackageImporter.Warn(ModelDecodeFallback.MissingMeshWarning(id, m_Mesh.guid));
+                return;
+            }
+            template = importer.unityProjectImporter.SharedImportedFBXScenes.TryGetValue(m_Mesh.guid, out model)
                 ? model.ResolveStaticMeshTemplate(m_Mesh.fileID)
                 : await UnityMeshSourceImporter.ResolveAsync(importer.unityProjectImporter, m_Mesh);
             await gameObject.InstanciateAsync(importer);

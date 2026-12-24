@@ -1589,6 +1589,8 @@ UnityAvatarAssetParserTests.Register(Test, Check);
 OfflinePackageAuditorTests.Register(Test, Check);
 YamlDotNetUpgradeTests.Register(Test, Check);
 FbxBinaryConnectionSanitizerTests.Register(Test, Check);
+ModelDecodeFallbackTests.Register(Test, Check);
+AssimpDecodeIsolationTests.Register(Test, Check);
 
 foreach (var test in tests)
 {

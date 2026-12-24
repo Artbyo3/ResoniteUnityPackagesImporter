@@ -96,7 +96,7 @@ internal sealed class PreparedImportItem
         foreach (var guid in sources)
         {
             Project.Session?.Check();
-            if (!Project.SharedImportedFBXScenes.TryGetValue(guid, out var model)) continue;
+            if (!Project.SharedImportedFBXScenes.TryGetValue(guid, out var model) || model.DecodeSkipped) continue;
             await PrepareHumanoidAsync(model, CurrentStructureRootSlot);
             await default(ToWorld);
             if (CurrentStructureRootSlot.GetComponentsInChildren<BipedRig>().Any(rig => rig.IsBiped)) break;
