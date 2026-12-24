@@ -2,7 +2,7 @@
 
 The importer uses third-party code under its own license terms. The current source build has these runtime notices:
 
-- **YamlDotNet 16.3.0** — MIT License; used to read Unity package metadata.
+- **YamlDotNet 18.1.2** — MIT License; used to read Unity package metadata.
 - **HashDepot XXHash implementation** — MIT License; incorporated in `XXHash.cs`.
 - **Resonite.UnitySDK** — MIT License; adapted lilToon and Poiyomi material conversion rules.
 - **lilToon and Poiyomi** — MIT-licensed shadow ramp rules and the bundled Poiyomi skin ramp; see the full notices for the applicable sources and copyright text.

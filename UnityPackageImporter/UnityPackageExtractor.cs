@@ -53,7 +53,7 @@ public static class UnityPackageExtractor
                     if (!File.Exists(pathname)) throw new InvalidDataException("An asset has no pathname.");
                     if (new FileInfo(pathname).Length > 32768)
                         throw new InvalidDataException("Package asset pathname is too long.");
-                    var relative = File.ReadAllText(pathname).TrimEnd('\0', '\r', '\n');
+                    var relative = FirstPathnameLine(File.ReadAllText(pathname));
                     var destination = AssetPath(content, relative);
                     relative = Path.GetRelativePath(content, destination);
                     CopyAsset(asset, destination, relative, relativeFiles, destinations);
@@ -196,6 +196,12 @@ public static class UnityPackageExtractor
             if (position == bytes && crc.Value == expectedCrc) return;
         }
         throw PackageInputFormat.Error(PackageInputFailure.Corrupted);
+    }
+
+    private static string FirstPathnameLine(string text)
+    {
+        var end = text.AsSpan().IndexOfAny('\r', '\n');
+        return (end < 0 ? text : text[..end]).TrimEnd('\0').TrimEnd();
     }
 
     private static string AssetPath(string root, string relative)
