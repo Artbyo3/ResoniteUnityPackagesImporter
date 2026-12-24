@@ -362,6 +362,7 @@ scripts/*
 /*HANDOFF*.md
 /RESONITE_LINK_WORKFLOW.md
 *.unitypackage
+!Tests/Fixtures/missing-static-mesh-renderer.unitypackage
 *.fbx
 *.blend
 *.vrm
