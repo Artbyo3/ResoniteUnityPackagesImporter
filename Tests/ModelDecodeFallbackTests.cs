@@ -125,6 +125,22 @@ internal static class ModelDecodeFallbackTests
                 "Renderer warning must identify the skipped Assimp decode.");
         });
 
+        test("Truncated FBX 7400 Assimp parser failure skips the model after sanitizer fallback", () =>
+        {
+            string source = WriteTemp("truncated-7400.fbx",
+                "Kaydara FBX Binary  \0\x1a\0"u8.ToArray().Concat(BitConverter.GetBytes(7400u)).Concat(new byte[16]).ToArray());
+            try
+            {
+                var result = ModelDecodeFallback.Decode<string>(source, _ =>
+                    throw new Assimp.AssimpException("Error importing file: FBX-Parser unexpected end of file"));
+                check(result.Status == ModelDecodeStatus.Skipped && result.Error is Assimp.AssimpException,
+                    "A truncated FBX 7400 Assimp parser failure must skip the model instead of aborting.");
+                check(ReportFailureDetails.Assimp(result.Error!.Message) != ReportFailureReason.FbxInvalidIdType,
+                    "The truncated fixture error must stay outside the old FbxInvalidIdType-only gate.");
+            }
+            finally { File.Delete(source); }
+        });
+
         test("Real FBX sanitizer recovers a dirty binary file after a generic Assimp failure", () =>
         {
             string dir = Path.Combine(Path.GetTempPath(), "model-decode-fallback-" + Guid.NewGuid().ToString("N"));
