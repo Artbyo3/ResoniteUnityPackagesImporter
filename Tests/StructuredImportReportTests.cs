@@ -68,11 +68,13 @@ internal static class StructuredImportReportTests
             Check(sanitizer.Clean("SAMPLE-ACCOUNT sample-machine").Contains("<private>"), "Identity matching must ignore case.");
             Check(!sanitizer.Clean("prefix_sample-account_suffix").Contains("sample-account"), "Embedded identity text leaked.");
         });
-        test("Unknown exception messages and injected warning text never enter a report", () =>
+        test("Unknown exception messages keep sanitized detail while injected warning text stays out", () =>
         {
             var context = Context();
-            var report = Render(context.Capture(new InvalidOperationException("private-asset-name private-material-name"), null));
-            Check(!report.Contains("private-asset-name") && !report.Contains("private-material-name"), "Free text leaked.");
+            var report = Render(context.Capture(new InvalidOperationException(
+                @"private-asset-name failed at C:\Users\sample-account\mesh.fbx"), null));
+            Check(report.Contains("Detail: private-asset-name failed at <local path>"), "Sanitized exception detail was lost.");
+            Check(!report.Contains(@"C:\Users\sample-account") && !report.Contains("sample-account"), "A local path or account name leaked.");
         });
         test("Report works before station or result creation", () =>
         {
@@ -140,12 +142,13 @@ internal static class StructuredImportReportTests
             Check(data.SourceFailures == 1 && data.SourceFailureDetails[0].Id == -9 && data.SourceFailureDetails[0].Name == null, "Failure metadata changed.");
             Check(Render(data).Contains("Object 1: SkinnedMeshRenderer; Unity class 137") && !Render(data).Contains("ID -9"), "Class metadata or anonymous identity missing.");
         });
-        test("Object failures retain sanitized exception types and method frames without raw messages", () =>
+        test("Object failures retain sanitized exception types, method frames and error detail", () =>
         {
             var context = Context();
             context.ObjectFailed(new(ReportObjectType.Transform, 4, 7, Exceptions: ImportFailureReport.CaptureExceptions(Thrown(), out _)));
             string report = Render(context.Capture(null, null));
-            Check(report.Contains("Object error: InvalidOperationException") && report.Contains("StructuredImportReportTests.Thrown") && !report.Contains("synthetic-private-error"), "Object error details lost privacy or diagnostics.");
+            Check(report.Contains("Object error: InvalidOperationException") && report.Contains("StructuredImportReportTests.Thrown") &&
+                report.Contains("Detail: synthetic-private-error"), "Object error details lost privacy or diagnostics.");
         });
         test("A deferred operation is explicitly distinguished from an unresolved ownership failure", () =>
         {

@@ -12,7 +12,7 @@ namespace UnityPackageImporter.Models;
 internal static class ImportFailureReport
 {
     private static readonly Regex LocalPath = new(
-        @"(?i)(?:[a-z]:[\\/]|\\\\|file:///(?:[a-z]:[\\/])?|/(?:Users|home|tmp|var)/)[^\r\n""'<>|]+",
+        @"(?i)(?:[a-z]:[\\/]|\\\\|file:///(?:[a-z]:[\\/])?|/(?:Users|home|tmp|var)/)[^\s\r\n""'<>|;,:]+",
         RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
     internal static string Build(string stage, Exception error, DateTimeOffset? time = null)
@@ -53,7 +53,7 @@ internal static class ImportFailureReport
         {
             Exception current = queue.Dequeue();
             if (!seen.Add(current)) continue;
-            results.Add(new(current.GetType().Name, PackageInputFormat.Failure(current), ReportFailureDetails.Methods(current), ReportFailureDetails.Classify(current)));
+            results.Add(new(current.GetType().Name, PackageInputFormat.Failure(current), ReportFailureDetails.Methods(current), ReportFailureDetails.Classify(current), current.Message));
             if (current is AggregateException aggregate)
                 foreach (Exception inner in aggregate.InnerExceptions.Take(MaximumExceptions + 1)) queue.Enqueue(inner);
             else if (current.InnerException != null) queue.Enqueue(current.InnerException);
@@ -87,8 +87,12 @@ internal static class ImportFailureReport
         void ExceptionDetails(ReportException exception, string prefix)
         {
             Line(prefix + sanitizer.Token(exception.Type));
-            Line("Message: " + (exception.InputFailure.HasValue ? PackageInputFormat.Message(exception.InputFailure.Value) :
-                ReportFailureDetails.Describe(exception.Reason)));
+            string summary = exception.InputFailure.HasValue ? PackageInputFormat.Message(exception.InputFailure.Value) :
+                ReportFailureDetails.Describe(exception.Reason);
+            Line("Message: " + summary);
+            string detail = ReportFailureDetails.SafeMessage(exception.Message);
+            if (detail.Length > 0 && !string.Equals(detail, summary, StringComparison.Ordinal))
+                Line("Detail: " + detail);
             if (exception.Reason != ReportFailureReason.Unknown) Line("Reason: " + exception.Reason);
             foreach (string method in exception.Methods.Take(24)) Line("Method: " + sanitizer.Token(method));
         }

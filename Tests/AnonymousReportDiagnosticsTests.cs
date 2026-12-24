@@ -30,7 +30,10 @@ internal static class AnonymousReportDiagnosticsTests
             ReportFailureReason.SerializedSkinSourceUnsupported, ReportFailureReason.ModelSourceMissing,
             ReportFailureReason.ModelTemplateUnavailable, ReportFailureReason.SkinRendererUnresolved,
             ReportFailureReason.ModelImportInterrupted, ReportFailureReason.NativeMaterialMappingFailed,
-            ReportFailureReason.SerializedSkinDecodeRejected })
+            ReportFailureReason.SerializedSkinDecodeRejected, ReportFailureReason.SkinBoneUnresolved,
+            ReportFailureReason.StaticRendererUnresolved, ReportFailureReason.PrefabGameObjectUnresolved,
+            ReportFailureReason.SourceReconstructionFailed, ReportFailureReason.PrefabYamlMalformed,
+            ReportFailureReason.ImportActionNotReady, ReportFailureReason.IoError, ReportFailureReason.AssimpImportFailed })
             test("Explicit source failure reason survives anonymous capture: " + reason, () =>
             {
                 var original = new InvalidDataException("synthetic-private-asset C:\\Users\\synthetic-account\\private.fbx");
@@ -39,8 +42,9 @@ internal static class AnonymousReportDiagnosticsTests
                 Check(ReferenceEquals(original, tagged) && captured.Count == 1 && !truncated && captured[0].Reason == reason,
                     "Tagging must preserve exception identity and its exact typed reason.");
                 string report = ImportFailureReport.Build(StructuredImportReportTests.Sample() with { Exceptions = captured }, new ReportSanitizer());
-                Check(report.Contains("Reason: " + reason) && !report.Contains("synthetic-private") && !report.Contains("synthetic-account"),
-                    "The fixed diagnostic was lost or exposed raw source text.");
+                Check(report.Contains("Reason: " + reason) && report.Contains("Detail: synthetic-private-asset <local path>") &&
+                    !report.Contains("synthetic-account") && !report.Contains(@"C:\Users\"),
+                    "The fixed diagnostic was lost or exposed a local path.");
             });
         test("Untyped reconstruction text is not guessed into a specific diagnosis", () =>
         {
@@ -202,6 +206,17 @@ internal static class AnonymousReportDiagnosticsTests
         });
         test("Unknown native text stays unknown rather than inventing a diagnosis", () =>
             Check(ReportFailureDetails.Assimp("unrecognized synthetic message") == ReportFailureReason.Unknown, "Unknown error was guessed."));
+        test("Unrecognized Assimp failures keep a distinct reason and sanitized detail", () =>
+        {
+            var captured = new[] { new ReportException("AssimpException", null, new[] { "Assimp.AssimpContext.ImportFile" },
+                ReportFailureReason.AssimpImportFailed, @"Error importing file: unrecognized synthetic parser text in C:\Users\sample-account\model.fbx") };
+            string report = ImportFailureReport.Build(StructuredImportReportTests.Sample() with { Exceptions = captured },
+                new ReportSanitizer("sample-account"));
+            Check(report.Contains("Reason: AssimpImportFailed") &&
+                report.Contains("Detail: Error importing file: unrecognized synthetic parser text in <local path>") &&
+                !report.Contains("sample-account") && !report.Contains(@"C:\Users\"),
+                "Unrecognized Assimp text was withheld or exposed a local path.");
+        });
         test("Model-reader and end-of-file categories use fixed technical explanations", () =>
         {
             Check(ReportFailureDetails.Assimp("Error importing file: No suitable reader found for the file format of synthetic.fbx") == ReportFailureReason.ModelFormatUnsupported, "Reader failure not classified.");
@@ -215,6 +230,7 @@ internal static class AnonymousReportDiagnosticsTests
                 (new OutOfMemoryException("private"), ReportFailureReason.OutOfMemory),
                 (new FormatException("private"), ReportFailureReason.InvalidNumber),
                 (new InvalidDataException("private"), ReportFailureReason.InvalidStructuredData),
+                (new IOException("private"), ReportFailureReason.IoError),
                 (new ObjectDisposedException("private"), ReportFailureReason.ObjectDisposed),
                 (new DllNotFoundException("private"), ReportFailureReason.NativeLibraryUnavailable) };
             foreach (var (error, reason) in cases)
@@ -329,9 +345,75 @@ internal static class AnonymousReportDiagnosticsTests
                 var captured = ImportFailureReport.CaptureExceptions(tagged, out _);
                 string report = ImportFailureReport.Build(StructuredImportReportTests.Sample() with { Exceptions = captured }, new ReportSanitizer());
                 Check(captured.Single().Reason == reason && report.Contains("Reason: " + reason) &&
-                    !report.Contains("private-texture-name") && !report.Contains("secret"),
+                    report.Contains("Detail: private-texture-name <local path>") && !report.Contains("secret") &&
+                    !report.Contains(@"C:\Users\"),
                     "Texture failure tag lost reason or exposed private path.");
             }
+        });
+        test("Known reconstruction throw sites keep distinct reason codes", () =>
+        {
+            try { SkinBoneMapping.Resolve(new[] { "Head" }, new[] { ("Other", new object()) }); }
+            catch (InvalidDataException error)
+            {
+                Check(ReportFailureDetails.Classify(error) == ReportFailureReason.SkinBoneUnresolved &&
+                    error.Message.Contains("No authored skin bone matches"), "Missing skin bones lost their reason.");
+            }
+            try { SkinBoneMapping.Resolve(new[] { "Head" }, new[] { ("Head", new object()), ("Head", new object()) }); }
+            catch (InvalidDataException error)
+            {
+                Check(ReportFailureDetails.Classify(error) == ReportFailureReason.SkinBoneUnresolved, "Ambiguous skin bones lost their reason.");
+            }
+            var blocked = ImportResult.Evaluate(true, false, NativeAvatarReadiness.MissingIk, 0, 0, 0);
+            try { blocked.Require(ImportOutputAction.CreateAvatar); }
+            catch (InvalidOperationException error)
+            {
+                var captured = ImportFailureReport.CaptureExceptions(error, out _);
+                string report = ImportFailureReport.Build(StructuredImportReportTests.Sample() with { Exceptions = captured }, new ReportSanitizer());
+                Check(captured.Single().Reason == ReportFailureReason.ImportActionNotReady &&
+                    report.Contains("Reason: ImportActionNotReady") &&
+                    report.Contains("Detail: This import is not ready for the requested action"),
+                    "ImportResult.Require lost its reason or sanitized action text.");
+            }
+        });
+        test("Prefab YAML failures keep a distinct reason and sanitized path detail", () =>
+        {
+            string root = Path.Combine(Path.GetTempPath(), "prefab-yaml-report-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(root);
+            try
+            {
+                string path = Path.Combine(root, "broken.prefab");
+                File.WriteAllText(path, "--- !u!1001 &1\nPrefabInstance: [\n");
+                try { PrefabAssemblySelection.Create(new Dictionary<string, string> { ["00000000000000000000000000000001"] = path }); }
+                catch (InvalidDataException error)
+                {
+                    var captured = ImportFailureReport.CaptureExceptions(error, out _);
+                    string report = ImportFailureReport.Build(StructuredImportReportTests.Sample() with { Exceptions = captured },
+                        new ReportSanitizer("sample-account"));
+                    Check(captured[0].Reason == ReportFailureReason.PrefabYamlMalformed &&
+                        captured.Any(item => item.Reason == ReportFailureReason.YamlParseFailed) &&
+                        report.Contains("Reason: PrefabYamlMalformed") && report.Contains("Malformed prefab YAML") &&
+                        !report.Contains(root) && !report.Contains(path),
+                        "Malformed prefab YAML lost its reason or exposed a local path.");
+                    return;
+                }
+                throw new Exception("Malformed prefab YAML was accepted.");
+            }
+            finally { Directory.Delete(root, true); }
+        });
+        test("Sanitized exception detail strips paths, GUIDs, long IDs and parser offsets", () =>
+        {
+            const string guid = "e9357ac6af6331a4d9538b7fc8745d6d";
+            var error = new InvalidDataException(
+                @"Transform 8773007775650283060 could not resolve prefab target 6866332237670371181 in " + guid +
+                @" at C:\Users\sample-account\avatar.prefab; parser offset 0x20");
+            var captured = ImportFailureReport.CaptureExceptions(error, out _);
+            string report = ImportFailureReport.Build(StructuredImportReportTests.Sample() with { Exceptions = captured },
+                new ReportSanitizer("sample-account"));
+            Check(report.Contains("Detail: Transform <id> could not resolve prefab target <id> in <guid> at <local path>; parser offset <omitted>"),
+                "Sanitized detail lost its technical wording or retained identifying values.");
+            Check(!report.Contains(guid) && !report.Contains("8773007775650283060") && !report.Contains("6866332237670371181") &&
+                !report.Contains("sample-account") && !report.Contains("0x20"),
+                "A GUID, original object ID, account name or parser offset escaped.");
         });
         test("ProcessedTextureEncoder encodes valid PNG, handles transforms/NaNs, and tags invalid dimensions", () =>
         {

@@ -198,7 +198,7 @@ public class UnitySceneImportTask: IUnityStructureImporter
             int successfulSkins = authoredSkins.Count(s => s.createdMeshRenderer != null);
             if (authoredSkins.Count > 0 && !PrefabVariantResolver.EvaluateSkinnedMeshReconstruction(authoredSkins.Count, successfulSkins, Path.GetFileName(ID.Value), out string failureReason))
             {
-                throw new InvalidDataException(failureReason);
+                throw ReportFailureDetails.Tag(new InvalidDataException(failureReason), ReportFailureReason.SourceReconstructionFailed);
             }
 
             await default(ToBackground);

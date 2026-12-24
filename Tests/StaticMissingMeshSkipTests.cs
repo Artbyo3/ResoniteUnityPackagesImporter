@@ -21,7 +21,9 @@ internal static class StaticMissingMeshSkipTests
                 "FrooxEngineRepresentation", "GameObjectTypes", "StaticMeshRendererImport.cs"));
             string renderer = File.ReadAllText(Path.Combine(root, "UnityPackageImporter",
                 "FrooxEngineRepresentation", "GameObjectTypes", "SkinnedMeshRenderer.cs"));
-            int missingFlag = staticImport.IndexOf("HasMissingMeshReference = true", StringComparison.Ordinal);
+            int missingMesh = staticImport.IndexOf("StaticRendererResolution.MissingMesh", StringComparison.Ordinal);
+            check(missingMesh >= 0, "Static import must classify a missing mesh through MeshReferenceLookup.");
+            int missingFlag = staticImport.IndexOf("HasMissingMeshReference = true", missingMesh, StringComparison.Ordinal);
             check(missingFlag >= 0, "Static import must record a missing mesh reference.");
             string afterFlag = staticImport.Substring(missingFlag, Math.Min(700, staticImport.Length - missingFlag));
             int warnAt = afterFlag.IndexOf("UnityPackageImporter.Warn", StringComparison.Ordinal);

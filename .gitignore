@@ -348,6 +348,7 @@ scripts/*
 !scripts/Prepare-StationTemplates.py
 !scripts/RunStationDemo.py
 !scripts/FindResoniteLink.py
+!scripts/Generate-FailureReportFixture.py
 !scripts/Generate-AssimpDecodeFixture.py
 !scripts/Generate-MultilinePathnameFixture.py
 *.zip

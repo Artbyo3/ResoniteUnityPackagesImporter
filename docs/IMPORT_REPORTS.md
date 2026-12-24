@@ -54,10 +54,11 @@ other items from the same import.
 Package, asset and object names are excluded by default. `IncludeNamesInReports`
 in the mod configuration enables explicitly collected names. Personal-data
 redaction remains active in either mode: local paths, account and machine names,
-home folders, email addresses and URLs are removed from all output. Unknown
-exception messages are classified into fixed technical explanations where the
-cause is recognized. Unknown raw messages stay withheld because they may contain
-arbitrary asset names. Input-format errors retain their actionable English text.
+home folders, email addresses and URLs are removed from all output. Each captured
+exception keeps a fixed technical explanation for its reason code and a sanitized
+`Detail` line with the original error text. That detail strips local paths,
+usernames, machine-specific values, GUIDs, long original object IDs and parser
+offsets. Input-format errors retain their actionable English text.
 
 Content hashes, original asset GUIDs, original object IDs and exact file sizes are
 excluded. Objects and models receive report-local labels so references can still
@@ -69,7 +70,7 @@ Model failures identify the anonymous model, import phase, format/header version
 native library version, configured post-processing steps and classified cause.
 Async stack frames retain logical caller/class names and omit runtime throw/await
 machinery, parameters and source locations. Header inspection is bounded and only
-typed facts enter the report. Parser offsets and arbitrary data values are omitted.
+typed facts enter the report. Parser offsets are omitted from sanitized detail.
 
 Reports contain no package contents, full stack traces or raw mod logs. Opting into
 names deliberately identifies content; leave that option off when sharing an
@@ -99,6 +100,8 @@ data. To print the sample report:
 ```sh
 dotnet run --project Tests/Importer.RegressionTests.csproj -c Release -- --sample-import-report
 dotnet run --project Tests/Importer.RegressionTests.csproj -c Release -- --sample-model-report
+python3 scripts/Generate-FailureReportFixture.py /tmp/malformed-prefab.unitypackage
+dotnet run --project Tests/Importer.RegressionTests.csproj -c Release -- --failure-fixture-report /tmp/malformed-prefab.unitypackage
 ```
 
 The report service captures native values on the world context, then reads bounded

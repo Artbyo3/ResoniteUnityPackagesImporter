@@ -173,7 +173,8 @@ public class FileImportTaskScene
         importer.Session?.Check();
         this.importDialogue?.UpdateProgress(0f, "", "Preprocessing scene for file " + Path.GetFileName(file));
         if (scene?.RootNode == null)
-            throw new InvalidDataException("Model has no scene root: " + file);
+            throw ReportFailureDetails.Tag(new InvalidDataException("Model has no scene root: " + file),
+                ReportFailureReason.ModelSceneRootMissing);
         reportPhase = ReportModelPhase.Metadata;
         var modelMetadata = ModelMetaParser.ParseFile(file + UnityPackageImporter.UNITY_META_EXTENSION);
         float unitConversion = serializedMesh != null ? 1f : ModelScaleHelper.CalculateEffectiveScale(modelMetadata.GlobalScale,
@@ -443,7 +444,8 @@ public class FileImportTaskScene
         foreach (var skin in skins)
         {
             if (skin.Mesh.Target is not StaticMesh staticMesh)
-                throw new InvalidDataException("Native model import did not produce a static mesh provider.");
+                throw ReportFailureDetails.Tag(new InvalidDataException("Native model import did not produce a static mesh provider."),
+                    ReportFailureReason.NativeMeshProviderMissing);
             var mapping = SkinBoneMapping.ResolveNative(skin.Mesh.Asset.Data.Bones.Select(bone => bone.Name),
                 FrooxInternalBridge.TryGetBoneMapping(data, staticMesh), () => BoneCandidates(targetSlot));
             skin.SetupBones(mapping);

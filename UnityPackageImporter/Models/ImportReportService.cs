@@ -103,7 +103,7 @@ internal static class ImportReportService
             var steps = processing.Split(',').Select(value => Enum.TryParse<ReportModelProcessing>(value.Trim(), out var step)
                 ? (ReportModelProcessing?)step : null).Where(value => value.HasValue).Select(value => value.Value).ToArray();
             var captured = new ReportException(error.GetType().Name, Extractor.PackageInputFormat.Failure(error),
-                ReportFailureDetails.Methods(error), ReportFailureDetails.Classify(error));
+                ReportFailureDetails.Methods(error), ReportFailureDetails.Classify(error), error.Message);
             context.ModelFailed(new(assetKey, ReportModelFactsReader.Read(path), version, steps, captured, phase));
         }
         catch (Exception reportingError)

@@ -126,7 +126,8 @@ internal sealed class ImportResult
     internal void Require(ImportOutputAction action)
     {
         if (!CanPerform(action))
-            throw new InvalidOperationException("This import is not ready for the requested action. Review its import status before creating or installing it.");
+            throw ReportFailureDetails.Tag(new InvalidOperationException("This import is not ready for the requested action. Review its import status before creating or installing it."),
+                ReportFailureReason.ImportActionNotReady);
     }
 
 

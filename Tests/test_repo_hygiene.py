@@ -24,6 +24,7 @@ PERSONAL_PATH_ALLOWLIST = {
     "Tests/ImportResultTests.cs",
     "Tests/StructuredImportReportTests.cs",
     "Tests/AnonymousReportDiagnosticsTests.cs",
+    "Tests/FailureReportDiagnosabilityTests.cs",
     "Tests/UITemplateAudit.cs",
     "Tests/RepoHygieneTests.cs",
     "Tests/test_repo_hygiene.py",
