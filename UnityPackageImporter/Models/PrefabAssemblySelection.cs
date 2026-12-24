@@ -22,7 +22,8 @@ internal static class PrefabAssemblySelection
         {
             if (string.IsNullOrWhiteSpace(prefab.Key) || string.IsNullOrWhiteSpace(prefab.Value) ||
                 !library.TryAdd(prefab.Key, prefab.Value))
-                throw new InvalidDataException("Prefab library contains an empty GUID/path or a case-insensitive GUID collision.");
+                throw ReportFailureDetails.Tag(new InvalidDataException("Prefab library contains an empty GUID/path or a case-insensitive GUID collision."),
+                    ReportFailureReason.PrefabLibraryInvalid);
         }
 
         var ordered = library.OrderBy(prefab => prefab.Key, StringComparer.OrdinalIgnoreCase).ToArray();
@@ -51,7 +52,8 @@ internal static class PrefabAssemblySelection
         {
             string remaining = string.Join(", ", ordered.Where(prefab => incoming[prefab.Key] > 0)
                 .Select(prefab => prefab.Key));
-            throw new InvalidDataException("Prefab dependency cycle detected; unresolved GUIDs: " + remaining + ".");
+            throw ReportFailureDetails.Tag(new InvalidDataException("Prefab dependency cycle detected; unresolved GUIDs: " + remaining + "."),
+                ReportFailureReason.PrefabLibraryInvalid);
         }
 
         return Array.AsReadOnly(roots);
@@ -68,21 +70,25 @@ internal static class PrefabAssemblySelection
         }
         catch (YamlException error)
         {
-            throw new InvalidDataException("Malformed prefab YAML: " + path, error);
+            throw ReportFailureDetails.Tag(new InvalidDataException("Malformed prefab YAML: " + path, error),
+                ReportFailureReason.PrefabYamlMalformed);
         }
         catch (IOException error)
         {
-            throw new InvalidDataException("Cannot read indexed prefab: " + path, error);
+            throw ReportFailureDetails.Tag(new InvalidDataException("Cannot read indexed prefab: " + path, error),
+                ReportFailureReason.PrefabReadFailed);
         }
 
         if (stream.Documents.Count == 0)
-            throw new InvalidDataException("Prefab has no YAML documents: " + path);
+            throw ReportFailureDetails.Tag(new InvalidDataException("Prefab has no YAML documents: " + path),
+                ReportFailureReason.PrefabYamlMalformed);
 
         var dependencies = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var document in stream.Documents)
         {
             if (document.RootNode is not YamlMappingNode root)
-                throw new InvalidDataException("Prefab document is not a mapping: " + path);
+                throw ReportFailureDetails.Tag(new InvalidDataException("Prefab document is not a mapping: " + path),
+                    ReportFailureReason.PrefabYamlMalformed);
             if (root.Tag.Value != "tag:unity3d.com,2011:1001") continue;
             if (UnityPrefabSchema.NormalizeDocument(root, 1001)) continue;
 
@@ -94,12 +100,14 @@ internal static class PrefabAssemblySelection
                 !source.Children.TryGetValue(new YamlScalarNode("fileID"), out var fileIdNode) ||
                 fileIdNode is not YamlScalarNode fileId ||
                 !long.TryParse(fileId.Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out long sourceFileId))
-                throw new InvalidDataException("Malformed PrefabInstance source reference: " + path);
+                throw ReportFailureDetails.Tag(new InvalidDataException("Malformed PrefabInstance source reference: " + path),
+                    ReportFailureReason.PrefabYamlMalformed);
 
             if (sourceFileId == 0) continue;
             if (!source.Children.TryGetValue(new YamlScalarNode("guid"), out var guidNode) ||
                 guidNode is not YamlScalarNode guid || string.IsNullOrWhiteSpace(guid.Value))
-                throw new InvalidDataException("PrefabInstance source reference has no scalar GUID: " + path);
+                throw ReportFailureDetails.Tag(new InvalidDataException("PrefabInstance source reference has no scalar GUID: " + path),
+                    ReportFailureReason.PrefabYamlMalformed);
 
             if (library.ContainsKey(guid.Value)) dependencies.Add(guid.Value);
         }

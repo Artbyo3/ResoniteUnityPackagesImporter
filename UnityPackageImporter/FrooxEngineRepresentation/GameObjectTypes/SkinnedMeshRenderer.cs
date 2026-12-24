@@ -193,12 +193,15 @@ public partial class SkinnedMeshRenderer : IUnityObject
                 {
                     if (m_GameObject == null || !m_GameObject.TryGetValue("fileID", out ulong ownerId) ||
                         !importer.existingIUnityObjects.TryGetValue(ownerId, out var owner) || owner is not GameObject game)
-                        throw new InvalidDataException("Serialized skin renderer has no exact authored owner.");
+                        throw ReportFailureDetails.Tag(new InvalidDataException("Serialized skin renderer has no exact authored owner."),
+                            ReportFailureReason.SerializedSkinOwnerMissing);
                     await game.InstanciateAsync(importer);
                     var template = await UnitySerializedSkinMeshImporter.ResolveAsync(importer.unityProjectImporter, m_Mesh);
                     await default(ToWorld);
                     importer.unityProjectImporter.Session?.Check();
-                    if (game.frooxEngineSlot == null || game.frooxEngineSlot.IsDestroyed) throw new InvalidDataException("Serialized skin owner is unavailable.");
+                    if (game.frooxEngineSlot == null || game.frooxEngineSlot.IsDestroyed)
+                        throw ReportFailureDetails.Tag(new InvalidDataException("Serialized skin owner is unavailable."),
+                            ReportFailureReason.SerializedSkinOwnerMissing);
                     serializedSkin = template.Skin;
                     SourceBlendShapeNames = serializedSkin.Shapes.Select(shape => shape.Name).ToArray();
                     createdMeshRenderer = game.frooxEngineSlot.AttachComponent<FrooxEngine.SkinnedMeshRenderer>();
@@ -267,7 +270,8 @@ public partial class SkinnedMeshRenderer : IUnityObject
                     () => new FileImportHelperTaskMaterial(importer.unityProjectImporter));
             if (serializedSkin != null && (meshData.VertexCount != serializedSkin.Vertices.Length ||
                 meshData.BoneCount != serializedSkin.BindPoses.Length || meshData.BlendShapeCount != serializedSkin.Shapes.Length))
-                throw new InvalidDataException("Native serialized skin data no longer matches its decoded vertex, bone or shape indices.");
+                throw ReportFailureDetails.Tag(new InvalidDataException("Native serialized skin data no longer matches its decoded vertex, bone or shape indices."),
+                    ReportFailureReason.SerializedSkinDecodeRejected);
             var mapped = serializedSkin != null ? serializedSkin.ResolveBones(indexedAuthored) :
                 SkinBoneMapping.Resolve(meshData.Bones.Select(bone => bone.Name), authored,
                     readInfluences: () => (meshData.VertexCount, ReadSkinInfluences(meshData)));
@@ -485,7 +489,8 @@ public partial class SkinnedMeshRenderer : IUnityObject
     {
         var bindings = mesh.RawBoneBindings;
         if (!mesh.HasBoneBindings || bindings == null || bindings.Length < mesh.VertexCount)
-            throw new InvalidDataException("Native skin influences are unavailable.");
+            throw ReportFailureDetails.Tag(new InvalidDataException("Native skin influences are unavailable."),
+                ReportFailureReason.NativeSkinInfluencesInvalid);
         for (int vertex = 0; vertex < mesh.VertexCount; vertex++)
             for (int influence = 0; influence < 4; influence++)
             {

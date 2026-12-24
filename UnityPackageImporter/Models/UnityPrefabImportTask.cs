@@ -179,7 +179,7 @@ internal class UnityPrefabImportTask : IUnityStructureImporter
             int successfulSkins = authoredSkins.Count(s => s.createdMeshRenderer != null);
             if (!PrefabVariantResolver.EvaluateSkinnedMeshReconstruction(authoredSkins.Count, successfulSkins, Path.GetFileName(ID.Value), out string failureReason))
             {
-                throw new InvalidDataException(failureReason);
+                throw ReportFailureDetails.Tag(new InvalidDataException(failureReason), ReportFailureReason.SourceReconstructionFailed);
             }
 
             List<IUnityObject> movethese = new List<IUnityObject>();

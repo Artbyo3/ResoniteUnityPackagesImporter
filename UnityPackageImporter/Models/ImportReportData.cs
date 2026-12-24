@@ -13,7 +13,7 @@ internal enum ReportOsFamily { Windows, Linux, MacOS, Other }
 internal enum ReportObjectType { GameObject, Transform, PrefabInstance, SkinnedMeshRenderer, MeshRenderer, MeshFilter, MonoBehaviour, MeshCollider, RotationConstraint, Other }
 
 internal sealed record ReportEnvironment(string ModVersion, string ResoniteVersion, string VerifiedVersion, ReportOsFamily Os, string Locale, string? BuildSha256 = null);
-internal sealed record ReportException(string Type, PackageInputFailure? InputFailure, IReadOnlyList<string> Methods, ReportFailureReason Reason = ReportFailureReason.Unknown);
+internal sealed record ReportException(string Type, PackageInputFailure? InputFailure, IReadOnlyList<string> Methods, ReportFailureReason Reason = ReportFailureReason.Unknown, string? Message = null);
 internal sealed record ReportObjectFailure(ReportObjectType Type, int? UnityClass, long Id, string? Name = null, ImportOwnership Ownership = ImportOwnership.Unknown, IReadOnlyList<ReportException>? Exceptions = null, string? SourceKey = null);
 internal sealed record ReportSourceFailureGroup(ReportObjectType Type, ReportFailureReason Reason, int Count);
 internal sealed record ReportOperation(AvatarBuildOperationKind Kind, AvatarOperationExecutionState State, ImportOwnership Ownership, long ComponentId, long GameObjectId, IReadOnlyList<string> Codes, string? Name = null, bool DeferredByPolicy = false, string? SourceKey = null);

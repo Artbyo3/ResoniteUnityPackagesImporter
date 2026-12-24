@@ -20,7 +20,8 @@ internal static class SkinBoneMapping
             foreach (var name in names)
             {
                 if (!nativeMapping.TryGetValue(name, out var bone) || bone == null)
-                    throw new InvalidDataException("Native skin mapping has no target for '" + name + "'.");
+                    throw ReportFailureDetails.Tag(new InvalidDataException("Native skin mapping has no target for '" + name + "'."),
+                        ReportFailureReason.NativeSkinMappingMissing);
                 result[name] = bone;
             }
         }
@@ -36,10 +37,12 @@ internal static class SkinBoneMapping
     {
         var targets = bones.ToArray();
         if (targets.Length != expectedCount)
-            throw new InvalidDataException($"Skin has {targets.Length} bone references; mesh requires {expectedCount}.");
+            throw ReportFailureDetails.Tag(new InvalidDataException($"Skin has {targets.Length} bone references; mesh requires {expectedCount}."),
+                ReportFailureReason.SkinBoneCountMismatch);
         for (int i = 0; i < targets.Length; i++)
             if (targets[i] == null || !isValid(targets[i]))
-                throw new InvalidDataException($"Skin bone {i} is missing, destroyed, or outside its imported hierarchy.");
+                throw ReportFailureDetails.Tag(new InvalidDataException($"Skin bone {i} is missing, destroyed, or outside its imported hierarchy."),
+                    ReportFailureReason.SkinBoneInvalid);
     }
 
     internal static List<(string Name, T Bone)> MergeOverrideCandidates<T>(
@@ -76,7 +79,8 @@ internal static class SkinBoneMapping
     {
         var names = meshBoneNames.ToArray();
         if (names.Any(string.IsNullOrWhiteSpace) || names.Distinct(StringComparer.Ordinal).Count() != names.Length)
-            throw new InvalidDataException("Skin bone names are empty or duplicated.");
+            throw ReportFailureDetails.Tag(new InvalidDataException("Skin bone names are empty or duplicated."),
+                ReportFailureReason.SkinBoneNamesInvalid);
         var candidates = authored.Where(item => item.Bone != null).ToArray();
         bool[] unused = null!;
         return names.Select((name, index) =>
@@ -96,9 +100,9 @@ internal static class SkinBoneMapping
                 if (unused[index]) return null!;
             }
             if (matches.Length != 1)
-                throw new InvalidDataException(matches.Length == 0
+                throw ReportFailureDetails.Tag(new InvalidDataException(matches.Length == 0
                     ? "No authored skin bone matches '" + name + "'."
-                    : "Several authored skin bones match '" + name + "'.");
+                    : "Several authored skin bones match '" + name + "'."), ReportFailureReason.SkinBoneUnresolved);
             return matches[0];
         }).ToArray();
     }
@@ -107,7 +111,8 @@ internal static class SkinBoneMapping
         IEnumerable<(int BoneIndex, float Weight)> influences)
     {
         if (vertexCount <= 0 || influences == null)
-            throw new InvalidDataException("Native skin influences are unavailable.");
+            throw ReportFailureDetails.Tag(new InvalidDataException("Native skin influences are unavailable."),
+                ReportFailureReason.NativeSkinInfluencesInvalid);
         var unused = Enumerable.Repeat(true, boneCount).ToArray();
         long expected = (long)vertexCount * 4;
         long observed = 0;
@@ -116,11 +121,13 @@ internal static class SkinBoneMapping
             if (++observed > expected || !float.IsFinite(influence.Weight) || influence.Weight < 0 ||
                 influence.BoneIndex < -1 || influence.BoneIndex >= boneCount ||
                 (influence.BoneIndex == -1 && influence.Weight != 0))
-                throw new InvalidDataException("Native skin influences are malformed.");
+                throw ReportFailureDetails.Tag(new InvalidDataException("Native skin influences are malformed."),
+                    ReportFailureReason.NativeSkinInfluencesInvalid);
             if (influence.Weight != 0) unused[influence.BoneIndex] = false;
         }
         if (observed != expected)
-            throw new InvalidDataException("Native skin influences are incomplete.");
+            throw ReportFailureDetails.Tag(new InvalidDataException("Native skin influences are incomplete."),
+                ReportFailureReason.NativeSkinInfluencesInvalid);
         return unused;
     }
 

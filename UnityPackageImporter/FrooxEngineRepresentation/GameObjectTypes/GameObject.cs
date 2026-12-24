@@ -67,7 +67,8 @@ public class GameObject: IUnityObject
 
         if (frooxEngineSlot == null)
         {
-            throw new InvalidDataException($"Unresolved prefab reference for GameObject {id} (source: fileID {m_CorrespondingSourceObject?.fileID} in {m_CorrespondingSourceObject?.guid}). Cannot reconstruct object hierarchy.");
+            throw ReportFailureDetails.Tag(new InvalidDataException($"Unresolved prefab reference for GameObject {id} (source: fileID {m_CorrespondingSourceObject?.fileID} in {m_CorrespondingSourceObject?.guid}). Cannot reconstruct object hierarchy."),
+                ReportFailureReason.PrefabGameObjectUnresolved);
         }
 
         await default(ToBackground);

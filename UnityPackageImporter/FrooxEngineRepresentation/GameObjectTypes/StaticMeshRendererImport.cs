@@ -20,11 +20,13 @@ public partial class SkinnedMeshRenderer
         {
             if (m_PrefabInstance?.TryGetValue("fileID", out ulong instanceId) != true ||
                 !importer.existingIUnityObjects.TryGetValue(instanceId, out var instance) || instance is not PrefabInstance prefab)
-                throw new InvalidDataException($"Static renderer {id} cannot resolve its source instance.");
+                throw ReportFailureDetails.Tag(new InvalidDataException($"Static renderer {id} cannot resolve its source instance."),
+                    ReportFailureReason.StaticRendererUnresolved);
             await prefab.InstanciateAsync(importer);
             await default(ToWorld);
             if (prefab.importask == null || !string.Equals(prefab.ResolvedFbxGuid, m_CorrespondingSourceObject.guid, StringComparison.OrdinalIgnoreCase))
-                throw new InvalidDataException($"Static renderer {id} cannot resolve its owning model identity.");
+                throw ReportFailureDetails.Tag(new InvalidDataException($"Static renderer {id} cannot resolve its owning model identity."),
+                    ReportFailureReason.StaticRendererUnresolved);
             template = prefab.importask.ResolveStaticRendererTemplate(m_CorrespondingSourceObject.fileID);
             target = template?.Slot;
         }
@@ -32,12 +34,14 @@ public partial class SkinnedMeshRenderer
         {
             if (m_GameObject == null || !m_GameObject.TryGetValue("fileID", out ulong ownerId) ||
                 !importer.existingIUnityObjects.TryGetValue(ownerId, out var owner) || owner is not GameObject gameObject)
-                throw new InvalidDataException($"Static renderer {id} has no local GameObject.");
+                throw ReportFailureDetails.Tag(new InvalidDataException($"Static renderer {id} has no local GameObject."),
+                    ReportFailureReason.StaticRendererUnresolved);
             var filter = AvatarConversionScope.Unique(importer.existingIUnityObjects.Values.OfType<MeshFilter>()
                 .Where(candidate => candidate.m_GameObject?.TryGetValue("fileID", out ulong candidateOwner) == true && candidateOwner == ownerId));
             m_Mesh = filter?.m_Mesh;
             if (m_Mesh == null || string.IsNullOrEmpty(m_Mesh.guid))
-                throw new InvalidDataException($"Static renderer {id} has no unique MeshFilter with a mesh identity.");
+                throw ReportFailureDetails.Tag(new InvalidDataException($"Static renderer {id} has no unique MeshFilter with a mesh identity."),
+                    ReportFailureReason.StaticRendererUnresolved);
             await default(ToWorld);
             template = importer.unityProjectImporter.SharedImportedFBXScenes.TryGetValue(m_Mesh.guid, out var model)
                 ? model.ResolveStaticMeshTemplate(m_Mesh.fileID)
@@ -50,7 +54,8 @@ public partial class SkinnedMeshRenderer
         if (template?.Mesh.Target == null || target == null || target.IsDestroyed)
         {
             HasMissingMeshReference = true;
-            throw new InvalidDataException($"Static renderer {id} cannot resolve its exact mesh or owner identity.");
+            throw ReportFailureDetails.Tag(new InvalidDataException($"Static renderer {id} cannot resolve its exact mesh or owner identity."),
+                ReportFailureReason.StaticRendererUnresolved);
         }
         var originalMaterials = template.Materials.ToArray();
         var previousRenderer = target.GetComponents<FrooxEngine.MeshRenderer>()
@@ -70,7 +75,8 @@ public partial class SkinnedMeshRenderer
         await ImportMeshReadiness.WaitAsync(new[] { createdMeshRenderer }, importer.unityProjectImporter.Session?.Token ?? default);
         await default(ToWorld);
         if (createdMeshRenderer.Mesh.Asset.Data.Bones.Any())
-            throw new InvalidDataException($"Static renderer {id} refers to a mesh requiring skin bindings.");
+            throw ReportFailureDetails.Tag(new InvalidDataException($"Static renderer {id} refers to a mesh requiring skin bindings."),
+                ReportFailureReason.StaticRendererRequiresSkin);
         SkinnedBoundsPolicy.ApplyAfterBones(createdMeshRenderer, "Unity static renderer import");
         previousRenderer?.Destroy();
         await default(ToBackground);
