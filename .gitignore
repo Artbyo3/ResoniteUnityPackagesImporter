@@ -348,6 +348,7 @@ scripts/*
 !scripts/Prepare-StationTemplates.py
 !scripts/RunStationDemo.py
 !scripts/FindResoniteLink.py
+!scripts/Generate-MultilinePathnameFixture.py
 *.zip
 
 # Private local development and live-test data
@@ -362,6 +363,7 @@ scripts/*
 /*HANDOFF*.md
 /RESONITE_LINK_WORKFLOW.md
 *.unitypackage
+!Tests/Fixtures/multiline-pathname.unitypackage
 *.fbx
 *.blend
 *.vrm
