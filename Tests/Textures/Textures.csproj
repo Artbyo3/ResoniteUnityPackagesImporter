@@ -12,7 +12,7 @@
     <Reference Include="Elements.Core"><HintPath>$(GamePath)/Elements.Core.dll</HintPath><Private>False</Private></Reference>
     <Reference Include="Elements.Assets"><HintPath>$(GamePath)/Elements.Assets.dll</HintPath><Private>False</Private></Reference>
     <Reference Include="Renderite.Shared"><HintPath>$(GamePath)/Renderite.Shared.dll</HintPath><Private>False</Private></Reference>
-    <PackageReference Include="YamlDotNet" Version="16.3.0" />
+    <PackageReference Include="YamlDotNet" Version="18.1.2" />
     <Compile Include="../TexturePipelineNativeTests.cs" />
     <Compile Include="../../UnityPackageImporter/Materials/MaterialTextureProcessor.cs" />
     <Compile Include="../../UnityPackageImporter/Materials/TextureCompositionPlan.cs" />
