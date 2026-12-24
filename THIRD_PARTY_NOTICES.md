@@ -2,9 +2,9 @@
 
 This file contains notices for third-party software included with or incorporated into the Unity Package Importer. Keep this notice with distributions that include the applicable components.
 
-## YamlDotNet 16.3.0
+## YamlDotNet 18.1.2
 
-Source: [YamlDotNet](https://github.com/aaubry/YamlDotNet), version 16.3.0. The project references this library as a runtime dependency.
+Source: [YamlDotNet](https://github.com/aaubry/YamlDotNet), version 18.1.2. The project references this library as a runtime dependency.
 
 ```text
 Copyright (c) 2008, 2009, 2010, 2011, 2012, 2013, 2014 Antoine Aubry and contributors
