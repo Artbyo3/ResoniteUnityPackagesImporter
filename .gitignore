@@ -363,6 +363,7 @@ scripts/*
 /*HANDOFF*.md
 /RESONITE_LINK_WORKFLOW.md
 *.unitypackage
+!Tests/Fixtures/missing-static-mesh-renderer.unitypackage
 !Tests/Fixtures/multiline-pathname.unitypackage
 *.fbx
 *.blend
