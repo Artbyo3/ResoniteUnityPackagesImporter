@@ -29,6 +29,7 @@ internal static class MaterialConversionTests
                 try { UnityMaterialData.Parse("Material:\n  stringTagMap:\n" + tags + "  m_SavedProperties: {}\n"); }
                 catch (YamlDotNet.Core.YamlException) { rejected = true; }
                 catch (ArgumentException error) when (error.ParamName == "parser") { rejected = true; }
+                catch (InvalidDataException) { rejected = true; }
                 if (!rejected) throw new Exception("Ambiguous YAML mapping was silently accepted.");
             }
         });

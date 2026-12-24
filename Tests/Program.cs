@@ -4,6 +4,7 @@ using System.Text;
 using UnityPackageImporter.Extractor;
 using UnityPackageImporter.Models;
 using UnityPackageImporter.UI;
+using YamlDotNet.Serialization;
 
 if (args.Length == 2 && args[0] == "--appearance-replay") return InitialAppearanceReplayAudit.Run(args[1]);
 if (args.Length >= 3 && args[0] == "--animation-clips") return AnimationClipSourceAudit.Run(long.Parse(args[1], System.Globalization.CultureInfo.InvariantCulture), args.Skip(2));
@@ -87,6 +88,46 @@ Test("Keep numeric extensions intact", () => InTemp(root =>
 {
     var files = UnityPackageExtractor.Unpack(Package(root, "Assets/audio.mp3"), Path.Combine(root, "cache"));
     Check(files.Any(p => p.EndsWith(".mp3")), "Extension was truncated.");
+}));
+Test("Use only the first pathname line", () => InTemp(root =>
+{
+    var package = Archive(root,
+        ("guid/asset", "payload"),
+        ("guid/asset.meta", "fileFormatVersion: 2\nguid: guid\n"),
+        ("guid/pathname", "Assets/Foo.prefab \r\n00"));
+    var files = UnityPackageExtractor.Unpack(package, Path.Combine(root, "cache"));
+    Check(files.Count == 2, "Metadata must always be extracted.");
+    Check(files.Any(p => p.Replace('\\', '/').EndsWith("Assets/Foo.prefab")), "Second pathname line was kept.");
+    Check(File.ReadAllText(files.Single(p => p.EndsWith(".prefab"))) == "payload", "Wrong payload.");
+}));
+Test("Extract generated multi-line pathname fixture through GUID index and YAML parse", () => InTemp(root =>
+{
+    string? repo = null;
+    for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory != null; directory = directory.Parent)
+        if (File.Exists(Path.Combine(directory.FullName, "Tests", "Importer.RegressionTests.csproj")))
+        {
+            repo = directory.FullName;
+            break;
+        }
+    Check(repo != null, "Cannot find repository root.");
+    var fixture = Path.Combine(repo!, "Tests", "Fixtures", "multiline-pathname.unitypackage");
+    Check(File.Exists(fixture), "Generated multi-line pathname fixture is missing.");
+    var files = UnityPackageExtractor.Unpack(fixture, Path.Combine(root, "cache"));
+    var prefab = files.Single(p => p.EndsWith(".prefab", StringComparison.OrdinalIgnoreCase));
+    Check(prefab.Replace('\\', '/').EndsWith("Assets/Foo.prefab"), "Fixture pathname used more than the first line.");
+    Check(files.Any(p => p.EndsWith(".prefab.meta", StringComparison.OrdinalIgnoreCase)), "Fixture metadata was not extracted.");
+    var index = UnityPackageAssetIndex.Build(files);
+    Check(index.Prefabs.TryGetValue("0123456789abcdef0123456789abcdef", out var indexed) && indexed == prefab,
+        "GUID index did not resolve the extracted prefab.");
+    var deserializer = new DeserializerBuilder()
+        .WithTagMapping("tag:unity3d.com,2011:1", typeof(Dictionary<string, object>))
+        .WithTagMapping("tag:unity3d.com,2011:4", typeof(Dictionary<string, object>))
+        .IgnoreUnmatchedProperties()
+        .Build();
+    var documents = UnityYamlDocumentParser.Parse<Dictionary<string, object>>(File.ReadAllText(prefab), deserializer);
+    Check(documents.Count == 2 && documents.ContainsKey(1) && documents.ContainsKey(4),
+        "Extracted prefab YAML did not parse into GameObject and Transform documents.");
+    Check(OfflinePackageAuditor.Run(Path.Combine(root, "cache")) == 0, "Offline auditor failed on the extracted fixture.");
 }));
 Test("Cache reuse returns the same files without extracting again", () => InTemp(root =>
 {
@@ -1530,6 +1571,7 @@ AvatarStructuralConversionTests.Register(Test, Check);
 FrameworkPlanAdapterTests.Register(Test, Check);
 PlanningBoundaryTests.Register(Test);
 AvatarImportSelectionTests.Register(Test, Check);
+BlockedSceneAutoCommitTests.Register(Test, Check);
 ImportResultTests.Register(Test, Check);
 MeshReferenceLookupTests.Register(Test, Check);
 StaticMissingMeshSkipTests.Register(Test, Check);
@@ -1545,6 +1587,7 @@ ModelFileIdTests.Register(Test, Check);
 ModelTexturePathResolverTests.Register(Test, Check);
 UnityAvatarAssetParserTests.Register(Test, Check);
 OfflinePackageAuditorTests.Register(Test, Check);
+YamlDotNetUpgradeTests.Register(Test, Check);
 FbxBinaryConnectionSanitizerTests.Register(Test, Check);
 
 foreach (var test in tests)

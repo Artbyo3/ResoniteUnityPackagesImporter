@@ -46,6 +46,14 @@ internal sealed class UnityMaterialData
         if (materialDocs.Count != 1)
             throw new InvalidDataException("Expected one Unity Material document.");
         var material = materialDocs[0];
+        if (Child(material, "stringTagMap") is YamlMappingNode tagMap)
+        {
+            foreach (var pair in tagMap.Children)
+            {
+                if (pair.Key is not YamlScalarNode key || string.IsNullOrEmpty(key.Value))
+                    throw new InvalidDataException("Material stringTagMap contains an empty or ambiguous key.");
+            }
+        }
         var data = new UnityMaterialData
         {
             Name = Text(Child(material, "m_Name")),

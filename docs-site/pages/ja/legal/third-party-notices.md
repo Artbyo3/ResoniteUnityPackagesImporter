@@ -2,7 +2,7 @@
 
 本インポーターは、各ライセンス条項に基づきサードパーティ製のコードを使用しています。現在のソースビルドには以下のランタイム表示が含まれます：
 
-- **YamlDotNet 16.3.0** — MIT License; Unity パッケージのメタデータ読み込みに使用。
+- **YamlDotNet 18.1.2** — MIT License; Unity パッケージのメタデータ読み込みに使用。
 - **HashDepot XXHash 実装** — MIT License; `XXHash.cs` 内に組み込み。
 - **Resonite.UnitySDK** — MIT License; lilToon および Poiyomi のマテリアル変換ルールを適応。
 - **lilToon および Poiyomi** — MIT ライセンスのシャドウランプルールおよびバンドルされた Poiyomi スキンランプ。適用されるソースおよび著作権表示については全文を参照してください。
