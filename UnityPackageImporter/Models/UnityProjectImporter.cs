@@ -605,13 +605,17 @@ public class UnityProjectImporter
                 var autoScenes = sceneTasks.Where(s => s.ScenePreparation != null).ToList();
                 foreach (var scene in autoScenes)
                 {
-                    if (!scene.ScenePreparation.ReadResult().StructureReady)
-                        ImportReportService.Record(Session?.Reports, scene.ScenePreparation, item: scene.ScenePreparation,
+                    var preparation = scene.ScenePreparation;
+                    if (!AvatarImportSelection.CanAutoCommitScene(preparation.ReadResult()))
+                    {
+                        ImportReportService.Record(Session?.Reports, preparation, item: preparation,
                             project: this, stage: ImportReportStage.Validation);
-                    scene.ScenePreparation.ReadResult().Require(ImportOutputAction.KeepObject);
+                        if (preparation.CurrentStructureRootSlot is { IsDestroyed: false })
+                            preparedItems.Add(preparation);
+                        continue;
+                    }
+                    Session?.Commit(preparation);
                 }
-                foreach (var scene in autoScenes)
-                    Session?.Commit(scene.ScenePreparation);
             }
             await stationHandle.CompleteSuccessAsync(isPartial);
             Session?.Check();

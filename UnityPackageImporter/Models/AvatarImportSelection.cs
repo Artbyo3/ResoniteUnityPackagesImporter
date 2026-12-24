@@ -54,4 +54,10 @@ internal static class AvatarImportSelection
 
     internal static bool AutoCommitScenes(bool hasAvatarDefinitions, bool hasAvatarOrOutfitItems) =>
         !hasAvatarDefinitions && !hasAvatarOrOutfitItems;
+
+    internal static bool CanAutoCommitScene(ImportResult result)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+        return result.CanPerform(ImportOutputAction.KeepObject);
+    }
 }

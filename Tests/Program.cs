@@ -1571,6 +1571,7 @@ AvatarStructuralConversionTests.Register(Test, Check);
 FrameworkPlanAdapterTests.Register(Test, Check);
 PlanningBoundaryTests.Register(Test);
 AvatarImportSelectionTests.Register(Test, Check);
+BlockedSceneAutoCommitTests.Register(Test, Check);
 ImportResultTests.Register(Test, Check);
 MeshReferenceLookupTests.Register(Test, Check);
 NestedPrefabDeferralTests.Register(Test, Check);
