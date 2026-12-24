@@ -88,6 +88,17 @@ Test("Keep numeric extensions intact", () => InTemp(root =>
     var files = UnityPackageExtractor.Unpack(Package(root, "Assets/audio.mp3"), Path.Combine(root, "cache"));
     Check(files.Any(p => p.EndsWith(".mp3")), "Extension was truncated.");
 }));
+Test("Use only the first pathname line", () => InTemp(root =>
+{
+    var package = Archive(root,
+        ("guid/asset", "payload"),
+        ("guid/asset.meta", "fileFormatVersion: 2\nguid: guid\n"),
+        ("guid/pathname", "Assets/Foo.prefab \r\n00"));
+    var files = UnityPackageExtractor.Unpack(package, Path.Combine(root, "cache"));
+    Check(files.Count == 2, "Metadata must always be extracted.");
+    Check(files.Any(p => p.Replace('\\', '/').EndsWith("Assets/Foo.prefab")), "Second pathname line was kept.");
+    Check(File.ReadAllText(files.Single(p => p.EndsWith(".prefab"))) == "payload", "Wrong payload.");
+}));
 Test("Cache reuse returns the same files without extracting again", () => InTemp(root =>
 {
     var package = Package(root);
