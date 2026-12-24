@@ -1581,6 +1581,7 @@ AvatarImportSelectionTests.Register(Test, Check);
 BlockedSceneAutoCommitTests.Register(Test, Check);
 ImportResultTests.Register(Test, Check);
 MeshReferenceLookupTests.Register(Test, Check);
+StaticMissingMeshSkipTests.Register(Test, Check);
 NestedPrefabDeferralTests.Register(Test, Check);
 MissingNestedPrefabTests.Register(Test, Check);
 AssetIdentityConflictTests.Register(Test, Check);
@@ -1595,6 +1596,8 @@ UnityAvatarAssetParserTests.Register(Test, Check);
 OfflinePackageAuditorTests.Register(Test, Check);
 YamlDotNetUpgradeTests.Register(Test, Check);
 FbxBinaryConnectionSanitizerTests.Register(Test, Check);
+ModelDecodeFallbackTests.Register(Test, Check);
+AssimpDecodeIsolationTests.Register(Test, Check);
 
 foreach (var test in tests)
 {

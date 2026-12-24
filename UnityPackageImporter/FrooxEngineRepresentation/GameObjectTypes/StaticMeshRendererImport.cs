@@ -27,6 +27,12 @@ public partial class SkinnedMeshRenderer
             if (prefab.importask == null || !string.Equals(prefab.ResolvedFbxGuid, m_CorrespondingSourceObject.guid, StringComparison.OrdinalIgnoreCase))
                 throw ReportFailureDetails.Tag(new InvalidDataException($"Static renderer {id} cannot resolve its owning model identity."),
                     ReportFailureReason.StaticRendererUnresolved);
+            if (prefab.importask.DecodeSkipped)
+            {
+                HasMissingMeshReference = true;
+                UnityPackageImporter.Warn(ModelDecodeFallback.MissingMeshWarning(id, prefab.ResolvedFbxGuid));
+                return;
+            }
             template = prefab.importask.ResolveStaticRendererTemplate(m_CorrespondingSourceObject.fileID);
             target = template?.Slot;
         }
@@ -43,7 +49,14 @@ public partial class SkinnedMeshRenderer
                 throw ReportFailureDetails.Tag(new InvalidDataException($"Static renderer {id} has no unique MeshFilter with a mesh identity."),
                     ReportFailureReason.StaticRendererUnresolved);
             await default(ToWorld);
-            template = importer.unityProjectImporter.SharedImportedFBXScenes.TryGetValue(m_Mesh.guid, out var model)
+            if (importer.unityProjectImporter.SharedImportedFBXScenes.TryGetValue(m_Mesh.guid, out var model) && model.DecodeSkipped)
+            {
+                await gameObject.InstanciateAsync(importer);
+                HasMissingMeshReference = true;
+                UnityPackageImporter.Warn(ModelDecodeFallback.MissingMeshWarning(id, m_Mesh.guid));
+                return;
+            }
+            template = importer.unityProjectImporter.SharedImportedFBXScenes.TryGetValue(m_Mesh.guid, out model)
                 ? model.ResolveStaticMeshTemplate(m_Mesh.fileID)
                 : await UnityMeshSourceImporter.ResolveAsync(importer.unityProjectImporter, m_Mesh);
             await gameObject.InstanciateAsync(importer);
@@ -51,12 +64,18 @@ public partial class SkinnedMeshRenderer
             target = gameObject.frooxEngineSlot;
         }
         importer.unityProjectImporter.Session?.Check();
-        if (template?.Mesh.Target == null || target == null || target.IsDestroyed)
+        var resolution = MeshReferenceLookup.ClassifyStaticRenderer(template?.Mesh.Target != null, target != null && !target.IsDestroyed);
+        if (resolution == StaticRendererResolution.MissingMesh)
         {
             HasMissingMeshReference = true;
+            long meshFileId = m_Mesh?.fileID ?? m_CorrespondingSourceObject?.fileID ?? 0;
+            string meshGuid = !string.IsNullOrEmpty(m_Mesh?.guid) ? m_Mesh.guid : m_CorrespondingSourceObject?.guid;
+            UnityPackageImporter.Warn($"Missing mesh reference for renderer {id}: fileID {meshFileId}, model GUID {meshGuid}. Renderer skipped; owning object retained.");
+            return;
+        }
+        if (resolution == StaticRendererResolution.MissingOwner)
             throw ReportFailureDetails.Tag(new InvalidDataException($"Static renderer {id} cannot resolve its exact mesh or owner identity."),
                 ReportFailureReason.StaticRendererUnresolved);
-        }
         var originalMaterials = template.Materials.ToArray();
         var previousRenderer = target.GetComponents<FrooxEngine.MeshRenderer>()
             .SingleOrDefault(renderer => MeshReferenceLookup.IsExactStaticRenderer(renderer.GetType(), typeof(FrooxEngine.MeshRenderer)));

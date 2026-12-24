@@ -349,6 +349,7 @@ scripts/*
 !scripts/RunStationDemo.py
 !scripts/FindResoniteLink.py
 !scripts/Generate-FailureReportFixture.py
+!scripts/Generate-AssimpDecodeFixture.py
 !scripts/Generate-MultilinePathnameFixture.py
 *.zip
 
@@ -364,6 +365,7 @@ scripts/*
 /*HANDOFF*.md
 /RESONITE_LINK_WORKFLOW.md
 *.unitypackage
+!Tests/Fixtures/missing-static-mesh-renderer.unitypackage
 !Tests/Fixtures/multiline-pathname.unitypackage
 *.fbx
 *.blend
