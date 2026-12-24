@@ -37,11 +37,15 @@ class AssimpDecodeFixtureTests(unittest.TestCase):
             extracted = Path(tmp) / "extracted"
             extracted.mkdir()
             with tarfile.open(package, "r:gz") as archive:
-                archive.extractall(extracted)
-            pathnames = {
-                path.read_text(encoding="utf-8").strip("\0\n"): path.parent / "asset"
-                for path in extracted.glob("*/pathname")
-            }
+                archive.extractall(extracted, filter="data")
+            models = Path(tmp) / "models"
+            models.mkdir()
+            pathnames = {}
+            for path in extracted.glob("*/pathname"):
+                relative = path.read_text(encoding="utf-8").strip("\0\n")
+                destination = models / Path(relative).name
+                destination.write_bytes((path.parent / "asset").read_bytes())
+                pathnames[relative] = destination
             bad = pathnames["Assets/Broken/truncated-7400.fbx"]
             header = bad.read_bytes()[:27]
             self.assertEqual(header[:23], b"Kaydara FBX Binary  \x00\x1a\x00")
