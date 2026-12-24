@@ -24,6 +24,11 @@ if (args.Length == 1 && args[0] == "--sample-model-report")
     Console.Write(ImportFailureReport.Build(AnonymousReportDiagnosticsTests.Sample(), new ReportSanitizer()));
     return 0;
 }
+if (args.Length is 1 or 2 && args[0] == "--failure-fixture-report")
+{
+    Console.Write(FailureReportDiagnosabilityTests.RenderFixtureReport(args.Length == 2 ? args[1] : null));
+    return 0;
+}
 if (args.Length > 0)
 {
     Console.Error.WriteLine("Unknown command or wrong argument count: " + string.Join(" ", args));
@@ -40,6 +45,7 @@ if (args.Length > 0)
           --component-coverage <coverage.json>
           --sample-import-report
           --sample-model-report
+          --failure-fixture-report [generated .unitypackage]
         """);
     return 2;
 }
@@ -1514,6 +1520,7 @@ StructuredImportReportTests.Register(Test);
 ImportReportPanelTests.Register(Test);
 PanelSpawnPlacementTests.Register(Test);
 AnonymousReportDiagnosticsTests.Register(Test);
+FailureReportDiagnosabilityTests.Register(Test);
 ImportActionDiagnosticsTests.Register(Test, Check);
 ReusableDecisionPromptTests.Register(Test);
 LocalizationManagerTests.Register(Test);

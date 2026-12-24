@@ -348,6 +348,7 @@ scripts/*
 !scripts/Prepare-StationTemplates.py
 !scripts/RunStationDemo.py
 !scripts/FindResoniteLink.py
+!scripts/Generate-FailureReportFixture.py
 *.zip
 
 # Private local development and live-test data

@@ -100,6 +100,8 @@ data. To print the sample report:
 ```sh
 dotnet run --project Tests/Importer.RegressionTests.csproj -c Release -- --sample-import-report
 dotnet run --project Tests/Importer.RegressionTests.csproj -c Release -- --sample-model-report
+python3 scripts/Generate-FailureReportFixture.py /tmp/malformed-prefab.unitypackage
+dotnet run --project Tests/Importer.RegressionTests.csproj -c Release -- --failure-fixture-report /tmp/malformed-prefab.unitypackage
 ```
 
 The report service captures native values on the world context, then reads bounded
